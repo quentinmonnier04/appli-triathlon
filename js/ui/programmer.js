@@ -4,6 +4,7 @@
 // Routes : #/seance/nouvelle?date=...&depuis=...  et  #/seance/{id}
 // L8 : le même éditeur sert aux séances de la semaine type (F-81) : #/seance-type/nouvelle?jour=N&heure=hh:mm et #/seance-type/{id}.
 // Heure facultative pour toutes les séances (F-40, F-81).
+// LCO (F-144, D-52) : ?athlete=ID (vérifié) écrit dans le calendrier d'un athlète que je coache ; retour à l'écran Coach.
 
 import { lireSeance, creerSeance, modifierSeance, deplacerSeance, supprimerSeance } from '../api/evenements.js';
 import { listerModeles } from '../api/bibliotheque.js';
@@ -27,6 +28,7 @@ import { icone, iconeSport } from './icones.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import { typesProposes, libelleType } from '../logique/types-seance.js';
 import { JOURS } from './blocs.js';
+import { idAthleteValide } from '../logique/coach.js';
 
 // Message affiché après un enregistrement, quand l'écran se réaffiche en lecture (D-27).
 let messageEnAttente = '';
@@ -97,8 +99,12 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   const id = segments[1] && segments[1] !== 'nouvelle' ? decodeURIComponent(segments[1]) : null;
   // Mes séances ouvert depuis le Profil (D-24) : l'éditeur y revient ; valeur contrôlée (D-21).
   const ecranType = modeType && params.retour === 'seances' ? '#/seances' : '#/objectif';
-  const retour = modeType ? ecranType : '#/agenda';
-  const titreEcran = modeType ? (id ? 'Mes séances' : 'Nouvelle séance') : (id ? 'Séance' : 'Programmer');
+  const athleteId = modeType ? null : idAthleteValide(params.athlete); // F-144
+  const suffixeAthlete = athleteId ? `?athlete=${encodeURIComponent(athleteId)}` : '';
+  const ecranCoach = `#/coach${suffixeAthlete}`;
+  const retour = modeType ? ecranType : (athleteId ? ecranCoach : '#/agenda');
+  const titreEcran = modeType ? (id ? 'Mes séances' : 'Nouvelle séance')
+    : athleteId ? (id ? 'Séance de mon athlète' : 'Pour mon athlète') : (id ? 'Séance' : 'Programmer');
   conteneur.innerHTML = `<div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: retour })}
     <span class="titre-petit">${titreEcran}</span><span class="espace-bouton"></span></div>${squelette()}`;
   conteneur.querySelector('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
@@ -124,7 +130,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (modeType) banque = (preparation.seances ?? []).filter((x) => !x.retiree);
     const source = id ?? (modeType ? null : params.depuis);
     if (source) {
-      const s = modeType ? await lireSeanceBibliotheque(source) : await lireSeance(source);
+      const s = modeType ? await lireSeanceBibliotheque(source) : await lireSeance(source, athleteId);
       if (modeType) {
         utilisations = utilisationsSeance(preparation.blocs ?? [], source);
         banque = banque.filter((x) => x.id !== source);
@@ -179,7 +185,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
           <div id="zone-deplacer" class="carte masque action-edition"><div class="champ"><label for="nouvelle-date">Nouvelle date</label>
             <input type="date" id="nouvelle-date" value="${echapperHtml(etat.date)}"></div>
             <button type="button" class="bouton principal" id="valider-deplacement">Déplacer</button></div>
-          <a class="bouton action-edition" href="#/seance/nouvelle?depuis=${encodeURIComponent(id)}">Dupliquer</a>
+          <a class="bouton action-edition" href="#/seance/nouvelle?depuis=${encodeURIComponent(id)}${athleteId ? `&athlete=${encodeURIComponent(athleteId)}` : ''}">Dupliquer</a>
           <button type="button" class="bouton danger action-edition" id="supprimer">Supprimer</button>` : ''}
         ${id ? boutonAnnuler() : ''}
       </div>
@@ -470,10 +476,12 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         else location.replace(`#/seance-type/${encodeURIComponent(enregistree.id)}${suffixe}`);
         return;
       }
-      const enregistree = id ? await modifierSeance(id, seance) : await creerSeance(seance);
-      messageEnAttente = message('succes', 'Séance enregistrée. Elle partira sur ta montre.');
+      const enregistree = id ? await modifierSeance(id, seance, athleteId) : await creerSeance(seance, athleteId);
+      messageEnAttente = message('succes', athleteId
+        ? 'Séance enregistrée dans son calendrier. Elle partira sur sa montre.'
+        : 'Séance enregistrée. Elle partira sur ta montre.');
       if (id) afficherProgrammer(conteneur, segments, params);
-      else location.replace(`#/seance/${encodeURIComponent(enregistree.id)}`);
+      else location.replace(`#/seance/${encodeURIComponent(enregistree.id)}${suffixeAthlete}`);
     } catch (e) {
       $('#resultat').innerHTML = messageErreurApi(e);
       bouton.disabled = !navigator.onLine;
@@ -500,18 +508,18 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       const date = $('#nouvelle-date').value;
       if (!date) return;
       try {
-        await deplacerSeance(id, date, etat.heure); // F-44 : même heure
-        location.hash = `#/agenda?vue=semaine&date=${date}`;
+        await deplacerSeance(id, date, etat.heure, athleteId); // F-44 : même heure
+        location.hash = athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${date}`;
       } catch (e) {
         $('#resultat').innerHTML = messageErreurApi(e);
       }
     });
     // F-43 : suppression après confirmation M-05.
     $('#supprimer').addEventListener('click', async () => {
-      if (!confirm(MESSAGES['M-05'])) return;
+      if (!confirm(athleteId ? 'Supprimer cette séance de son calendrier ?' : MESSAGES['M-05'])) return;
       try {
-        await supprimerSeance(id);
-        location.hash = `#/agenda?vue=semaine&date=${etat.date}`;
+        await supprimerSeance(id, athleteId);
+        location.hash = athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${etat.date}`;
       } catch (e) {
         $('#resultat').innerHTML = messageErreurApi(e);
       }

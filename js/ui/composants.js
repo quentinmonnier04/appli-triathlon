@@ -68,14 +68,15 @@ export function stat(etiquette, valeur) {
 }
 
 // Carte d'une séance prévue, dessinée en contour pour la distinguer du réalisé (F-32) ; elle ouvre la modification (F-43).
-export function carteSeancePrevue(s) {
+// href : lien construit par l'appelant (ex. séance d'un athlète coaché, F-144) ; mention : texte ajouté après "Prévu".
+export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
   if (s.objectif) return carteObjectif(s);
   const details = [formaterDuree(s.duree_s), formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
   const sp = sport(s.sport);
-  return `<a class="carte carte-prevue sport-${sp.code}" href="#/seance/${encodeURIComponent(s.id)}">
+  return `<a class="carte carte-prevue sport-${sp.code}" href="${href ?? `#/seance/${encodeURIComponent(s.id)}`}">
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
-        <span class="doux">Prévu · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
+        <span class="doux">Prévu${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
     ${s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
 }
 

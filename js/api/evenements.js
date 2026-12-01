@@ -11,6 +11,7 @@ import { requeteAuthentifiee } from './client.js';
 import { supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
 import { blocsVersTexte, texteVersBlocs, sportVersType } from '../logique/seance.js';
+import { externalIdCoach } from '../logique/coach.js';
 
 export const CHAMPS_EVENEMENTS = [
   'id', 'start_date_local', 'category', 'type', 'name', 'description', 'moving_time', 'time_target', 'distance', 'distance_target',
@@ -70,6 +71,18 @@ export function versEvenement(s) {
   return corps;
 }
 
+// Début du chemin : mon calendrier ("0" = propriétaire de la clé) ou celui d'un athlète que je coache (F-144, D-52).
+// athleteId est vérifié par l'écran (idAthleteValide) et encodé ici.
+export function cheminAthlete(athleteId = null) {
+  return `/athlete/${athleteId ? encodeURIComponent(athleteId) : '0'}`;
+}
+
+// Corps de création (F-40) ; une séance créée pour un athlète porte l'étiquette coach- (F-144).
+export function corpsCreation(s, athleteId = null, hasard = Math.random) {
+  const corps = versEvenement(s);
+  return athleteId ? { ...corps, external_id: externalIdCoach(s.date, hasard) } : corps;
+}
+
 // Séances prévues et repos entre deux jours inclus.
 export async function chargerSeancesPrevues(debut, fin) {
   const bruts = await requeteAuthentifiee('/athlete/0/events', {
@@ -82,25 +95,28 @@ export async function chargerSeancesPrevues(debut, fin) {
 async function invaliderCaches() {
   await supprimerCachePrefixe('tableau');
   await supprimerCachePrefixe('agenda:');
+  await supprimerCachePrefixe('coach:'); // écran Coach (F-144)
+  await supprimerCachePrefixe('entraineur');
 }
 
-const chemin = (id) => `/athlete/0/events/${encodeURIComponent(id)}`;
+// athleteId (facultatif, F-144) : calendrier d'un athlète que je coache ; sinon le mien.
+const chemin = (id, athleteId = null) => `${cheminAthlete(athleteId)}/events/${encodeURIComponent(id)}`;
 
 // Une séance prévue (F-43, F-45).
-export async function lireSeance(id) {
-  return convertirSeancePrevue(await requeteAuthentifiee(chemin(id)));
+export async function lireSeance(id, athleteId = null) {
+  return convertirSeancePrevue(await requeteAuthentifiee(chemin(id, athleteId)));
 }
 
-// Création (F-40, F-46) ; renvoie la séance créée.
-export async function creerSeance(s) {
-  const brut = await requeteAuthentifiee('/athlete/0/events', { upsertOnUid: 'false' }, { methode: 'POST', corps: versEvenement(s) });
+// Création (F-40, F-46, F-144) ; renvoie la séance créée.
+export async function creerSeance(s, athleteId = null) {
+  const brut = await requeteAuthentifiee(`${cheminAthlete(athleteId)}/events`, { upsertOnUid: 'false' }, { methode: 'POST', corps: corpsCreation(s, athleteId) });
   await invaliderCaches();
   return convertirSeancePrevue(brut);
 }
 
 // Modification (F-43).
-export async function modifierSeance(id, s) {
-  const brut = await requeteAuthentifiee(chemin(id), null, { methode: 'PUT', corps: versEvenement(s) });
+export async function modifierSeance(id, s, athleteId = null) {
+  const brut = await requeteAuthentifiee(chemin(id, athleteId), null, { methode: 'PUT', corps: versEvenement(s) });
   await invaliderCaches();
   return convertirSeancePrevue(brut);
 }
@@ -111,14 +127,14 @@ export function corpsDeplacement(date, heure) {
   return { start_date_local: debutLocal(date, heure) };
 }
 
-export async function deplacerSeance(id, date, heure = null) {
-  const brut = await requeteAuthentifiee(chemin(id), null, { methode: 'PUT', corps: corpsDeplacement(date, heure) });
+export async function deplacerSeance(id, date, heure = null, athleteId = null) {
+  const brut = await requeteAuthentifiee(chemin(id, athleteId), null, { methode: 'PUT', corps: corpsDeplacement(date, heure) });
   await invaliderCaches();
   return convertirSeancePrevue(brut);
 }
 
 // Suppression (F-43).
-export async function supprimerSeance(id) {
-  await requeteAuthentifiee(chemin(id), null, { methode: 'DELETE' });
+export async function supprimerSeance(id, athleteId = null) {
+  await requeteAuthentifiee(chemin(id, athleteId), null, { methode: 'DELETE' });
   await invaliderCaches();
 }

@@ -30,6 +30,7 @@ import {
 import { bilanDeLaSemaine } from '../logique/charge.js';
 import { lireMateriel } from '../api/materiel.js';
 import { alertesUsure, libelleType } from '../logique/materiel.js';
+import { carteProchaineSeanceCoach } from './entraineur.js';
 
 const LARGEUR_COURBE = 150;
 const HAUTEUR_COURBE = 34;
@@ -224,6 +225,7 @@ export async function afficherAccueil(conteneur) {
         ${boutonIcone('reglages', 'Réglages', { href: '#/reglages' })}</span></div>
     <div id="etat"></div>
     <div id="objectif"></div>
+    <div id="seance-coach"></div>
     <div id="bilan-semaine"></div>
     <div id="usure"></div>
     <div id="tableau"></div>`;
@@ -242,6 +244,9 @@ export async function afficherAccueil(conteneur) {
 
   // Objectif (F-80), sans bloquer l'affichage ; rien en cas d'erreur (le tableau affiche déjà l'état réseau).
   lireObjectif().then((o) => { if ($('#objectif')) $('#objectif').innerHTML = widgetObjectif(o); }).catch(() => {});
+
+  // F-146 : prochaine séance de mon coach (si j'en ai un), sans bloquer l'affichage.
+  carteProchaineSeanceCoach().then((h) => { if ($('#seance-coach')) $('#seance-coach').innerHTML = h; }).catch(() => {});
 
   // Nom de l'athlète (F-02), sans bloquer l'affichage.
   lireAthlete().then((a) => { if ($('#bonjour')) $('#bonjour').textContent = `Bonjour ${a.nom}`; }).catch(() => {});

@@ -3,6 +3,8 @@
 
 import { lireProfilEnCache, rafraichirProfil, enregistrerReglagesSport } from '../api/profil.js';
 import { lireMontre } from '../api/session.js';
+import { carteCoachProfil } from './coach.js';
+import { carteEntraineurProfil } from './entraineur.js';
 import { estPerime } from '../logique/activites.js';
 import { totauxAnnee, totauxParSport, seuilsAffichables, champsSeuils, lireSeuilsSaisis } from '../logique/profil.js';
 import { sport } from '../logique/sports.js';
@@ -147,9 +149,14 @@ export async function afficherProfil(conteneur) {
         ${boutonIcone('rafraichir', 'Rafraîchir', { id: 'rafraichir' })}
         ${boutonIcone('reglages', 'Réglages', { href: '#/reglages' })}</span></div>
     <div id="etat"></div>
+    <div id="roles"></div>
     <div id="profil"></div>`;
   const $ = (sel) => conteneur.querySelector(sel);
   const zone = $('#profil');
+  // Lot LCO : cartes Coach (si j'ai des athlètes) et Entraîneur (si mon coach m'a programmé des séances), sans bloquer.
+  Promise.all([carteCoachProfil(), carteEntraineurProfil()])
+    .then((cartes) => { if ($('#roles')) $('#roles').innerHTML = cartes.join(''); })
+    .catch(() => {});
   const montre = await lireMontre();
   let profil = null;
 

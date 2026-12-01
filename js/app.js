@@ -18,6 +18,8 @@ import { afficherMateriel } from './ui/materiel.js';
 import { afficherObjectif } from './ui/objectif.js';
 import { afficherSeances } from './ui/seances.js';
 import { afficherPlacer, afficherEmplacement } from './ui/placement.js';
+import { afficherCoach } from './ui/coach.js';
+import { afficherEntraineur } from './ui/entraineur.js';
 
 const conteneur = document.getElementById('app');
 const navigation = document.getElementById('navigation');
@@ -42,6 +44,8 @@ const ROUTES = {
   'seance-type': afficherProgrammer,
   placer: afficherPlacer, // F-88
   emplacement: afficherEmplacement, // F-88
+  coach: afficherCoach, // E-15, ouvert depuis le Profil (lot LCO)
+  entraineur: afficherEntraineur, // E-16, côté athlète (lot LCO)
 };
 // Écrans accessibles sans identifiants (F-04).
 const ROUTES_PUBLIQUES = ['bienvenue', 'reglages'];
@@ -67,7 +71,7 @@ async function afficherRoute() {
 
   navigation.classList.toggle('masque', !connecte);
   // Le détail dépend de l'onglet Activités ; les Réglages s'ouvrent depuis le Profil (9.1) ; le bilan depuis l'Accueil.
-  const onglet = { activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
+  const onglet = { activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
   navigation.querySelectorAll('a').forEach((a) => a.classList.toggle('actif', a.dataset.onglet === onglet));
   await ROUTES[route](conteneur, segments, parametresCourants());
   window.scrollTo(0, 0);

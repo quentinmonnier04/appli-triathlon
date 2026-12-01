@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 ### 1.6 Utilisateur cible
-**Un seul utilisateur : moi.** Multi-utilisateur et mode coach : hors périmètre.
+**Un seul utilisateur : moi.** Multi-utilisateur et mode coach : hors périmètre. Exception (D-52, lot LCO) : mon père utilise l'appli avec son propre compte Intervals.icu et me désigne comme coach ; j'ai un écran Coach pour lui programmer des séances, il a un écran Entraîneur pour les voir. Chaque appareil garde une seule clé, celle de son propriétaire.
 
 ### 1.7 Périmètre
 
@@ -262,6 +262,21 @@ montre ; l'appli fait les calculs. Chaque séance garde les seuils de son époqu
 | F-128 | Alerte discrète sur l'accueil quand une pièce atteint sa limite d'usure | S | LC2 |
 | F-129 | Zones, histogrammes, meilleurs efforts et courbe d'une séance calculés par l'appli à partir des flux (remplacent les endpoints d'analyse de LA) | S | LC3 |
 | F-130 | Records et courbes de l'écran Performances agrégés par l'appli à partir des résultats de chaque séance | S | LC3 |
+
+### M. Coach (ajouté le 01/12/2026, D-52)
+
+But : programmer les séances de mon père, qui me désigne comme coach dans Intervals.icu, en surveillant sa charge pour ne pas le surcharger ; lui voit les séances que je lui prépare et sa progression avec les mêmes écrans que moi.
+Prérequis côté athlète (hors code) : compte Intervals.icu, coach désigné (moi), accès API autorisé aux coachs (réglage `follower_api_access` = COACHES), montre connectée avec l'envoi des séances prévues.
+
+| ID | Fonction | Prio | Lot |
+|---|---|---|---|
+| F-140 | Liste des athlètes que je coache, lue dans Intervals.icu (`GET /athletes`, moi exclu) ; seuls l'identifiant et le nom sont gardés | M | LCO |
+| F-141 | Écran Coach (depuis le Profil, carte affichée si j'ai au moins un athlète) : forme de l'athlète (TSB et sa phrase, CTL, ATL, courbes sur 6 semaines) | M | LCO |
+| F-142 | Charge par semaine : 4 semaines réalisées, semaine en cours (réalisé + prévu) et semaine suivante (prévu), charge prévue lue sur les séances (`icu_training_load`) | M | LCO |
+| F-143 | Alertes de surcharge : TSB < -30, ou semaine (réalisé + prévu) à plus de 130 % de la moyenne des 4 semaines réalisées précédentes (même seuil que F-131) | M | LCO |
+| F-144 | Programmer, modifier, déplacer et supprimer une séance dans le calendrier de l'athlète avec l'éditeur E-05 ; séances des 14 prochains jours listées sur l'écran Coach ; séance créée étiquetée `coach-...` (external_id) | M | LCO |
+| F-145 | Écran Entraîneur (côté athlète) : séances créées par son coach (`created_by_id` différent de lui, ou étiquette `coach-`), 14 jours passés (faite ou non, par `paired_event_id` des activités) et 14 jours à venir ; carte sur le Profil quand il y en a | M | LCO |
+| F-146 | Accueil de l'athlète : prochaine séance de son coach dans les 7 jours | S | LCO |
 
 ---
 
@@ -467,6 +482,7 @@ flowchart LR
 | **LC1 Charge et forme calculées** | L'appli calcule la charge de chaque séance et la forme, bilan de la semaine | F-120 à F-124, F-131 | ENF-09, 11, 24 |
 | **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128 | ENF-07, 11, 24 |
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
+| **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
 
@@ -521,6 +537,8 @@ flowchart LR
 | E-14 | Contrôle des calculs (ouvert depuis Réglages, pendant la transition) | `#/controle` | LC1 |
 | E-12 | Performances (ouvert depuis le Profil) | `#/performances?sport=VELO\|CAP\|NATATION` (records de tous les temps, D-35) | LP |
 | E-11 | Historique de la forme (ouvert uniquement depuis le widget Forme de l'accueil) | `#/forme?periode=6s\|3m\|1a` (3 mois par défaut) | L2 |
+| E-15 | Coach (ouvert depuis le Profil) ; l'éditeur E-05 y écrit dans le calendrier de l'athlète | `#/coach?athlete=ID` ; `#/seance/nouvelle?athlete=ID&date=...`, `#/seance/{id}?athlete=ID` (ID vérifié : `i` facultatif + chiffres) | LCO |
+| E-16 | Entraîneur (côté athlète, ouvert depuis le Profil ou l'accueil) | `#/entraineur` | LCO |
 | E-10 | Mes séances (banque de séances par sport et par type, ouverte depuis le Profil) | `#/seances?sport=CODE` (filtre facultatif) ; l'éditeur ouvert d'ici revient ici (`?retour=seances`) | L8 |
 
 **Barre de navigation flottante (bas)** : Accueil · Agenda · Programmer (bouton central +) · Activités · Profil. Les onglets des lots non livrés sont masqués.
@@ -564,6 +582,7 @@ La correspondance exacte vit dans `logique/sports.js` et est testée. Les icône
 | M-06 | « Se déconnecter ? Ta clé et le cache seront effacés de cet appareil. Tes données restent enregistrées en ligne. » |
 | M-07 | « Le serveur ne répond pas. Réessaie dans un instant. » |
 | M-08 | « Aucune activité pour l'instant. Vérifie que ta montre Suunto est bien synchronisée. » |
+| M-09 | « Accès refusé à cet athlète. Il doit te désigner comme coach et autoriser l'accès API aux coachs dans ses réglages Intervals.icu. » |
 
 ### 9.6 Recette d'un lot
 Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
@@ -588,6 +607,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC2 | Mon vélo, mes chaussures et leurs pièces affichent les bons kilomètres ; une pièce usée déclenche l'alerte ; « Remplacé » remet le compteur à zéro |
 | LC3 | Zones, meilleurs efforts et records calculés par l'appli correspondent à ceux d'Intervals.icu sur mes vraies séances |
 | LP | Mes courbes de puissance, d'allure et de FC et mes meilleurs efforts correspondent à ceux d'Intervals.icu pour chaque période ; la comparaison de deux périodes est lisible sur mon téléphone |
+| LCO | Mon père me désigne comme coach : il apparaît sur mon écran Coach avec sa forme et sa charge ; une séance que je lui programme arrive dans son calendrier Intervals.icu, sur sa montre et dans son écran Entraîneur ; une semaine trop chargée déclenche l'alerte |
 | L8 | Je définis ma course et mes objectifs, je construis mes blocs avec Mes séances, l'aperçu montre le volume qui monte de bloc en bloc, les séances arrivent dans Intervals.icu puis sur ma montre, et une régénération ne touche pas mes séances manuelles |
 
 ---
@@ -621,6 +641,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | D-23 | 24/11/2026 | ENF-16 terminé : choix du thème dans Réglages (Automatique, Clair, Sombre), appliqué tout de suite et enregistré dans le store `reglages` (champ `theme`, déjà prévu en 4.2). Attribut `data-theme` sur `<html>` lu par `css/style.css` ; sans attribut, la page suit le téléphone. La couleur de la barre du navigateur suit le choix. « Se déconnecter » efface aussi ce réglage (retour en automatique). Nouveaux fichiers : `logique/theme.js`, `ui/theme.js`. |
 | D-24 | 24/11/2026 | Banque de séances accessible depuis le Profil : carte « Mes séances » qui ouvre l'écran E-10 (`#/seances`, `ui/seances.js`), avec la même liste que dans Objectif et plan (`sectionMesSeances`). Ouvert depuis cet écran, l'éditeur de séance (`#/seance-type/...?retour=seances`, valeur contrôlée) revient à `#/seances` après un enregistrement ou une suppression ; le placement dans un bloc reste dans Objectif et plan. Aucune nouvelle fonction de données (F-88). |
 | D-31 | 26/11/2026 | Ajout de deux lots après L8, validés le 26/11/2026 : LA « Analyse d'une activité » (F-100 à F-106, onglets de E-03) et LP « Performances » (F-110 à F-116, nouvel écran E-12). Numéros décalés : F-80 à F-89 et E-09 à E-11 étaient déjà pris. Données uniquement depuis l'API, endpoints relevés dans la spécification OpenAPI officielle (https://intervals.icu/api/v1/docs) : `GET /activity/{id}/streams` (`types`), `/intervals`, `/power-curve`, `/pace-curve`, `/hr-curve`, `/power-histogram`, `/hr-histogram`, `/pace-histogram`, `/best-efforts` ; `GET /athlete/{id}/power-curves`, `/pace-curves`, `/hr-curves` (`type`, `curves`, `newest`) ; wellness `sportInfo.eftp` (F-115) ; `route_id` et `GET /athlete/{id}/activities?route_id=` (F-106). Absents de l'API : activités « similaires » par type de séance, historique de l'allure seuil et de la CSS. À confirmer sur le forum officiel avant usage : noms des flux (`watts`, `heartrate`...) et codes de période du paramètre `curves`, absents de la spécification. Graphiques en SVG dessiné à la main ; réduction des points par une fonction pure qui garde les pics. Pas de calcul d'analyse refait dans l'appli (1.7). Affichage : gabarits HTML avec `echapperHtml` (D-21, contrôlé par `tests/securite.test.js`), choix confirmé pour ces lots. Pas de captures de référence : design E seul. |
+| D-52 | 01/12/2026 | Lot LCO (F-140 à F-146) ajouté à ma demande : mon père utilise l'appli avec son propre compte et me désigne comme coach. Vérifié dans la spécification OpenAPI : `GET /athletes` liste les athlètes suivis ou coachés (moi compris) ; l'athlète règle `follower_api_access` (NONE, COACHES, FOLLOWERS) ; un Event porte `created_by_id`, `external_id`, `icu_training_load` et `load_target` ; une Activity porte `paired_event_id`. Ma clé API sert pour ses données (`/athlete/{son id}/...`) ; rien n'est stocké en dehors de la liste id + nom (la réponse de `/athletes` contient d'autres champs personnels, jetés à la conversion). Alerte de surcharge au même seuil que F-131 (130 %). Limite connue : dans l'éditeur, les allures affichées sous le graphique sont les miennes ; les cibles en % de seuil sont appliquées par Intervals.icu avec ses seuils à lui. Fonctionnement réel de l'accès coach à vérifier avec son compte. |
 | D-51 | 27/11/2026 | F-132 (import de fichier) ajouté à ma demande, rattaché à L8 (Mes séances, F-88) : bouton « Importer un fichier » sur l'écran Mes séances ; le fichier est lu sur l'appareil (aucun autre site contacté, ENF-12), vérifié (`logique/import-seance.js` : format .zwo, .mrc, .erg ou .fit, 1 Mo au plus ; texte envoyé tel quel, .fit en base64) puis converti par Intervals.icu (`POST /athlete/{id}/workouts` avec `filename` et `file_contents` ou `file_contents_base64`, spécification OpenAPI) dans le dossier Mes séances, avec l'étiquette de l'appli. Profil : une seule carte « Seuils », une ligne par sport (résumé et crayon qui déplie les champs et les zones) ; carte « Zones » supprimée (zones modifiables avec le crayon). |
 | D-50 | 27/11/2026 | Deuxième audit de sécurité (code ajouté depuis D-21 : lots LA, LP, LC1 à LC3, matériel). Rien de grave trouvé : CSP inchangée et stricte ; ni `eval`, ni `new Function`, ni `setTimeout` avec une chaîne, ni attribut `on...`, ni style en ligne, ni `console` ; toutes les données de l'API insérées dans le HTML sont échappées (vérifié au-delà de la liste du test : noms de matériel, titres, libellés, diagnostics) ; paramètres d'adresse des nouveaux écrans contrôlés (`onglet`, `periode`, `sport`, `bloc`, `n`, identifiant de matériel seulement cherché, jamais inséré) ; écritures destructrices confirmées (retirer un matériel, « Remplacé ») ; nouveaux essais limités (D-49) ; « Se déconnecter » vide tous les stores, nouveaux réglages compris ; aucun secret dans l'historique (hors `lib/`), aucun fichier d'activité ni coordonnée GPS dans le dépôt. Renforcé : `tests/securite.test.js` contrôle aussi `message`, `label`, `parent`, `activite_id`, `bornes`, `methode`. Laissés volontairement : prénom et nom d'utilisateur GitHub dans CLAUDE.md et `docs/` (dépôt public à mon nom). Corrigé en même temps : la carte de l'accueil passait au-dessus de la barre de navigation (couches de Leaflet isolées, z-index 0). |
 | D-49 | 27/11/2026 | Correction LC1 et LC3 : « Calculer » affichait « Le serveur ne répond pas » (nombreuses requêtes de flux à la suite ; probable limite de requêtes d'Intervals.icu, une seule erreur arrêtait tout). Désormais deux séances à la fois avec une pause de 200 ms entre deux lots ; nouvel essai après 2 s puis 5 s en cas d'erreur passagère (pas de réponse, 429, 5xx ; trois essais au plus, `requeteAvecReprise`) ; une séance encore en échec est passée sans être gardée et reprise au calcul suivant ; message indiquant le nombre de séances manquantes. |
@@ -671,6 +692,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC2 | Validé le 27/11/2026 |
 | LC3 | Validé le 27/11/2026 |
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
+| LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 
