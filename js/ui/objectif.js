@@ -4,7 +4,7 @@
 
 import { lireObjectif, enregistrerObjectif, supprimerObjectif, SPORTS_OBJECTIF } from '../api/objectif.js';
 import { lirePreparation, modifierPreparation } from '../api/preparation.js';
-import { envoyerPlan, supprimerPlan } from '../api/plan.js';
+import { envoyerPlan, supprimerPlan, supprimerTousLesPlans } from '../api/plan.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import {
   validerReglages, validerObjectif, lireReglagesSaisis, lundiSuivant, plafondParDefaut, bornesPlan,
@@ -127,7 +127,7 @@ function sectionObjectif(o) {
     </fieldset>
     <div class="erreurs" id="erreurs-objectif" aria-live="polite"></div>
     <div class="pile"><button type="submit" class="bouton principal" data-enregistrer>${o ? 'Enregistrer les modifications' : "Définir l'objectif"}</button>
-      ${o ? `<button type="button" class="bouton danger ecriture action-edition" id="supprimer-objectif">Supprimer l'objectif</button>${boutonAnnuler()}` : ''}</div>
+      ${o ? `<button type="button" class="bouton danger ecriture" id="supprimer-objectif">Supprimer l'objectif</button>${boutonAnnuler()}` : ''}</div>
   </form>`;
 }
 
@@ -290,11 +290,11 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     } catch (e) { echec('#erreurs-objectif', e); }
   });
   $('#supprimer-objectif')?.addEventListener('click', async () => {
-    if (!confirm("Supprimer l'objectif ? Les séances à venir du plan seront aussi supprimées de ton calendrier.")) return;
+    if (!confirm(`Supprimer l'objectif ? Toutes les séances du plan à partir du ${jjmm(bornes.suppression)} seront aussi supprimées de ton calendrier (et de ta montre). Tes séances programmées à la main restent.`)) return;
     try {
-      await supprimerPlan(objectif.id, bornes.suppression);
+      const n = await supprimerTousLesPlans(bornes.suppression);
       await supprimerObjectif(objectif.id);
-      recharger('Objectif et plan à venir supprimés.');
+      recharger(`Objectif supprimé${n ? `, ainsi que ${n} séance${n > 1 ? 's' : ''} du plan` : ''}.`);
     } catch (e) { echec('#erreurs-objectif', e); }
   });
 

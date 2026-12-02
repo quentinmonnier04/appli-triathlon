@@ -16,6 +16,9 @@ import { ajouterJours } from '../logique/dates.js';
 // Nombre de séances envoyées par requête (ENF-11).
 export const TAILLE_LOT = 50;
 
+// Début commun des étiquettes de toutes les séances de plan (logique/plan.js : prefixePlan).
+export const PREFIXE_TOUS_PLANS = 'plan-';
+
 // Identifiants des séances du plan datées à partir de "apartirDe" ; evenements = [{ id, date, external_id }].
 export function seancesASupprimer(evenements, prefixe, apartirDe) {
   return evenements
@@ -43,13 +46,13 @@ export function versEvenementPlan(seance) {
   return { ...versEvenement(seance), external_id: seance.external_id };
 }
 
-// Supprime les séances du plan à partir de "apartirDe" (sur deux ans) ; renvoie le nombre supprimé.
-async function supprimerSeancesDuPlan(objectifId, apartirDe) {
+// Supprime les séances étiquetées "prefixe" à partir de "apartirDe" (sur deux ans) ; renvoie le nombre supprimé.
+async function supprimerSeancesEtiquetees(prefixe, apartirDe) {
   const bruts = (await requeteAuthentifiee('/athlete/0/events', {
     oldest: apartirDe, newest: ajouterJours(apartirDe, 730), category: 'WORKOUT,NOTE', fields: 'id,start_date_local,external_id',
   })) ?? [];
   const evenements = bruts.map((b) => ({ id: b.id, date: (b.start_date_local ?? '').slice(0, 10), external_id: b.external_id ?? null }));
-  const ids = seancesASupprimer(evenements, prefixePlan(objectifId), apartirDe);
+  const ids = seancesASupprimer(evenements, prefixe, apartirDe);
   if (ids.length) {
     await requeteAuthentifiee('/athlete/0/events/bulk-delete', null, { methode: 'PUT', corps: ids.map((id) => ({ id })) });
   }
@@ -67,7 +70,7 @@ async function invaliderCaches() {
 // surProgression(fait, total) est appelé après chaque lot. Renvoie le nombre de séances créées.
 export async function envoyerPlan(plan, objectifId, bornes, surProgression = () => {}) {
   const seances = plan.flatMap((semaine) => semaine.seances).filter((s) => s.date >= bornes.creation);
-  await supprimerSeancesDuPlan(objectifId, bornes.regeneration);
+  await supprimerSeancesEtiquetees(prefixePlan(objectifId), bornes.regeneration);
   let fait = 0;
   surProgression(0, seances.length);
   try {
@@ -89,7 +92,15 @@ export async function envoyerPlan(plan, objectifId, bornes, surProgression = () 
 
 // Supprime les séances à venir du plan (F-87) ; les semaines passées restent. Renvoie le nombre supprimé.
 export async function supprimerPlan(objectifId, apartirDe) {
-  const n = await supprimerSeancesDuPlan(objectifId, apartirDe);
+  const n = await supprimerSeancesEtiquetees(prefixePlan(objectifId), apartirDe);
+  await invaliderCaches();
+  return n;
+}
+
+// Suppression de l'objectif (F-80, F-87, D-53) : retire toutes les séances à venir de tous les plans envoyés par
+// l'appli ("plan-..."), y compris celles d'un ancien objectif supprimé ou remplacé ; jamais les séances manuelles.
+export async function supprimerTousLesPlans(apartirDe) {
+  const n = await supprimerSeancesEtiquetees(PREFIXE_TOUS_PLANS, apartirDe);
   await invaliderCaches();
   return n;
 }

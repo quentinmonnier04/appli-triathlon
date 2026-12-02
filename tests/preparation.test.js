@@ -1,4 +1,5 @@
 // Préparation (Mes séances et blocs) dans la bibliothèque Intervals.icu et envoi du plan (F-81, F-85 à F-88, F-47, ENF-24)
+import { prefixePlan } from '../js/logique/plan.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -7,7 +8,7 @@ import {
 } from '../js/api/preparation.js';
 import { REGLAGES_PAR_DEFAUT as REGLAGES_NOUVEAUX } from '../js/logique/plan.js';
 import { ajouterBloc } from '../js/logique/blocs.js';
-import { seancesASupprimer, versEvenementPlan, TAILLE_LOT, etiquettesConservees } from '../js/api/plan.js';
+import { seancesASupprimer, versEvenementPlan, TAILLE_LOT, etiquettesConservees, PREFIXE_TOUS_PLANS } from '../js/api/plan.js';
 import { estModeleAffichable } from '../js/api/bibliotheque.js';
 import { REGLAGES_ANCIENS_PAR_DEFAUT as REGLAGES_PAR_DEFAUT } from '../js/logique/plan.js';
 
@@ -108,6 +109,18 @@ test('sélection des séances à supprimer : préfixe du plan, à partir de la d
     { id: '5', date: '2026-12-15', external_id: 'plan-77-s3-2026-12-15-1' },
   ];
   assert.deepEqual(seancesASupprimer(evenements, 'plan-77-', '2026-12-07'), ['2', '5']);
+});
+
+test("suppression de l'objectif : séances de tous les plans à venir, jamais les manuelles (D-53)", () => {
+  const evenements = [
+    { id: '1', date: '2026-12-01', external_id: 'plan-77-s1-2026-12-01-0' }, // passée
+    { id: '2', date: '2026-12-08', external_id: 'plan-77-s2-2026-12-08-0' },
+    { id: '3', date: '2026-12-08', external_id: null }, // séance manuelle
+    { id: '4', date: '2026-12-09', external_id: 'plan-78-s2-2026-12-09-0' }, // ancien objectif
+    { id: '5', date: '2026-12-10', external_id: 'coach-2026-12-10-abc' }, // séance du coach
+  ];
+  assert.equal(PREFIXE_TOUS_PLANS, prefixePlan('77').slice(0, PREFIXE_TOUS_PLANS.length));
+  assert.deepEqual(seancesASupprimer(evenements, PREFIXE_TOUS_PLANS, '2026-12-03'), ['2', '4']);
 });
 
 test('séance du plan -> événement avec son étiquette', () => {
