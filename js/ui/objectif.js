@@ -290,9 +290,10 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     } catch (e) { echec('#erreurs-objectif', e); }
   });
   $('#supprimer-objectif')?.addEventListener('click', async () => {
-    if (!confirm(`Supprimer l'objectif ? Toutes les séances du plan à partir du ${jjmm(bornes.suppression)} seront aussi supprimées de ton calendrier (et de ta montre). Tes séances programmées à la main restent.`)) return;
+    // D-53 : à partir d'aujourd'hui (une activité déjà faite reste, seule la séance prévue part).
+    if (!confirm("Supprimer l'objectif ? Toutes les séances du plan à partir d'aujourd'hui seront aussi supprimées de ton calendrier (et de ta montre). Tes séances programmées à la main restent.")) return;
     try {
-      const n = await supprimerTousLesPlans(bornes.suppression);
+      const n = await supprimerTousLesPlans(aujourdhui);
       await supprimerObjectif(objectif.id);
       recharger(`Objectif supprimé${n ? `, ainsi que ${n} séance${n > 1 ? 's' : ''} du plan` : ''}.`);
     } catch (e) { echec('#erreurs-objectif', e); }
