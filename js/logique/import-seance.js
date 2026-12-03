@@ -22,3 +22,90 @@ export function preparerImport(nom, octets) {
   if (extension === 'fit') return { filename, file_contents_base64: base64DepuisOctets(octets) };
   return { filename, file_contents: new TextDecoder('utf-8').decode(octets) };
 }
+
+// --- Import groupé (D-55) : plusieurs fichiers ou une archive .zip ---
+
+export const ZIP_TAILLE_MAX = 5000000; // archive de 5 Mo au plus
+export const ZIP_FICHIERS_MAX = 100; // séances par archive
+
+const u16 = (o, i) => o[i] | (o[i + 1] << 8);
+const u32 = (o, i) => (o[i] | (o[i + 1] << 8) | (o[i + 2] << 16) | (o[i + 3] << 24)) >>> 0;
+
+export function estZip(nom) {
+  return /\.zip$/i.test(String(nom ?? ''));
+}
+
+// Entrées d'une archive .zip lues dans le répertoire central : [{ nom, methode, debut, taille, tailleFinale }],
+// ou { erreur }. Dossiers, fichiers cachés et métadonnées macOS ignorés ; chiffrement et méthodes autres que
+// "stocké" (0) et "deflate" (8) refusés à l'extraction. Le nom gardé est le nom du fichier sans son dossier.
+export function entreesZip(octets) {
+  if (!octets?.length) return { erreur: "L'archive est vide." };
+  if (octets.length > ZIP_TAILLE_MAX) return { erreur: 'Archive trop lourde (5 Mo au plus).' };
+  let fin = -1;
+  for (let i = octets.length - 22; i >= Math.max(0, octets.length - 65557); i--) {
+    if (u32(octets, i) === 0x06054b50) { fin = i; break; }
+  }
+  if (fin < 0) return { erreur: "Ce fichier .zip est illisible." };
+  const nombre = u16(octets, fin + 10);
+  let p = u32(octets, fin + 16);
+  const entrees = [];
+  for (let k = 0; k < nombre; k++) {
+    if (p + 46 > octets.length || u32(octets, p) !== 0x02014b50) return { erreur: "Ce fichier .zip est illisible." };
+    const drapeaux = u16(octets, p + 8);
+    const methode = u16(octets, p + 10);
+    const taille = u32(octets, p + 20);
+    const tailleFinale = u32(octets, p + 24);
+    const lnom = u16(octets, p + 28);
+    const local = u32(octets, p + 42);
+    const chemin = new TextDecoder('utf-8').decode(octets.subarray(p + 46, p + 46 + lnom));
+    p += 46 + lnom + u16(octets, p + 30) + u16(octets, p + 32);
+    const nom = chemin.split('/').pop();
+    if (!nom || chemin.endsWith('/') || nom.startsWith('.') || chemin.startsWith('__MACOSX/')) continue;
+    if (local + 30 > octets.length || u32(octets, local) !== 0x04034b50) return { erreur: "Ce fichier .zip est illisible." };
+    const debut = local + 30 + u16(octets, local + 26) + u16(octets, local + 28);
+    entrees.push({ nom, methode, chiffre: Boolean(drapeaux & 1), debut, taille, tailleFinale });
+  }
+  if (entrees.length > ZIP_FICHIERS_MAX) return { erreur: `Trop de fichiers dans l'archive (${ZIP_FICHIERS_MAX} au plus).` };
+  return entrees;
+}
+
+// Décompression "deflate" brute avec l'API standard du navigateur (DecompressionStream, aussi présente dans Node).
+async function inflerBrut(octets) {
+  const flux = new Blob([octets]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(flux).arrayBuffer());
+}
+
+// Archive .zip -> [{ nom, octets } | { nom, erreur }] pour les fichiers de séance (.zwo, .mrc, .erg, .fit) ; les autres
+// fichiers sont ignorés (ignores : nombre). Une entrée annoncée à plus de 1 Mo n'est pas décompressée.
+export async function extraireZip(octets) {
+  const entrees = entreesZip(octets);
+  if (entrees.erreur) return entrees;
+  const fichiers = [];
+  let ignores = 0;
+  for (const e of entrees) {
+    const extension = e.nom.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
+    if (!FORMATS_IMPORT.includes(extension)) { ignores += 1; continue; }
+    if (e.chiffre || (e.methode !== 0 && e.methode !== 8)) { fichiers.push({ nom: e.nom, erreur: 'format de compression non pris en charge' }); continue; }
+    if (e.tailleFinale > TAILLE_MAX_IMPORT) { fichiers.push({ nom: e.nom, erreur: 'fichier trop lourd' }); continue; }
+    const brut = octets.subarray(e.debut, e.debut + e.taille);
+    try {
+      const contenu = e.methode === 0 ? brut.slice() : await inflerBrut(brut);
+      fichiers.push({ nom: e.nom, octets: contenu });
+    } catch {
+      fichiers.push({ nom: e.nom, erreur: 'fichier abîmé' });
+    }
+  }
+  return { fichiers, ignores };
+}
+
+// Bilan d'un import groupé : séances importées comptées par sport (codes de logique/sports.js), dans l'ordre
+// d'apparition, et échecs. resultats : [{ sport } | { nom, erreur }].
+export function bilanImport(resultats) {
+  const parSport = new Map();
+  const echecs = [];
+  for (const r of resultats) {
+    if (r.erreur) echecs.push(r);
+    else parSport.set(r.sport, (parSport.get(r.sport) ?? 0) + 1);
+  }
+  return { total: resultats.length - echecs.length, parSport: [...parSport].map(([sport, nombre]) => ({ sport, nombre })), echecs };
+}

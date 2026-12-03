@@ -3,7 +3,8 @@
 // (#/seances?sport=CAP). L'éditeur ouvert d'ici revient ici après une modification.
 
 import { lirePreparation, importerSeance } from '../api/preparation.js';
-import { preparerImport } from '../logique/import-seance.js';
+import { preparerImport, estZip, extraireZip, bilanImport } from '../logique/import-seance.js';
+import { pauseEntreRequetes } from '../api/client.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import { volumeSeance_s } from '../logique/plan.js';
 import { rangerSeances } from '../logique/types-seance.js';
@@ -62,29 +63,60 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
     ${filtres}
     ${ranges.length ? ranges.map((g) => carteSport(g, allures)).join('') : '<div class="carte"><p class="doux">Aucune séance pour l\'instant.</p></div>'}
     <div class="pile"><a class="bouton principal" href="#/seance-type/nouvelle?retour=seances">${icone('plus', 18)} Nouvelle séance</a>
-      <label class="bouton ecriture-label" for="fichier-seance">Importer un fichier (.zwo, .fit, .erg, .mrc)</label>
-      <input type="file" id="fichier-seance" class="lecteur" accept=".zwo,.mrc,.erg,.fit"></div>
+      <label class="bouton ecriture-label" for="fichier-seance">Importer des fichiers (.fit, .zwo, .erg, .mrc ou .zip)</label>
+      <input type="file" id="fichier-seance" class="lecteur" accept=".zwo,.mrc,.erg,.fit,.zip" multiple></div>
     <div id="hors-ligne-import"></div><div id="resultat-import" aria-live="polite"></div>
-    <p class="doux petit-texte">Importer : télécharge une séance sur un site (par exemple un fichier Zwift .zwo ou un fichier .fit), puis choisis-la ici. Elle est convertie et ajoutée à Mes séances ; tu peux ensuite la modifier.</p>`;
+    <p class="doux petit-texte">Importer : télécharge des séances sur un site (fichiers Zwift .zwo, .fit...) ou une archive .zip qui en contient, puis choisis-les ici, plusieurs à la fois si tu veux. Elles sont converties, ajoutées à Mes séances et rangées par sport ; tu peux ensuite les modifier.</p>`;
 
   // F-132 : import d'un fichier de séance, lu sur l'appareil puis converti par Intervals.icu. Écriture en ligne seulement.
   const champ = zone.querySelector('#fichier-seance');
   const resultat = zone.querySelector('#resultat-import');
   surveillerReseau(zone, zone.querySelector('#hors-ligne-import'), [champ]); // ENF-07
+  // D-55 : plusieurs fichiers à la fois, et archives .zip décompressées sur l'appareil ; une séance à la fois vers
+  // Intervals.icu (petite pause entre deux envois, D-49), puis bilan par sport.
   champ.addEventListener('change', async () => {
-    const fichier = champ.files?.[0];
-    if (!fichier) return;
-    const prepare = preparerImport(fichier.name, new Uint8Array(await fichier.arrayBuffer()));
-    if (prepare.erreur) { resultat.innerHTML = message('erreur', prepare.erreur); champ.value = ''; return; }
-    resultat.innerHTML = message('info', 'Import en cours...'); // ENF-10
-    try {
-      const seance = await importerSeance(prepare);
-      afficherSeances(conteneur, segments, params).then(() => {
-        conteneur.querySelector('#resultat-import')?.insertAdjacentHTML('beforeend', message('succes', 'Séance importée : ' + seance.titre + '. Touche-la pour vérifier son sport et son type.')); // message() échappe
-      });
-    } catch (e) {
-      resultat.innerHTML = messageErreurApi(e);
-      champ.value = '';
+    const choisis = [...(champ.files ?? [])];
+    champ.value = '';
+    if (!choisis.length) return;
+    resultat.innerHTML = message('info', 'Lecture des fichiers...'); // ENF-10
+    const aEnvoyer = [];
+    const resultats = [];
+    let ignores = 0;
+    for (const f of choisis) {
+      const octets = new Uint8Array(await f.arrayBuffer());
+      if (!estZip(f.name)) { aEnvoyer.push({ nom: f.name, octets }); continue; }
+      const extrait = await extraireZip(octets);
+      if (extrait.erreur) { resultats.push({ nom: f.name, erreur: extrait.erreur }); continue; }
+      ignores += extrait.ignores;
+      for (const x of extrait.fichiers) (x.erreur ? resultats : aEnvoyer).push(x);
     }
+    if (!aEnvoyer.length && !resultats.length) {
+      resultat.innerHTML = message('erreur', 'Aucun fichier de séance (.zwo, .mrc, .erg, .fit) trouvé.');
+      return;
+    }
+    for (const [i, f] of aEnvoyer.entries()) {
+      if (!resultat.isConnected) return;
+      resultat.innerHTML = message('info', `Import ${i + 1} sur ${aEnvoyer.length}...`);
+      const prepare = preparerImport(f.nom, f.octets);
+      if (prepare.erreur) { resultats.push({ nom: f.nom, erreur: prepare.erreur }); continue; }
+      try {
+        const seance = await importerSeance(prepare);
+        resultats.push({ sport: seance.sport, titre: seance.titre });
+      } catch (e) {
+        if (e.type === 'IDENTIFIANTS' || e.type === 'RESEAU') { resultat.innerHTML = messageErreurApi(e); return; }
+        resultats.push({ nom: f.nom, erreur: "refusé à la conversion" });
+      }
+      if (i < aEnvoyer.length - 1) await pauseEntreRequetes();
+    }
+    const bilan = bilanImport(resultats);
+    const parSport = bilan.parSport.map((x) => `${x.nombre} ${sport(x.sport).libelle.toLowerCase()}`).join(', ');
+    const textes = [];
+    if (bilan.total) textes.push(message('succes', `${bilan.total} séance${bilan.total > 1 ? 's' : ''} importée${bilan.total > 1 ? 's' : ''}${parSport ? ` : ${parSport}` : ''}. Touche une séance pour vérifier son type.`)); // texte, pas du HTML
+    if (bilan.echecs.length) textes.push(message('erreur', `Non importé : ${bilan.echecs.map((x) => `${x.nom} (${x.erreur})`).join(', ')}.`)); // texte, pas du HTML
+    if (ignores) textes.push(message('info', `${ignores} fichier${ignores > 1 ? 's' : ''} de l'archive ignoré${ignores > 1 ? 's' : ''} (pas une séance).`));
+    if (!bilan.total) { resultat.innerHTML = textes.join(''); return; }
+    afficherSeances(conteneur, segments, params).then(() => {
+      conteneur.querySelector('#resultat-import')?.insertAdjacentHTML('beforeend', textes.join(''));
+    });
   });
 }
