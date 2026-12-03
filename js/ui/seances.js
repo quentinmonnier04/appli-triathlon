@@ -74,16 +74,23 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
   surveillerReseau(zone, zone.querySelector('#hors-ligne-import'), [champ]); // ENF-07
   // D-55 : plusieurs fichiers à la fois, et archives .zip décompressées sur l'appareil ; une séance à la fois vers
   // Intervals.icu (petite pause entre deux envois, D-49), puis bilan par sport.
-  champ.addEventListener('change', async () => {
-    const choisis = [...(champ.files ?? [])];
-    champ.value = '';
-    if (!choisis.length) return;
+  champ.addEventListener('change', () => {
+    importerChoisis().catch((e) => { // une erreur imprévue s'affiche au lieu de bloquer l'écran en silence
+      resultat.innerHTML = message('erreur', `Import interrompu : ${e?.message ?? e}`);  // texte, pas du HTML (message() échappe)
+    }).finally(() => { champ.value = ''; });
+  });
+
+  async function importerChoisis() {
+    // Fichiers lus avant de vider le champ (iPhone : un fichier choisi dans Fichiers peut ne plus être lisible après).
+    const lus = [];
     resultat.innerHTML = message('info', 'Lecture des fichiers...'); // ENF-10
+    for (const f of [...(champ.files ?? [])]) lus.push({ nom: f.name, octets: new Uint8Array(await f.arrayBuffer()) });
+    if (!lus.length) { resultat.innerHTML = ''; return; }
     const aEnvoyer = [];
     const resultats = [];
     let ignores = 0;
-    for (const f of choisis) {
-      const octets = new Uint8Array(await f.arrayBuffer());
+    for (const { nom, octets } of lus) {
+      const f = { name: nom };
       if (!estZip(f.name)) { aEnvoyer.push({ nom: f.name, octets }); continue; }
       const extrait = await extraireZip(octets);
       if (extrait.erreur) { resultats.push({ nom: f.name, erreur: extrait.erreur }); continue; }
@@ -116,8 +123,7 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
     if (bilan.echecs.length) textes.push(message('erreur', `Non importé : ${bilan.echecs.map((x) => `${x.nom} (${x.erreur})`).join(', ')}.`)); // texte, pas du HTML
     if (ignores) textes.push(message('info', `${ignores} fichier${ignores > 1 ? 's' : ''} de l'archive ignoré${ignores > 1 ? 's' : ''} (pas une séance).`));
     if (!bilan.total) { resultat.innerHTML = textes.join(''); return; }
-    afficherSeances(conteneur, segments, params).then(() => {
-      conteneur.querySelector('#resultat-import')?.insertAdjacentHTML('beforeend', textes.join(''));
-    });
-  });
+    await afficherSeances(conteneur, segments, params);
+    conteneur.querySelector('#resultat-import')?.insertAdjacentHTML('beforeend', textes.join(''));
+  }
 }
