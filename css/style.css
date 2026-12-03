@@ -1155,3 +1155,46 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
 .barre-prevue { background: repeating-linear-gradient(90deg, var(--texte-2) 0 6px, transparent 6px 9px); }
 .titre-coach { margin: 0 4px 6px; }
 .titre-coach a { color: inherit; }
+
+/* D-54 : titres dans la grille des blocs, liste des séances du bloc, montée en charge du bloc */
+.grille-bloc-titre {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.liste-seances-bloc { list-style: none; margin: 0; padding: 0; }
+.liste-seances-bloc a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--filet);
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+}
+.liste-seances-bloc .pastille { width: 24px; height: 24px; flex: none; }
+.liste-seances-bloc .seance-type-titre { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jour-seance-bloc { flex: none; width: 76px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.graphique-montee { display: block; width: 100%; height: auto; margin: 4px 0 8px; }
+.graphique-montee rect { stroke: var(--carte); stroke-width: 1; }
+.courbe-montee { fill: none; stroke: var(--texte); stroke-width: 2; stroke-linejoin: round; }
+.point-montee { fill: var(--texte); }
+.etiquette-montee { fill: var(--texte); font-size: 10px; font-weight: 800; text-anchor: middle; font-variant-numeric: tabular-nums; }
+.semaine-montee { fill: var(--texte); font-size: 11px; font-weight: 800; text-anchor: middle; }
+.date-montee { fill: var(--texte-2); font-size: 9px; text-anchor: middle; }
+.tableau-zones-defilement { overflow-x: auto; }
+.tableau-zones-bloc { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.tableau-zones-bloc th, .tableau-zones-bloc td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--filet); white-space: nowrap; }
+.tableau-zones-bloc th[scope="row"], .tableau-zones-bloc thead th:first-child { text-align: left; }
+.tableau-zones-bloc .ligne-total th, .tableau-zones-bloc .ligne-total td { font-weight: 800; border-bottom: 0; }
+.pastille-zone { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
+.zone-vide { background: var(--zone-vide); }

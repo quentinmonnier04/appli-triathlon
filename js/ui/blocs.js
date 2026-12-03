@@ -3,13 +3,14 @@
 // Une case vide ouvre #/placer, une séance placée ouvre #/emplacement. Écriture en ligne seulement (ENF-07).
 
 import { modifierPreparation } from '../api/preparation.js';
-import { volumeSemaine_s } from '../logique/plan.js';
+import { volumeSemaine_s, volumeSeance_s } from '../logique/plan.js';
+import { semainesDuBloc, geometrieMonteeCharge, ZONES_CHARGE } from '../logique/montee-charge.js';
 import {
   grilleDuBloc, ajouterBloc, dupliquerBloc, supprimerBloc, modifierBloc, validerBlocs, verifierPosition,
 } from '../logique/blocs.js';
 import { GRILLE, dispositionSemaine, heureDepuisPosition } from '../logique/grille.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
-import { message, boutonCrayon, boutonAnnuler } from './composants.js';
+import { message, boutonCrayon, boutonAnnuler, pastilleSport } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 
 export const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -31,14 +32,70 @@ function grilleBloc(grille, indexBloc, allures) {
         <div class="grille-heures" aria-hidden="true">${heures.map((h) => `<span data-haut="${(h - GRILLE.heureDebut) * GRILLE.pxParHeure}">${h} h</span>`).join('')}</div>
         ${jours.map((j) => `<div class="grille-jour" data-jour="${j.jour}">${blocs.filter((b) => b.jour === j.jour).map((b) => lien(b.seance,
     `<span class="grille-bloc-visuel" data-decalage="${b.haut_px - b.toucher_haut_px}" data-hauteur-visuel="${b.hauteur_px}">
-      ${iconeSport(b.seance.sport, 16)}<span class="grille-bloc-heure">${echapperHtml(b.seance.heure)}</span></span>`, 'grille-bloc')
+      ${iconeSport(b.seance.sport, 16)}<span class="grille-bloc-heure">${echapperHtml(b.seance.heure)}</span>
+      <span class="grille-bloc-titre">${echapperHtml(b.seance.titre)}</span></span>`, 'grille-bloc')
     .replace('<a ', `<a data-haut="${b.toucher_haut_px}" data-hauteur="${b.toucher_hauteur_px}" data-colonne="${b.colonne}" data-nb="${b.nbColonnes}" `)).join('')}</div>`).join('')}
       </div></div>
     </div>`;
 }
 
+// D-54 : séances du bloc en liste (titre complet, la grille est étroite sur téléphone), du lundi au dimanche,
+// par heure, les séances sans heure en tête du jour. Toucher une ligne ouvre la séance comme dans la grille.
+function listeSeancesBloc(grille, indexBloc, allures) {
+  if (!grille.length) return '';
+  const triees = [...grille].sort((a, b) => a.jour - b.jour || (a.heure ?? '').localeCompare(b.heure ?? ''));
+  return `<h3 class="sous-titre">Séances de la semaine</h3><ul class="liste-seances-bloc">${triees.map((x) => `<li>
+    <a href="#/emplacement?bloc=${indexBloc}&n=${x.emplacement}">${pastilleSport(x.sport)}
+      <span class="jour-seance-bloc">${echapperHtml(JOURS[x.jour - 1].slice(0, 3))}${x.heure ? ` ${echapperHtml(x.heure)}` : ''}</span>
+      <span class="seance-type-titre">${echapperHtml(x.titre)}</span>
+      <span class="doux">${x.sport === 'REPOS' ? '' : echapperHtml(formaterDureeLongue(volumeSeance_s(x, allures)))}</span></a></li>`).join('')}</ul>`;
+}
+
+// Classes CSS des barres (fixes : jamais construites à partir des données).
+const CLASSES_ZONES = { Z1: 'barre-Z1', Z2: 'barre-Z2', Z3: 'barre-Z3', Z4: 'barre-Z4', Z5: 'barre-Z5', sans: 'barre-sans-zone' };
+const PASTILLES_ZONES = { Z1: 'zone-Z1', Z2: 'zone-Z2', Z3: 'zone-Z3', Z4: 'zone-Z4', Z5: 'zone-Z5', sans: 'zone-vide' };
+const LIBELLES_ZONES = { Z1: 'Z1', Z2: 'Z2', Z3: 'Z3', Z4: 'Z4', Z5: 'Z5', sans: 'Sans zone' };
+const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+// Durée courte pour le graphique et le tableau : "45'" ou "3h10".
+const dureeCourte = (s) => {
+  const m = Math.round(s / 60);
+  return m < 60 ? `${m}'` : `${Math.floor(m / 60)}h${String(m % 60).padStart(2, '0')}`;
+};
+
+// D-54 : montée en charge du bloc ouvert, semaine par semaine : barres empilées du temps par zone, courbe du volume,
+// puis tableau du temps passé dans chaque zone. Sans objectif, seule la semaine de la grille est montrée.
+function carteMonteeCharge({ plan, indexBloc, grille, allures, nomBloc }) {
+  const semaines = semainesDuBloc({ plan, indexBloc, grille, allures });
+  if (!semaines.some((s) => s.volume_s > 0)) return '';
+  const largeur = 320;
+  const hauteur = 170;
+  const g = geometrieMonteeCharge(semaines, { largeur, hauteur, haut: 26, bas: 30 });
+  const libelle = (s) => (s.type === 'COUPURE' ? 'Coupure' : `S${s.rang}`);
+  const svg = `<svg class="graphique-montee" viewBox="0 0 ${largeur} ${hauteur}" role="img"
+    aria-label="${echapperHtml(`Montée en charge : ${semaines.map((s) => `${libelle(s)} ${formaterDureeLongue(s.volume_s)}`).join(', ')}`)}">
+    ${g.colonnes.map((c) => c.segments.map((x) => `<rect x="${c.x}" y="${x.y}" width="${c.largeur}" height="${x.hauteur}" class="${echapperHtml(CLASSES_ZONES[x.zone])}"></rect>`).join('')).join('')}
+    ${semaines.length > 1 ? `<polyline class="courbe-montee" points="${g.courbe}"></polyline>` : ''}
+    ${g.colonnes.map((c, i) => `<circle class="point-montee" cx="${c.point.x}" cy="${c.point.y}" r="3.5"></circle>
+      <text class="etiquette-montee" x="${c.point.x}" y="${Math.max(c.point.y - 9, 11)}">${echapperHtml(dureeCourte(semaines[i].volume_s))} · ${echapperHtml(semaines[i].pct)} %</text>
+      <text class="semaine-montee" x="${c.point.x}" y="${hauteur - 16}">${echapperHtml(libelle(semaines[i]))}</text>
+      ${semaines[i].lundi ? `<text class="date-montee" x="${c.point.x}" y="${hauteur - 4}">${echapperHtml(jjmm(semaines[i].lundi))}</text>` : ''}`).join('')}
+  </svg>`;
+  const zones = ZONES_CHARGE.filter((z) => semaines.some((s) => s.zones[z] > 0));
+  const tableau = `<div class="tableau-zones-defilement"><table class="tableau-zones-bloc">
+    <thead><tr><th scope="col">Zone</th>${semaines.map((s) => `<th scope="col">${echapperHtml(libelle(s))}</th>`).join('')}</tr></thead>
+    <tbody>${zones.map((z) => `<tr><th scope="row"><span class="pastille-zone ${PASTILLES_ZONES[z]}"></span>${LIBELLES_ZONES[z]}</th>
+      ${semaines.map((s) => `<td>${s.zones[z] ? echapperHtml(dureeCourte(s.zones[z])) : '-'}</td>`).join('')}</tr>`).join('')}
+      <tr class="ligne-total"><th scope="row">Total</th>${semaines.map((s) => `<td>${echapperHtml(dureeCourte(s.volume_s))}</td>`).join('')}</tr></tbody>
+  </table></div>`;
+  const aide = semaines.length === 1 && !semaines[0].lundi
+    ? message('info', "Définis ton objectif pour voir la montée en charge semaine par semaine.")
+    : '';
+  return `<div class="carte"><h2>Montée en charge · ${echapperHtml(nomBloc)}</h2>${aide}${svg}${tableau}
+    <p class="doux">Temps passé dans chaque zone, semaine par semaine, avec la surcharge du plan.</p></div>`;
+}
+
 // F-88 : onglets des blocs, bloc affiché (nom, semaines, dupliquer, supprimer) et sa grille.
-export function sectionBlocs(preparation, allures, indexBloc) {
+export function sectionBlocs(preparation, allures, indexBloc, plan = []) {
   const { blocs, seances } = preparation;
   const onglets = `<nav class="onglets-vue onglets-blocs" aria-label="Blocs de la préparation">
     ${blocs.map((b, i) => `<a href="#/objectif?bloc=${i}" class="${i === indexBloc ? 'actif' : ''}" ${i === indexBloc ? 'aria-current="page"' : ''}>${echapperHtml(b.nom)}</a>`).join('')}
@@ -65,7 +122,8 @@ export function sectionBlocs(preparation, allures, indexBloc) {
     </form>
     <p class="doux">Volume de la semaine : <strong>${echapperHtml(formaterDureeLongue(volumeSemaine_s(grille, allures)))}</strong>.
       Touche une case vide pour placer une séance à cette heure. Le plan ajuste le volume du bloc pour qu'il continue de monter.</p>
-    ${grilleBloc(grille, indexBloc, allures)}</div>`;
+    ${grilleBloc(grille, indexBloc, allures)}${listeSeancesBloc(grille, indexBloc, allures)}</div>
+    ${carteMonteeCharge({ plan, indexBloc, grille, allures, nomBloc: bloc.nom })}`;
 }
 
 // Positions de la grille (CSP : pas de style dans le HTML, element.style est permis) et toucher d'une case vide.
