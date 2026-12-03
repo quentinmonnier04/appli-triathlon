@@ -7,12 +7,25 @@ import { lireReglages } from '../cache/stockage.js';
 const BASE = 'https://intervals.icu/api/v1';
 
 // Erreur d'appel : type IDENTIFIANTS (401/403), SERVEUR (autre code HTTP) ou RESEAU (pas de réponse).
+// detail (D-55) : raison donnée par Intervals.icu dans le corps de la réponse, courte, pour expliquer un refus.
 export class ErreurApi extends Error {
-  constructor(type, statut = null) {
+  constructor(type, statut = null, detail = '') {
     super(`Erreur Intervals.icu : ${type}${statut ? ' (HTTP ' + statut + ')' : ''}`);
     this.type = type;
     this.statut = statut;
+    this.detail = detail;
   }
+}
+
+// Raison d'un refus lue dans le corps d'une réponse en erreur : champ error ou message d'un JSON, sinon le texte ;
+// 200 caractères au plus, une seule ligne.
+export function detailErreur(texte) {
+  let t = String(texte ?? '');
+  try {
+    const j = JSON.parse(t);
+    t = typeof j === 'string' ? j : (j?.error ?? j?.message ?? j?.status ?? t);
+  } catch { /* texte brut */ }
+  return String(t).replace(/\s+/g, ' ').trim().slice(0, 200);
 }
 
 // Classe un code HTTP d'échec (5.4).
@@ -36,7 +49,11 @@ export async function requete(chemin, cle, { methode = 'GET', params = null, cor
   } catch {
     throw new ErreurApi('RESEAU');
   }
-  if (!reponse.ok) throw new ErreurApi(typeErreurHttp(reponse.status), reponse.status);
+  if (!reponse.ok) {
+    let detail = '';
+    try { detail = detailErreur(await reponse.text()); } catch { /* corps illisible */ }
+    throw new ErreurApi(typeErreurHttp(reponse.status), reponse.status, detail);
+  }
   const texte = await reponse.text();
   return texte ? JSON.parse(texte) : null;
 }

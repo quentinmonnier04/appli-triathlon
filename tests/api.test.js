@@ -117,3 +117,13 @@ test('le fil ne demande que les champs utiles (ENF-11)', () => {
   assert.ok(CHAMPS_FIL.includes('start_date_local') && CHAMPS_FIL.includes('icu_training_load'));
   assert.ok(!CHAMPS_FIL.includes('icu_hr_zone_times'));
 });
+
+// D-55 : raison d'un refus lue dans la réponse d'Intervals.icu.
+import { detailErreur } from '../js/api/client.js';
+test('détail d\'erreur : champ error ou message du JSON, sinon texte, court et sur une ligne', () => {
+  assert.equal(detailErreur('{"status":422,"error":"Unable to parse workout"}'), 'Unable to parse workout');
+  assert.equal(detailErreur('{"message":"Bad file"}'), 'Bad file');
+  assert.equal(detailErreur('Internal\n  error'), 'Internal error');
+  assert.equal(detailErreur('x'.repeat(500)).length, 200);
+  assert.equal(detailErreur(''), '');
+});

@@ -104,7 +104,8 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
         resultats.push({ sport: seance.sport, titre: seance.titre });
       } catch (e) {
         if (e.type === 'IDENTIFIANTS' || e.type === 'RESEAU') { resultat.innerHTML = messageErreurApi(e); return; }
-        resultats.push({ nom: f.nom, erreur: "refusé à la conversion" });
+        // D-55 : raison donnée par Intervals.icu, pour comprendre un refus.
+        resultats.push({ nom: f.nom, erreur: `refusé${e.statut ? ` (HTTP ${e.statut})` : ''}${e.detail ? ` : ${e.detail}` : ''}` });
       }
       if (i < aEnvoyer.length - 1) await pauseEntreRequetes();
     }
