@@ -12,6 +12,70 @@ export function base64DepuisOctets(octets) {
   return btoa(binaire);
 }
 
+// D-55 : Intervals.icu exige le type de la séance (Run, Ride, Swim...) avec le fichier ("Missing type" sinon) ;
+// il est lu dans le fichier (.fit : champ sport du message workout ou sport ; .zwo : balise sportType), sinon deviné
+// d'après le nom, sinon vélo (.erg et .mrc sont des formats de home trainer).
+const TYPES_SPORT_FIT = { 1: 'Run', 2: 'Ride', 5: 'Swim', 11: 'Walk', 15: 'Rowing', 4: 'WeightTraining', 10: 'WeightTraining' };
+
+// Sport (numéro FIT) d'un fichier .fit, ou null : messages workout (26, champ 4) ou sport (12, champ 0).
+export function sportFit(octets) {
+  if (!octets || octets.length < 14) return null;
+  const taille = octets[0];
+  const fin = Math.min(octets.length, taille + ((octets[4] | (octets[5] << 8) | (octets[6] << 16) | (octets[7] << 24)) >>> 0));
+  const definitions = {};
+  let p = taille;
+  while (p < fin) {
+    const h = octets[p++];
+    if (h & 0x80) { // en-tête compressé (horodatage) : message de données du type local (h >> 5) & 3
+      const d = definitions[(h >> 5) & 3];
+      if (!d) return null;
+      const r = lireChamps(octets, p, d); if (r.sport !== null) return r.sport; p = r.suite; continue;
+    }
+    const local = h & 0x0f;
+    if (h & 0x40) {
+      const bigEndian = octets[p + 1] === 1;
+      const num = bigEndian ? (octets[p + 2] << 8) | octets[p + 3] : octets[p + 2] | (octets[p + 3] << 8);
+      const n = octets[p + 4];
+      p += 5;
+      const champs = [];
+      for (let i = 0; i < n; i++, p += 3) champs.push({ num: octets[p], taille: octets[p + 1] });
+      let dev = 0;
+      if (h & 0x20) { const nd = octets[p++]; for (let i = 0; i < nd; i++, p += 3) dev += octets[p + 1]; }
+      definitions[local] = { num, champs, dev };
+    } else {
+      const d = definitions[local];
+      if (!d) return null;
+      const r = lireChamps(octets, p, d); if (r.sport !== null) return r.sport; p = r.suite;
+    }
+  }
+  return null;
+}
+
+function lireChamps(octets, p, d) {
+  let sport = null;
+  for (const c of d.champs) {
+    if (c.taille === 1 && ((d.num === 26 && c.num === 4) || (d.num === 12 && c.num === 0)) && octets[p] !== 0xff) sport = octets[p];
+    p += c.taille;
+  }
+  return { sport, suite: p + d.dev };
+}
+
+export function typeImport(nom, octets) {
+  const extension = String(nom ?? '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
+  if (extension === 'fit') {
+    const type = TYPES_SPORT_FIT[sportFit(octets)];
+    if (type) return type;
+  }
+  if (extension === 'zwo') {
+    const m = new TextDecoder('utf-8').decode(octets).match(/<sportType>\s*([a-z]+)\s*<\/sportType>/i);
+    if (m) return m[1].toLowerCase() === 'run' ? 'Run' : 'Ride';
+  }
+  const n = String(nom ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (/natation|swim|nage|piscine|css/.test(n)) return 'Swim';
+  if (/course|run|footing|cap\b|trail/.test(n)) return 'Run';
+  return 'Ride';
+}
+
 // Nom et contenu d'un fichier choisi -> corps à envoyer, ou { erreur } (format inconnu, fichier vide ou trop lourd).
 export function preparerImport(nom, octets) {
   const extension = String(nom ?? '').toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
@@ -19,8 +83,9 @@ export function preparerImport(nom, octets) {
   if (!octets?.length) return { erreur: 'Le fichier est vide.' };
   if (octets.length > TAILLE_MAX_IMPORT) return { erreur: 'Fichier trop lourd pour une séance (1 Mo au plus).' };
   const filename = String(nom).replace(/[^\w.\- ]/g, '_').slice(0, 100);
-  if (extension === 'fit') return { filename, file_contents_base64: base64DepuisOctets(octets) };
-  return { filename, file_contents: new TextDecoder('utf-8').decode(octets) };
+  const type = typeImport(nom, octets); // D-55
+  if (extension === 'fit') return { filename, type, file_contents_base64: base64DepuisOctets(octets) };
+  return { filename, type, file_contents: new TextDecoder('utf-8').decode(octets) };
 }
 
 // --- Import groupé (D-55) : plusieurs fichiers ou une archive .zip ---

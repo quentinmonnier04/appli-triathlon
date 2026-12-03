@@ -84,3 +84,31 @@ test('bilan : séances importées par sport, échecs à part', () => {
   assert.deepEqual(b.parSport, [{ sport: 'CAP', nombre: 2 }, { sport: 'NATATION', nombre: 1 }]);
   assert.equal(b.echecs.length, 1);
 });
+
+// D-55 : type de séance envoyé avec le fichier (Intervals.icu répond "Missing type" sinon).
+import { typeImport, sportFit } from '../js/logique/import-seance.js';
+
+// Petit .fit inventé : en-tête + définition et données d'un message workout (26) dont le champ 4 (sport) vaut "sport".
+function fitAvecSport(sport) {
+  const def = [0x40, 0, 0, 26, 0, 1, 4, 1, 0];
+  const donnees = [0x00, sport];
+  const corps = [...def, ...donnees];
+  return new Uint8Array([14, 0x20, 0x54, 0x08, corps.length, 0, 0, 0, 0x2e, 0x46, 0x49, 0x54, 0, 0, ...corps, 0, 0]);
+}
+
+test('type : lu dans le .fit (course, natation, vélo), sinon deviné par le nom, sinon vélo', () => {
+  assert.equal(sportFit(fitAvecSport(5)), 5);
+  assert.equal(typeImport('a.fit', fitAvecSport(1)), 'Run');
+  assert.equal(typeImport('a.fit', fitAvecSport(5)), 'Swim');
+  assert.equal(typeImport('a.fit', fitAvecSport(2)), 'Ride');
+  assert.equal(typeImport('Natation_test.fit', new Uint8Array([1, 2, 3])), 'Swim');
+  assert.equal(typeImport('Course_seuil.fit', new Uint8Array(0)), 'Run');
+  assert.equal(typeImport('seance.erg', octets('x')), 'Ride');
+  assert.equal(typeImport('x.zwo', octets('<workout_file><sportType>run</sportType></workout_file>')), 'Run');
+  assert.equal(typeImport('x.zwo', octets('<workout_file><sportType>bike</sportType></workout_file>')), 'Ride');
+});
+
+test('le corps envoyé contient le type', () => {
+  assert.equal(preparerImport('Course.fit', fitAvecSport(1)).type, 'Run');
+  assert.equal(preparerImport('x.zwo', octets('<workout_file></workout_file>')).type, 'Ride');
+});
