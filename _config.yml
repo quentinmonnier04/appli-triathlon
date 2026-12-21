@@ -3,6 +3,7 @@
 exclude:
   - docs/
   - tests/
+  - relais/
   - CLAUDE.md
   - creer_icones.py
   - package.json

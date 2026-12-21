@@ -25,51 +25,75 @@ export function libelleType(type) {
   return [...TYPES_PRINCIPAUX, ...TYPES_PIECES].find((t) => t.type === type)?.libelle ?? type ?? 'Matériel';
 }
 
-// Distance (m) des séances d'un matériel, à partir d'une date (AAAA-MM-JJ, incluse) ; toutes si "depuis" est vide.
-export function distanceDepuis(seances, gearId, depuis = null) {
+// Distance (m) des séances d'un matériel (ou de plusieurs : tableau d'identifiants, F-133), à partir d'une date
+// (AAAA-MM-JJ, incluse) ; toutes si "depuis" est vide. Une séance n'a qu'un matériel : elle n'est jamais comptée deux fois.
+export function distanceDepuis(seances, gearIds, depuis = null) {
+  const ids = new Set([].concat(gearIds));
   return seances
-    .filter((s) => s.gear_id === gearId && (!depuis || s.date >= depuis))
+    .filter((s) => ids.has(s.gear_id) && (!depuis || s.date >= depuis))
     .reduce((t, s) => t + (s.distance_m ?? 0), 0);
 }
 
-// Usure d'un matériel ou d'une pièce (D-47). Une pièce compte les séances du matériel qui la porte (parentId) depuis sa
-// date de pose seulement : « Remplacé » change cette date. La date de remise à zéro du rappel d'Intervals.icu
+// Usure d'un matériel ou d'une pièce (D-47). Une pièce compte les séances de tous les vélos qui la portent (parentIds :
+// un identifiant ou un tableau, F-133) depuis sa date de pose seulement : « Remplacé » change cette date. La date de remise à zéro du rappel d'Intervals.icu
 // (last_reset) n'est pas utilisée : Intervals.icu la met au jour de création du rappel, ce qui remettait le compteur
 // à zéro. Un matériel principal (vélo, chaussures) compte toutes ses séances (D-44).
 // Renvoie { km, limite_km, pct, depuis, rappel } ; limite et pourcentage null sans rappel de distance.
-export function usure(materiel, seances, parentId = null) {
+export function usure(materiel, seances, parentIds = null) {
   const rappel = (materiel.rappels ?? []).find((r) => r.distance_m > 0) ?? null;
-  const depuis = parentId ? materiel.achat ?? null : null;
-  const metres = distanceDepuis(seances, parentId ?? materiel.id, depuis);
+  const depuis = parentIds ? materiel.achat ?? null : null;
+  const metres = distanceDepuis(seances, parentIds ?? materiel.id, depuis);
   const km = Math.round(metres / 1000);
   const limite_km = rappel ? Math.round(rappel.distance_m / 1000) : null;
   return { km, limite_km, pct: limite_km ? Math.round((metres / rappel.distance_m) * 100) : null, depuis, rappel };
 }
 
 // Arbre du matériel en service : matériels principaux avec leurs pièces, et leur usure. Matériel retiré ignoré.
+// Une pièce partagée (F-133) apparaît sous chacun de ses vélos avec le même compteur ; "parents" donne ses vélos en service.
+// Les sorties faites sur un vélo retiré depuis restent comptées : la pièce les a bien faites.
 export function arbreMateriel(materiels, seances) {
   const actifs = materiels.filter((m) => !m.retire);
   const parId = new Map(actifs.map((m) => [m.id, m]));
-  const pieceDe = new Map();
-  for (const m of actifs) for (const id of m.pieces_ids ?? []) pieceDe.set(id, m.id);
+  const porteurs = new Map(); // pièce -> tous les matériels qui la portent, retirés compris
+  for (const m of materiels) {
+    for (const id of new Set(m.pieces_ids ?? [])) porteurs.set(id, [...(porteurs.get(id) ?? []), m]);
+  }
+  const porteursActifs = (id) => (porteurs.get(id) ?? []).filter((m) => !m.retire);
   return actifs
-    .filter((m) => !m.est_piece && !pieceDe.has(m.id))
+    .filter((m) => !m.est_piece && !porteursActifs(m.id).length)
     .map((m) => ({
       ...m,
       total_km: Math.round(distanceDepuis(seances, m.id) / 1000),
       usure: usure(m, seances),
-      pieces: (m.pieces_ids ?? []).map((id) => parId.get(id)).filter(Boolean).map((p) => ({ ...p, usure: usure(p, seances, m.id) })),
+      pieces: [...new Set(m.pieces_ids ?? [])].map((id) => parId.get(id)).filter(Boolean).map((p) => ({
+        ...p,
+        parents: porteursActifs(p.id).map((v) => ({ id: v.id, nom: v.nom })),
+        usure: usure(p, seances, porteurs.get(p.id).map((v) => v.id)),
+      })),
     }));
 }
 
 // Alertes (F-128) : matériels et pièces arrivés à leur limite d'usure (100 % ou plus).
+// Une pièce partagée ne donne qu'une alerte, avec le nom de tous ses vélos (F-133).
 export function alertesUsure(arbre) {
   const alertes = [];
   for (const m of arbre) {
     if (m.usure.pct >= 100) alertes.push({ id: m.id, nom: m.nom, type: m.type, pct: m.usure.pct, parent: null });
-    for (const p of m.pieces) if (p.usure.pct >= 100) alertes.push({ id: p.id, nom: p.nom, type: p.type, pct: p.usure.pct, parent: m.nom });
+    for (const p of m.pieces) {
+      if (p.usure.pct < 100 || p.usure.pct === null || alertes.some((a) => a.id === p.id)) continue;
+      alertes.push({ id: p.id, nom: p.nom, type: p.type, pct: p.usure.pct, parent: p.parents?.map((v) => v.nom).join(', ') || m.nom });
+    }
   }
   return alertes;
+}
+
+// Changements à envoyer pour qu'une pièce serve sur les vélos choisis (F-133) : [{ id, pieces_ids }], seulement pour les
+// matériels en service dont la liste change. Les vélos retirés gardent leurs pièces.
+export function changementsPorteurs(materiels, pieceId, parentIds) {
+  const voulus = new Set(parentIds);
+  return materiels
+    .filter((m) => !m.est_piece && !m.retire && voulus.has(m.id) !== m.pieces_ids.includes(pieceId))
+    .map((m) => ({ id: m.id, pieces_ids: voulus.has(m.id) ? [...m.pieces_ids, pieceId] : m.pieces_ids.filter((x) => x !== pieceId) }));
 }
 
 // Matériels proposés pour une séance (F-127) : vélos pour le vélo, chaussures pour la course.

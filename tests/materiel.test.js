@@ -86,3 +86,41 @@ test('D-46 : dates lues et envoyées', () => {
   assert.equal(dateLue(null), null);
   assert.deepEqual(formatsDate('2025-11-27'), ['2025-11-27', '2025-11-27T00:00:00']);
 });
+
+import { changementsPorteurs } from '../js/logique/materiel.js';
+const piece = (id, type, extra = {}) => ({ id, type, nom: id, achat: null, retire: null, est_piece: true, pieces_ids: [], rappels: [{ id: 1, distance_m: 100000 }], ...extra });
+const velo = (id, pieces_ids, extra = {}) => ({ id, type: 'Bike', nom: id, achat: null, retire: null, est_piece: false, pieces_ids, rappels: [], ...extra });
+const sorties = [
+  { id: 'd1', date: '2026-11-01', gear_id: 'dehors', distance_m: 60000 },
+  { id: 'i1', date: '2026-11-03', gear_id: 'trainer', distance_m: 40000 },
+  { id: 'i2', date: '2026-12-03', gear_id: 'trainer', distance_m: 30000 },
+];
+
+test('F-133 : la chaîne partagée additionne dehors et home trainer, chaque cassette ne compte que son vélo', () => {
+  const materiels = [
+    velo('dehors', ['chaine', 'k7-roue']), velo('trainer', ['chaine', 'k7-trainer']),
+    piece('chaine', 'Chain'), piece('k7-roue', 'Cassette'), piece('k7-trainer', 'Cassette'),
+  ];
+  const arbre = arbreMateriel(materiels, sorties);
+  assert.deepEqual(arbre.map((m) => [m.id, m.total_km, m.pieces.map((p) => [p.id, p.usure.km])]), [
+    ['dehors', 60, [['chaine', 130], ['k7-roue', 60]]],
+    ['trainer', 70, [['chaine', 130], ['k7-trainer', 70]]],
+  ]);
+  assert.deepEqual(arbre[0].pieces[0].parents, [{ id: 'dehors', nom: 'dehors' }, { id: 'trainer', nom: 'trainer' }]);
+  assert.deepEqual(alertesUsure(arbre).map((a) => [a.id, a.pct, a.parent]), [['chaine', 130, 'dehors, trainer']]); // une seule alerte
+  materiels[2].achat = '2026-11-02'; // remplacée : les deux vélos repartent de la même date
+  assert.equal(arbreMateriel(materiels, sorties)[0].pieces[0].usure.km, 70);
+});
+
+test('F-133 : un vélo retiré garde ses km dans la pièce partagée, sans être affiché', () => {
+  const arbre = arbreMateriel([velo('dehors', ['chaine'], { retire: '2026-12-01' }), velo('trainer', ['chaine']), piece('chaine', 'Chain')], sorties);
+  assert.deepEqual(arbre.map((m) => m.id), ['trainer']);
+  assert.equal(arbre[0].pieces[0].usure.km, 130);
+  assert.deepEqual(arbre[0].pieces[0].parents.map((v) => v.id), ['trainer']);
+});
+
+test('F-133 : vélos à modifier quand on change où sert une pièce', () => {
+  const materiels = [velo('a', ['chaine', 'x']), velo('b', ['y']), velo('c', ['chaine']), velo('vieux', ['chaine'], { retire: '2026-01-01' }), piece('chaine', 'Chain')];
+  assert.deepEqual(changementsPorteurs(materiels, 'chaine', ['a', 'b']), [{ id: 'b', pieces_ids: ['y', 'chaine'] }, { id: 'c', pieces_ids: [] }]);
+  assert.deepEqual(changementsPorteurs(materiels, 'chaine', ['a', 'c']), []);
+});

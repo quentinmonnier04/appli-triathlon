@@ -55,7 +55,7 @@ function arrondirDistance(m, sportCode) {
 }
 
 // Étape continue : la durée (ou la distance) est multipliée par k ; la zone ne change pas.
-function surchargerEtape(e, k, sportCode) {
+export function surchargerEtape(e, k, sportCode) {
   if (!e) return e;
   if (e.distance_m) return { ...e, distance_m: arrondirDistance(e.distance_m * k, sportCode) };
   if (e.duree_s) return { ...e, duree_s: arrondirDuree(e.duree_s * k) };

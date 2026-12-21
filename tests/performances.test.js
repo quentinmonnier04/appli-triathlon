@@ -108,3 +108,28 @@ test('résumé de l\'eFTP', () => {
     { actuel: 256, debut: 240, ecart: 16, depuis: '2026-01-01', max: 262 });
   assert.equal(resumeEftp([]), null);
 });
+
+import { valeurCourbe, meilleureCourbe, comparerEfforts, fusionnerRecords } from '../js/logique/performances.js';
+test('records d\'avant les 12 derniers mois : période qui s\'arrête la veille des séances calculées par l\'appli (D-57)', () => {
+  assert.equal(codeCourbe('avant12mois', '2026-12-21'), 'r.2000-01-01.2025-12-21');
+});
+test('séance comparée au record all time, en puissance', () => {
+  const record = [{ x: 60, y: 450 }, { x: 300, y: 305 }];
+  const liste = [{ duree: 60, moyenne: 380 }, { duree: 300, moyenne: 310.2 }, { duree: 1200, moyenne: 250 }];
+  assert.deepEqual(comparerEfforts(liste, record, 'puissance').map((e) => [e.record, e.est_record]),
+    [[450, false], [310, true], [null, false]]); // sans courbe à cette durée : pas de faux record
+});
+test('séance comparée au record en course et natation : le plus petit temps gagne', () => {
+  const r = comparerEfforts([{ distance: 1000, temps_s: 240 }, { distance: 5000, temps_s: 1200 }],
+    [{ x: 1000, y: 1000 / 230 }, { x: 4990, y: 4990 / 1250 }], 'allure');
+  assert.deepEqual(r.map((e) => [e.record, e.est_record]), [[230, false], [1200, true]]);
+});
+test('records réunis : 12 derniers mois et années d\'avant', () => {
+  assert.deepEqual(fusionnerRecords([{ duree: 60, valeur: 400 }, { duree: 300, valeur: 300 }], [{ duree: 5, valeur: 800 }, { duree: 60, valeur: 420 }, { duree: 300, valeur: 290 }]).map((r) => [r.duree, r.valeur]),
+    [[5, 800], [60, 420], [300, 300]]);
+  assert.deepEqual(fusionnerRecords([{ distance: 1000, temps_s: 230 }], [{ distance: 1000, temps_s: 225 }]).map((r) => r.temps_s), [225]);
+  assert.equal(valeurCourbe([{ x: 600, y: 250 }], 60, 'puissance'), null);
+  assert.deepEqual(meilleureCourbe([{ x: 60, y: 400 }], [{ x: 59, y: 500 }, { x: 60, y: 420 }, { x: 300, y: 280 }], [60, 300, 1200], 'puissance'), [{ x: 60, y: 420 }, { x: 300, y: 280 }]);
+  // 800 m absent de la courbe des années d'avant : écarté ; 2 000 m, jamais couru avant : gardé.
+  assert.deepEqual(meilleureCourbe([{ x: 400, y: 3 }, { x: 800, y: 3 }, { x: 2000, y: 3 }], [{ x: 400, y: 4 }, { x: 1000, y: 4 }], [400, 800, 1000, 2000], 'allure').map((p) => p.x), [400, 1000, 2000]);
+});

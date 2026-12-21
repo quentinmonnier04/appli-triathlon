@@ -15,6 +15,7 @@ const TRACES = {
   // Navigation (9.1)
   accueil: '<path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"></path>',
   agenda: '<rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path>',
+  poignee: '<path d="M5 8h14M5 12h14M5 16h14"></path>',
   plus: '<path d="M12 5v14M5 12h14"></path>',
   activites: '<path d="M3 12h4l3-7 4 14 3-7h4"></path>',
   profil: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path>',

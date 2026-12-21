@@ -1,6 +1,7 @@
 // Écran E-12 "Performances" (lot LP, D-34, D-35), ouvert depuis le Profil : un onglet par sport (Vélo, Course,
 // Natation) et les records de tous les temps (F-114) : puissance par durée (F-110, F-111) en W et en W/kg côte à côte,
 // temps et allure par distance (F-111, F-112). Sans date ni choix de période (D-35).
+// Avec « Appli » (Calculs de l'appli) : 12 derniers mois calculés par l'appli, réunis aux records plus anciens (D-57).
 // Adresse : #/performances?sport=VELO (valeur contrôlée, D-21).
 
 import { lirePerformances, lireEftp } from '../api/performances.js';
@@ -8,7 +9,7 @@ import { lireSourceCalculs } from '../api/charge.js';
 import { resumesAJour } from '../api/efforts.js';
 import { agregerRecords } from '../logique/efforts.js';
 import { SPORTS_PERF as SPORTS_P, DUREES_RECORDS, DISTANCES_RECORDS, DUREES_FC } from '../logique/performances.js';
-import { SPORTS_PERF, formaterWkg, resumeEftp } from '../logique/performances.js';
+import { SPORTS_PERF, formaterWkg, resumeEftp, fusionnerRecords } from '../logique/performances.js';
 import { graduations } from '../logique/analyse.js';
 import { joursEntre } from '../logique/dates.js';
 import { libelleEffort } from '../logique/analyse.js';
@@ -75,7 +76,7 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
     <nav class="onglets-vue" aria-label="Sport">
       ${SPORTS_PERF.map((s) => `<a href="${lien(s.code)}" class="sport-${s.code}${s.code === sportCode ? ' actif' : ''}"${s.code === sportCode ? ' aria-current="page"' : ''}>${iconeSport(s.code, 16)} ${echapperHtml(sport(s.code).libelle)}</a>`).join('')}
     </nav>
-    <p class="doux" id="intro-records">Tes records de tous les temps.</p>
+    <p class="doux" id="intro-records">Tes records all time.</p>
     <div id="etat"></div>
     <div id="records">${squelette()}${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
@@ -83,7 +84,8 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
   let donnees = null;
   let eftp = [];
 
-  // LC3 (F-130) : records des 12 derniers mois calculés par l'appli à partir du résumé de chaque séance.
+  // LC3 (F-130) : records des 12 derniers mois calculés par l'appli à partir du résumé de chaque séance, réunis aux
+  // records d'avant (D-57) ; si ceux-ci ne peuvent pas être lus, l'écran le dit.
   async function recordsAppli(forcer) {
     const sport = SPORTS_P.find((s) => s.code === sportCode);
     const r = await resumesAJour({
@@ -92,9 +94,12 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
     });
     const resumes = r.resumes.filter((x) => x.sport === sportCode);
     const records = agregerRecords(resumes, { durees: DUREES_RECORDS, dureesFc: DUREES_FC, distances: DISTANCES_RECORDS[sportCode] ?? [] });
-    const poids = records.puissance.find((x) => x.poids_kg > 0)?.poids_kg ?? null;
+    const anciens = await lirePerformances(sportCode, 'avant12mois', { forcer }).catch(() => null);
+    const puissance = fusionnerRecords(records.puissance, (anciens?.puissance ?? []).map((x) => ({ ...x, poids_kg: anciens.poids_kg })));
+    const poids = puissance.find((x) => x.poids_kg > 0)?.poids_kg ?? null;
     return {
-      puissance: sport?.puissance ? records.puissance : [], allure: sport?.allure ? records.allure : [], fc: records.fc,
+      puissance: sport?.puissance ? puissance : [], allure: sport?.allure ? fusionnerRecords(records.allure, anciens?.allure ?? []) : [],
+      fc: fusionnerRecords(records.fc, anciens?.fc ?? []), sansAnciens: !anciens,
       poids_kg: poids, charge_le: r.charge_le, horsLigne: r.horsLigne, appli: true, echecs: r.echecs ?? 0,
     };
   }
@@ -102,8 +107,8 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
   function afficher() {
     const largeur = (zone.clientWidth || 340) - 32;
     $('#intro-records').textContent = donnees.appli
-      ? `Tes records des 12 derniers mois, calculés par l'appli.${donnees.echecs ? ` ${donnees.echecs} séances n'ont pas pu être analysées : touche Rafraîchir pour reprendre.` : ''}`
-      : 'Tes records de tous les temps.';
+      ? `${donnees.sansAnciens ? 'Tes records des 12 derniers mois : les plus anciens n\'ont pas pu être chargés.' : 'Tes records all time.'}${donnees.echecs ? ` ${donnees.echecs} séances n'ont pas pu être analysées : touche Rafraîchir pour reprendre.` : ''}`
+      : 'Tes records all time.';
     const html = carteEftp(eftp, sportCode, largeur) + tableauPuissance(donnees.puissance, donnees.poids_kg)
       + tableauAllure(donnees.allure, sportCode) + tableauFc(donnees.fc);
     zone.innerHTML = html || '<div class="carte"><p class="doux">Aucun record pour ce sport.</p></div>';

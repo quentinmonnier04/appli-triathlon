@@ -1,17 +1,16 @@
-// Écran E-09 "Objectif" (L8) : objectif (F-80), Mes séances et blocs (F-81, F-88, ui/blocs.js), réglages de
-// progression (F-82), aperçu du plan semaine par semaine (F-83, F-84), envoi (F-85), régénération (F-86) et
-// suppression (F-87). Écriture en ligne seulement (ENF-07). Route : #/objectif?bloc=N (bloc affiché).
+// Écran E-09 "Objectif" (L8) : objectif (F-80), plan entier (ui/plan-global.js), bloc ouvert (F-81, F-88, ui/blocs.js),
+// affûtage et plafond (F-82), aperçu du plan semaine par semaine (F-83, F-84), envoi (F-85), régénération (F-86) et
+// suppression (F-87). Écriture en ligne seulement (ENF-07). Route : #/objectif?bloc=N&voir=bloc|semaine.
 
 import { lireObjectif, enregistrerObjectif, supprimerObjectif, SPORTS_OBJECTIF } from '../api/objectif.js';
 import { lirePreparation, modifierPreparation } from '../api/preparation.js';
 import { envoyerPlan, supprimerPlan, supprimerTousLesPlans } from '../api/plan.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import {
-  validerReglages, validerObjectif, lireReglagesSaisis, lundiSuivant, plafondParDefaut, bornesPlan,
-  volumeSeance_s, volumeSemaine_s, distanceSansAllure,
+  validerReglages, validerObjectif, lireReglagesSaisis, lundiSuivant, bornesPlan, volumeSeance_s, distanceSansAllure,
 } from '../logique/plan.js';
-import { genererPlanBlocs, grilleDuBloc, blocsVides, migrerAncienFormat } from '../logique/blocs.js';
-import { jourISO, ajouterJours } from '../logique/dates.js';
+import { genererPlanBlocs, grilleDuBloc, blocsVides, migrerAncienFormat, vueDuPlan } from '../logique/blocs.js';
+import { jourISO, ajouterJours, joursEntre } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDureeLongue, formaterDuree, formaterDistance, formaterVitesse, decouperUnite } from '../logique/format.js';
 import {
@@ -23,12 +22,16 @@ import {
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { sectionBlocs, brancherGrille, brancherBlocs } from './blocs.js';
+import { semainesReelles } from './emploi-du-temps.js';
+import { lireDisponibilites } from '../api/disponibilites.js';
+import { sectionPlan, brancherPlan } from './plan-global.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const libelleSport = (code) => (code === 'ENCHAINEMENT' ? 'Triathlon' : sport(code).libelle);
 
 // Message à afficher après le prochain rendu (succès d'une écriture).
-let messageEnAttente = '';
+// ou : 'haut' de l'écran, carte 'plan', 'bloc' ou 'semaine' (D-59 : le message reste sous les yeux).
+let messageEnAttente = { ou: 'haut', html: '' };
 
 // --- Sections ---
 
@@ -131,17 +134,15 @@ function sectionObjectif(o) {
   </form>`;
 }
 
-// F-82 : réglages communs à tous les blocs (la durée de chaque bloc remplace les semaines de hausse ; le début
-// du plan est calculé à rebours depuis la course, conception 5.3 et 5.4).
-function sectionReglages(r, volumeBase_s) {
-  const champ = (id, libelle, valeur, aide = '', type = 'text') => `<div class="champ"><label for="${id}">${libelle}</label>
-    <input id="${id}" type="${type}" inputmode="${type === 'date' ? '' : 'decimal'}" value="${echapperHtml(valeur)}">${aide ? `<div class="aide">${aide}</div>` : ''}</div>`;
-  return `<form class="carte" id="form-reglages" novalidate><h2>Progression</h2>${boutonCrayon('Modifier la progression')}
+// F-82 : réglages communs à tout le plan. La montée et la coupure se règlent dans chaque bloc (D-59) ; hausse et coupure
+// automatiques restent enregistrées pour les blocs d'avant D-59 qui n'ont pas encore été réglés à la main.
+function sectionReglages(r) {
+  const champ = (id, libelle, valeur, aide) => `<div class="champ"><label for="${id}">${libelle}</label>
+    <input id="${id}" type="text" inputmode="decimal" value="${echapperHtml(valeur)}"><div class="aide">${aide}</div></div>`;
+  return `<form class="carte" id="form-reglages" novalidate><h2>Affûtage et plafond</h2>${boutonCrayon("Modifier l'affûtage et le plafond")}
     <fieldset class="champs-formulaire"><div class="deux-colonnes">
-      ${champ('hausse', 'Hausse par semaine (points)', r.hausse)}
-      ${champ('coupure', 'Semaine de coupure (%)', r.coupure, 'De la semaine précédente.')}
-      ${champ('affutage', 'Affûtage (%)', r.affutage.join(', '), 'Une valeur par semaine, ex. 70, 50.')}
-      ${champ('plafond', 'Plafond (h par semaine)', r.plafond_h ? String(r.plafond_h).replace('.', ',') : '', `Proposé : ${plafondParDefaut(volumeBase_s)} h. Vide = sans plafond.`)}
+      ${champ('affutage', 'Affûtage (%)', r.affutage.join(', '), 'Dernières semaines avant la course, en % de la dernière semaine de travail. Ex. 70, 50.')}
+      ${champ('plafond', 'Plafond (h par semaine)', r.plafond_h ? String(r.plafond_h).replace('.', ',') : '', "L'appli te prévient si une semaine le dépasse. Vide = sans plafond.")}
     </div></fieldset>
     <div class="erreurs" id="erreurs-reglages" aria-live="polite"></div>
     <div class="pile"><button type="submit" class="bouton principal" data-enregistrer>Enregistrer les modifications</button>${boutonAnnuler()}</div></form>`;
@@ -188,8 +189,9 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   let objectif;
   let lue;
   let allures;
+  let disponibilites;
   try {
-    [objectif, lue, allures] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil()]);
+    [objectif, lue, allures, disponibilites] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), lireDisponibilites()]);
   } catch (e) {
     if (!zone.isConnected) return;
     zone.innerHTML = `${messageErreurApi(e)}<div class="pile"><button type="button" class="bouton" id="reessayer">Réessayer</button></div>`;
@@ -218,7 +220,6 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   const blocs = preparation.blocs ?? [];
   const indexBloc = Math.min(Math.max(0, /^\d+$/.test(params.bloc ?? '') ? Number(params.bloc) : 0), Math.max(0, blocs.length - 1));
   const grilles = blocs.map((b) => grilleDuBloc(b, preparation.seances));
-  const volumeBase = grilles.length ? volumeSemaine_s(grilles[0], allures) : 0;
   const lundiProchain = lundiSuivant(aujourdhui);
 
   // Aperçu du plan (F-84) et bornes d'écriture (F-85 à F-87).
@@ -230,22 +231,33 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   if (preparation.illisible) apercu = infoApercu("La préparation enregistrée est illisible. Rien n'a été modifié.");
   else if (!objectif) apercu = infoApercu("Définis d'abord ton objectif.");
   else if (!blocs.length) apercu = infoApercu('Ajoute au moins un bloc à ta préparation.');
-  else if (vides.length) apercu = infoApercu(vides.map((i) => `Le bloc ${blocs[i].nom} est vide.`).join(' ')); // texte, pas du HTML : message() échappe
+  else if (vides.length) apercu = infoApercu(vides.map((i) => `Le bloc ${blocs[i].nom} n'a pas encore de séance : place-les dans sa semaine type.`).join(' ')); // texte, pas du HTML : message() échappe
   else {
     plan = genererPlanBlocs({ seances: preparation.seances, blocs, reglages: preparation.reglages, dateCourse: objectif.date, allures, objectifId: objectif.id });
     const debut = plan[0]?.lundi ?? lundiProchain;
     bornes = bornesPlan(aujourdhui, debut);
     const avertissements = [];
     if (debut > lundiProchain) avertissements.push(`Le plan commence le ${jjmm(debut)}.`);
-    if (distanceSansAllure(grilles.flat(), allures)) avertissements.push("Certaines étapes en distance n'ont pas d'allure seuil sur ton profil : elles ne comptent pas dans le volume ni dans le plafond.");
+    if (distanceSansAllure(grilles.flat(), allures)) avertissements.push("Certaines étapes en distance n'ont pas d'allure seuil sur ton profil : elles ne comptent pas dans le temps de la semaine.");
     apercu = sectionApercu(plan, bornes.creation, avertissements, allures);
   }
 
+  // D-59 : vue du plan entier, même sans objectif ou avec un bloc encore vide.
+  const complete = { ...preparation, blocs };
+  const vue = preparation.illisible ? null : vueDuPlan({ seances: preparation.seances, blocs, reglages: preparation.reglages, dateCourse: objectif?.date, allures });
+  // F-155 : emploi du temps des semaines réelles du bloc ouvert.
+  const emploi = vue && blocs.length
+    ? { disponibilites, semaines: semainesReelles({ vue, plan, indexBloc, grille: grilles[indexBloc], allures, aujourdhui }) } : null;
+  const debutPlan = vue?.semaines[0]?.lundi;
+  const semainesLibres = debutPlan ? Math.round(joursEntre(lundiProchain, debutPlan) / 7) : 0;
+  const attente = (ou) => (messageEnAttente.ou === ou ? messageEnAttente.html : '');
   const sectionsPreparation = preparation.illisible
     ? `<div class="carte"><h2>Blocs</h2>${message('erreur', "La préparation enregistrée est illisible. Rien n'a été modifié.")}</div>`
-    : `${sectionBlocs({ ...preparation, blocs }, allures, indexBloc, plan)}${sectionReglages(preparation.reglages, volumeBase)}`;
-  zone.innerHTML = `<div id="hors-ligne-objectif"></div>${messageEnAttente}${echecMigration}${sectionObjectif(objectif)}${sectionsPreparation}${apercu}`;
-  messageEnAttente = '';
+    : `${sectionPlan({ vue, indexBloc, semainesLibres, aujourdhui, messageHtml: attente('plan') })}
+      ${sectionBlocs(complete, allures, indexBloc, { plan, vue, messageHtml: attente('bloc'), emploi })}${sectionReglages(preparation.reglages)}`;
+  zone.innerHTML = `<div id="hors-ligne-objectif"></div>${attente('haut')}${echecMigration}${sectionObjectif(objectif)}${sectionsPreparation}${apercu}`;
+  if (zone.querySelector('#resultat-semaine')) zone.querySelector('#resultat-semaine').innerHTML = attente('semaine');
+  messageEnAttente = { ou: 'haut', html: '' };
   zone.querySelectorAll('.barre-remplie').forEach((b) => { b.style.width = `${b.dataset.pct}%`; });
   brancherGrille(zone);
   const $ = (sel) => zone.querySelector(sel);
@@ -254,19 +266,29 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   const reafficher = () => afficherObjectif(conteneur, segments, { bloc: String(indexBloc) });
   brancherEdition($('#form-objectif'), { lecture: Boolean(objectif), nouveau: !objectif, surAnnuler: reafficher });
   if ($('#form-reglages')) brancherEdition($('#form-reglages'), { surAnnuler: reafficher });
-  if ($('#form-bloc')) brancherEdition($('#form-bloc'), { surAnnuler: reafficher });
 
-  // Recharge l'écran après une écriture, avec un message de succès ; garde le bloc affiché.
-  const recharger = (texte, bloc = indexBloc) => {
-    messageEnAttente = message('succes', texte);
-    if (location.hash === `#/objectif?bloc=${bloc}`) afficherObjectif(conteneur, segments, { bloc: String(bloc) });
-    else location.hash = `#/objectif?bloc=${bloc}`;
+  // Recharge l'écran après une écriture, avec un message de succès ; garde le bloc affiché. Message dans une carte du
+  // plan : la page reste (ou va) à cette carte au lieu de remonter en haut.
+  const recharger = async (texte, bloc = indexBloc, ou = 'haut') => {
+    messageEnAttente = { ou, html: message('succes', texte) };
+    const defilement = window.scrollY;
+    history.replaceState(null, '', `#/objectif?bloc=${bloc}`);
+    await afficherObjectif(conteneur, segments, { bloc: String(bloc) });
+    if (ou === 'haut') window.scrollTo(0, 0);
+    else if (ou === 'bloc' && bloc !== indexBloc) conteneur.querySelector('#carte-bloc')?.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, defilement);
   };
   const echec = (cible, e) => {
     const zoneErreur = $(cible);
     if (zoneErreur) zoneErreur.innerHTML = messageErreurApi(e);
   };
-  if (!preparation.illisible) brancherBlocs(zone, { blocs, indexBloc, recharger, echec });
+  if (!preparation.illisible) {
+    brancherPlan(zone, { blocs, indexBloc, recharger, echec });
+    brancherBlocs(zone, { preparation: complete, allures, vue, indexBloc, recharger, echec, emploi });
+  }
+  // Bloc choisi dans Mon plan, ou retour du placement d'une séance : descendre à la bonne carte, après le routeur (qui remonte).
+  const cible = { bloc: '#carte-bloc', semaine: '#carte-semaine' }[params.voir];
+  if (cible) setTimeout(() => $(cible)?.scrollIntoView({ block: 'start' }), 0);
 
   // F-80 : objectif.
   let sportObjectif = objectif?.sport ?? 'ENCHAINEMENT';
@@ -299,11 +321,11 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     } catch (e) { echec('#erreurs-objectif', e); }
   });
 
-  // F-82 : réglages de progression, communs à tous les blocs.
+  // F-82 : affûtage et plafond, communs à tout le plan.
   $('#form-reglages')?.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const champs = Object.fromEntries(['hausse', 'coupure', 'affutage', 'plafond'].map((k) => [k, $(`#${k}`).value]));
-    const r = lireReglagesSaisis(champs);
+    const { hausse, coupure } = preparation.reglages;
+    const r = lireReglagesSaisis({ hausse, coupure, affutage: $('#affutage').value, plafond: $('#plafond').value });
     const erreurs = validerReglages(r);
     if (Object.keys(erreurs).length) { $('#erreurs-reglages').innerHTML = message('erreur', Object.values(erreurs).join(' ')); return; }
     try {

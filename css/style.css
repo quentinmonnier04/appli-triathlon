@@ -1003,6 +1003,8 @@ a.carte-forme .carte-ligne { padding-right: 28px; }
 .legende-forme { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--texte-2); }
 .legende-forme span { display: inline-flex; align-items: center; gap: 6px; }
 .legende-ctl::before, .legende-atl::before { content: ""; width: 16px; border-top: 2px solid var(--texte); }
+.legende-seance::before { content: ""; width: 16px; border-top: 2px solid var(--couleur-sport, var(--texte)); }
+.phrase-record { margin: 6px 0 0; font-weight: 800; }
 .legende-atl::before { border-top: 2px dashed var(--texte-2); }
 .legende-bandes span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; }
 .legende-bande-1::before { background: var(--jauge-1); }
@@ -1094,7 +1096,7 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
 /* F-104, F-105, F-106 (D-37) */
 .graphique-courbe, .graphique-histogramme { display: block; max-width: 100%; overflow: visible; margin-top: 6px; }
 .trace-seance { stroke-width: 2; }
-.trace-periode { fill: none; stroke: var(--texte-2); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.trace-record { fill: none; stroke: var(--texte); stroke-width: 1.5; stroke-linejoin: round; }
 .grille-courbe { stroke: var(--filet); stroke-width: 1; }
 .barre-histogramme { fill: var(--texte-2); }
 .liste-parcours { list-style: none; margin: 0; padding: 0; }
@@ -1121,6 +1123,13 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
 .ajout-piece, .ajout-materiel { margin-top: 10px; }
 .ajout-piece summary, .ajout-materiel summary { cursor: pointer; font-weight: 800; min-height: 44px; display: flex; align-items: center; }
 .rappel-usure .message-icone { color: var(--danger); }
+/* F-133 : velos sur lesquels sert une piece */
+.cases-velos { border: 0; padding: 0; min-width: 0; }
+.cases-velos legend { padding: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texte-2); }
+.champ .case-velo { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 16px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--texte); }
+.champ .case-velo input { flex: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--texte); }
+.case-velo span { min-width: 0; overflow-wrap: anywhere; }
+.en-lecture .case-velo:not(:has(input:checked)) { display: none; }
 
 /* Les couches de Leaflet ont des z-index élevés (jusqu'à 1000) : la carte est isolée dans son propre empilement pour
    rester sous la barre de navigation (accueil et détail d'une activité). */
@@ -1198,3 +1207,138 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
 .tableau-zones-bloc .ligne-total th, .tableau-zones-bloc .ligne-total td { font-weight: 800; border-bottom: 0; }
 .pastille-zone { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; vertical-align: middle; }
 .zone-vide { background: var(--zone-vide); }
+
+/* Lot LD Disponibilités (F-150 à F-153) */
+.semaine-grille .grille-entete span { display: flex; flex-direction: column; align-items: center; }
+.semaine-grille .grille-entete b { font-size: 15px; font-weight: 900; letter-spacing: 0; }
+.semaine-grille .grille-entete .jour-courant { color: var(--texte); }
+.semaine-grille .legende { margin: 10px 0 0; }
+.grille-occupe {
+  position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; padding: 2px 3px;
+  background: var(--carte-2); border-left: 2px solid var(--texte-2); border-radius: 2px;
+  font-size: 9px; font-weight: 700; line-height: 1.15; color: var(--texte-2); overflow-wrap: anywhere;
+}
+/* Prévu en contour, réalisé en plein (F-32), aussi dans la grille */
+.semaine-grille .prevue.grille-puce, .semaine-grille .prevue .grille-bloc-visuel { background: var(--carte); color: var(--couleur-sport); border: 2px dashed var(--couleur-sport); }
+.legende .legende-occupe::before { background: var(--carte-2); border-left: 2px solid var(--texte-2); width: 10px; height: 10px; box-sizing: border-box; }
+.liste-dispo { list-style: none; margin: 0 0 12px; padding: 0; }
+.ligne-dispo { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--filet); }
+.ligne-dispo:first-child { border-top: 0; }
+.ligne-dispo-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.ligne-dispo-texte .doux { font-size: 13px; }
+.choix-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.choix-jours .filtre { padding: 0; justify-content: center; }
+#fichier-ics:focus-visible + .ecriture-label { outline: 2px solid var(--texte); outline-offset: 2px; }
+#form-plage .deux-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#zone-dispo .message { margin-bottom: 14px; }
+.aide-dispo { margin-top: 10px; }
+.aide-dispo summary { min-height: var(--tactile); display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+
+/* D-59 : plan entier, blocs à déplacer, temps par sport et par semaine, séances à glisser */
+.graphique-plan { display: block; width: 100%; height: auto; margin: 4px 0 6px; }
+.graphique-plan rect { fill: var(--couleur-sport); stroke: var(--carte); stroke-width: 1; }
+.graphique-plan .semaine-legere rect { fill-opacity: 0.5; }
+.graphique-plan rect.zone-survol { fill: transparent; stroke: none; }
+.graphique-plan g:hover .zone-survol { fill: var(--texte); fill-opacity: 0.08; }
+.repere-plan { stroke: var(--filet-fort); stroke-width: 1; }
+.axe-plan { fill: var(--texte-2); font-size: 10px; font-variant-numeric: tabular-nums; }
+.repere-semaine { fill: var(--texte); }
+.trait-bloc { stroke: var(--filet-fort); stroke-width: 3; }
+.trait-bloc.actif { stroke: var(--texte); }
+.numero-bloc { fill: var(--texte-2); font-size: 11px; font-weight: 800; text-anchor: middle; }
+.numero-bloc.actif { fill: var(--texte); }
+.legende-sports { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--texte-2); }
+.legende-sports span { display: inline-flex; align-items: center; gap: 6px; }
+.legende-sports span::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--couleur-sport); }
+.liste-blocs { list-style: none; margin: 12px 0; padding: 0; }
+.ligne-bloc { position: relative; display: flex; align-items: stretch; border-top: 1px solid var(--filet); background: var(--carte); transition: transform 0.15s; }
+.ligne-bloc:last-child { border-bottom: 1px solid var(--filet); }
+.ligne-bloc a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 6px 0; color: inherit; text-decoration: none; }
+.ligne-bloc.actif { background: var(--carte-2); }
+.rang-bloc { width: 16px; flex: none; font-weight: 900; text-align: center; font-variant-numeric: tabular-nums; }
+.texte-bloc { flex: 1; min-width: 0; }
+.texte-bloc strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.texte-bloc .doux { display: block; font-size: 12px; font-variant-numeric: tabular-nums; }
+.montee-bloc { flex: none; font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.poignee, .retirer {
+  flex: 0 0 40px;
+  min-height: var(--tactile);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--texte-2);
+  cursor: pointer;
+}
+.poignee { touch-action: none; cursor: grab; }
+.poignee:disabled, .retirer:disabled { opacity: 0.4; cursor: default; }
+.bouton-ajout { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tenue { z-index: 5; transition: none; box-shadow: 0 0 0 2px var(--texte); border-radius: 4px; }
+.en-attente { opacity: 0.6; }
+.glissement, .glissement * { user-select: none; -webkit-user-select: none; cursor: grabbing !important; }
+.grille-bloc, .grille-puce { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.grille-puce { position: relative; }
+.cible-glissee { background: var(--carte-2); outline: 1px dashed var(--texte-2); }
+.tableau-temps { overflow-x: auto; margin: 0 -4px; }
+.table-temps { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table-temps th, .table-temps td { padding: 3px; text-align: center; font-size: 13px; }
+.table-temps thead th { color: var(--texte-2); font-weight: 800; }
+.table-temps th[scope="row"] { text-align: left; position: sticky; left: 0; z-index: 1; background: var(--carte); }
+.sport-temps { display: inline-flex; align-items: center; gap: 6px; }
+.sport-temps .icone { color: var(--couleur-sport); }
+.table-temps input {
+  width: 100%;
+  min-width: 54px;
+  min-height: var(--tactile);
+  padding: 4px 2px;
+  border: 1px solid var(--filet-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 16px;            /* 16 px : pas de zoom automatique sur iPhone */
+  font-weight: 700;
+  text-align: center;
+}
+.table-temps input:focus { outline: 2px solid var(--texte); outline-offset: 1px; }
+.cellule-coupure { color: var(--texte-2); min-width: 48px; }
+.table-temps .ligne-total th, .table-temps .ligne-total td { padding-top: 8px; font-size: 14px; font-weight: 900; }
+.remplir { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin: 12px 0; }
+.remplir label { grid-column: 1 / -1; font-size: 13px; color: var(--texte-2); font-weight: 700; margin-bottom: -2px; }
+.remplir select {
+  min-width: 0;
+  height: var(--tactile);
+  padding: 4px 8px;
+  border: 1px solid var(--filet-fort);
+  border-radius: var(--rayon);
+  background: var(--fond);
+  color: var(--texte);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+}
+#form-bloc .trois-colonnes select { padding-left: 8px; padding-right: 4px; }
+#resultat-bloc:not(:empty) { margin-bottom: 14px; }
+.aide-coupure { margin: -8px 0 0; }
+.remplir .bouton { min-height: var(--tactile); margin: 0; }
+.aide-progression { margin: -8px 0 12px; }
+#ecarts-bloc:not(:empty) { margin-bottom: 16px; }
+.actions-bloc [data-enregistrer] { grid-column: 1 / -1; }
+.liste-seances-bloc li { display: flex; align-items: center; border-bottom: 1px solid var(--filet); }
+.liste-seances-bloc a { flex: 1; min-width: 0; border-bottom: 0; }
+@media (max-width: 420px) {
+  .table-temps .nom-sport { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .graphique-plan .axe-plan { font-size: 10px; }
+}
+
+/* F-155 : emploi du temps à côté de ce qu'on règle */
+.choix-semaine { display: flex; gap: 6px; overflow-x: auto; padding: 2px; margin: 0 -2px; }
+.grille-bloc.chevauche .grille-bloc-visuel { outline: 3px solid var(--danger); outline-offset: -1px; }
+.bande-jour { position: relative; height: 36px; background: var(--carte-2); border: 1px solid var(--filet-fort); border-radius: var(--rayon); overflow: hidden; }
+.bande-jour span { position: absolute; top: 0; bottom: 0; }
+.bande-occupe { background: var(--texte-2); }
+.bande-jour .bande-seance { top: 6px; bottom: 6px; background: var(--couleur-sport); border: 2px solid var(--carte); border-radius: 4px; box-sizing: border-box; }
+.bande-heures { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.liste-occupe { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.liste-occupe li { padding: 3px 0; }

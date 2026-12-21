@@ -63,3 +63,35 @@ export function geometrieMonteeCharge(semaines, { largeur = 320, hauteur = 160, 
   });
   return { colonnes, courbe: colonnes.map((c) => `${c.point.x},${c.point.y}`).join(' ') };
 }
+
+// Graphique du plan entier (F-84, D-59) : une barre par semaine, temps empilé par sport (ordre donné), dans un cadre
+// largeur x hauteur : { max_s, y_max, colonnes: [{ x, largeur, segments: [{ sport, y, hauteur }] }], groupes: [{ bloc, x, largeur }] }.
+// groupes : semaines qui se suivent dans un même bloc (null = affûtage et course), séparées par un petit espace.
+export function geometriePlan(semaines, sports, { largeur = 340, hauteur = 150, haut = 16, bas = 20, gauche = 26, ecart = 6 } = {}) {
+  const max = Math.max(...semaines.map((s) => s.total_s), 1);
+  const cle = (s) => (s.type === 'AFFUTAGE' || s.type === 'COURSE' ? null : s.bloc);
+  const ruptures = semaines.filter((s, i) => i && cle(s) !== cle(semaines[i - 1])).length;
+  const pas = Math.min((largeur - gauche - ruptures * ecart) / Math.max(semaines.length, 1), 40);
+  const utile = hauteur - haut - bas;
+  const groupes = [];
+  let x = gauche;
+  const colonnes = semaines.map((s, i) => {
+    if (!i || cle(s) !== cle(semaines[i - 1])) {
+      if (i) x += ecart;
+      groupes.push({ bloc: cle(s), x: arrondi(x), largeur: 0 });
+    }
+    let y = hauteur - bas;
+    const segments = [];
+    for (const sport of sports) {
+      const h = arrondi(((s.cibles[sport] ?? 0) / max) * utile);
+      if (h <= 0) continue;
+      y = arrondi(y - h);
+      segments.push({ sport, y, hauteur: h });
+    }
+    const colonne = { x: arrondi(x + 1), largeur: arrondi(pas - 2), segments };
+    x += pas;
+    groupes.at(-1).largeur = arrondi(x - groupes.at(-1).x);
+    return colonne;
+  });
+  return { max_s: max, y_max: haut, colonnes, groupes };
+}

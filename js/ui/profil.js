@@ -47,6 +47,12 @@ function lienMesSeances() {
     ${flecheLien()}<p class="doux">Ta banque de séances types, par sport et par type.</p></a>`;
 }
 
+// Lot LD : travail, cours et calendriers importés (E-17).
+function lienDisponibilites() {
+  return `<a class="carte carte-lien" href="#/disponibilites"><div class="etiquette-carte">Mes disponibilités</div>
+    ${flecheLien()}<p class="doux">Travail, cours et calendriers importés, pour caler tes séances.</p></a>`;
+}
+
 // F-51 : totaux depuis le 1er janvier.
 function carteTotaux(p) {
   const t = totauxAnnee(p.activites);
@@ -134,7 +140,7 @@ function cartesSeuils(reglages) {
 }
 
 function rendreProfil(p, montre) {
-  return `${enTete(p.nom, montre)}${lienObjectif()}${lienPerformances()}${lienMateriel()}${lienMesSeances()}${carteTotaux(p)}${carteParSport(p.activites)}${cartesSeuils(p.reglages)}`;
+  return `${enTete(p.nom, montre)}${lienObjectif()}${lienPerformances()}${lienMateriel()}${lienMesSeances()}${lienDisponibilites()}${carteTotaux(p)}${carteParSport(p.activites)}${cartesSeuils(p.reglages)}`;
 }
 
 // Largeur des barres (CSP : pas de style inline dans le HTML ; element.style est permis).

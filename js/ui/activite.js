@@ -8,16 +8,15 @@ import {
   lireDetailEnCache, rafraichirDetail, enregistrerRessenti, lireFlux, fluxADemander, lireMeilleursEfforts, lireCourbeAllure,
   lireCourbePuissance, lireHistogramme, lireMemeParcours,
 } from '../api/activites.js';
-import { lireCourbe42Jours } from '../api/performances.js';
+import { lireCourbePeriode } from '../api/performances.js';
 import { lireMateriel, choisirMaterielSeance } from '../api/materiel.js';
 import { lireSourceCalculs } from '../api/charge.js';
 import { lireResumesEnCache } from '../api/efforts.js';
-import { analyseSeance, meilleursTemps, courbePeriode } from '../logique/efforts.js';
+import { analyseSeance, meilleursTemps, courbePeriode, DUREES_COURBE, DISTANCES_COURBE } from '../logique/efforts.js';
 import { barresHistogramme } from '../logique/analyse.js';
-import { ajouterJours, jourISO } from '../logique/dates.js';
 import { materielsPourSport } from '../logique/materiel.js';
 import { effortsAChercher, distancesAChercher } from '../logique/analyse.js';
-import { tempsAuxDistances, pointsCourbe } from '../logique/performances.js';
+import { tempsAuxDistances, pointsCourbe, comparerEfforts, meilleureCourbe } from '../logique/performances.js';
 import { lireReglagesSport } from '../api/profil.js';
 import { estPerime } from '../logique/activites.js';
 import {
@@ -315,7 +314,29 @@ export async function afficherActivite(conteneur, segments, params = {}) {
     } catch { parcoursCharge = false; }
   }
 
-  // F-105 : courbe de la séance comparée aux 42 derniers jours et meilleurs efforts, demandés à l'ouverture de l'onglet.
+  // F-105, D-57 : courbe « all time » à laquelle la séance est comparée (D-61 : plus de comparaison aux 42 derniers jours).
+  // Avec « Appli » : résumés des 12 derniers mois, et courbe des années d'avant ; sans résumé calculé, ou avec
+  // « Intervals.icu », elle est lue dans Intervals.icu. Une courbe indisponible est vide : non affichée.
+  async function courbeAllTime(sportCode, mesure) {
+    const lire = (p) => lireCourbePeriode(sportCode, mesure, p);
+    const resumes = source === 'appli' ? (await lireResumesEnCache()).filter((x) => x.sport === sportCode) : [];
+    if (!resumes.length) return lire('tout').catch(() => []);
+    const anciens = await lire('avant12mois').catch(() => null);
+    return anciens ? meilleureCourbe(courbePeriode(resumes, mesure), anciens, mesure === 'allure' ? DISTANCES_COURBE : DUREES_COURBE, mesure) : [];
+  }
+
+  // Ajoute la comparaison all time aux meilleurs efforts et dessine la courbe (puissance si la séance en a, sinon allure).
+  async function comparerSeance(a, seance, mesure, largeur) {
+    const [puissance, allure] = await Promise.all([
+      efforts.length || mesure === 'puissance' ? courbeAllTime(a.sport, 'puissance') : [],
+      temps.length || mesure === 'allure' ? courbeAllTime(a.sport, 'allure') : [],
+    ]);
+    efforts = comparerEfforts(efforts, puissance, 'puissance');
+    temps = comparerEfforts(temps, allure, 'allure');
+    courbeHtml = rendreCourbe(seance, mesure === 'puissance' ? puissance : allure, mesure, a.sport, largeur);
+  }
+
+  // F-105 : courbe et meilleurs efforts de la séance, demandés à l'ouverture de l'onglet.
   let courbeHtml = '';
   async function afficherTop() {
     const p = panneau('courbe');
@@ -324,17 +345,13 @@ export async function afficherActivite(conteneur, segments, params = {}) {
       p.innerHTML = `<div class="carte">${squelette()}</div>`;
       const distances = distancesAChercher(a);
       if (source === 'appli') {
-        // LC3 : meilleurs efforts, temps par distance et courbe calculés par l'appli ; 42 jours tirés des résumés
-        // des séances (calculés depuis Performances ou Calculs de l'appli).
+        // LC3 : meilleurs efforts, temps par distance et courbe calculés par l'appli.
         try {
           const r = await analyseAppli();
           efforts = r.puissance.map((e) => ({ cle: `w${e.duree}`, duree: e.duree, moyenne: e.valeur, debut_i: e.debut_i, fin_i: e.fin_i }));
           temps = r.flux.distance && r.flux.time ? meilleursTemps(r.flux.distance, r.flux.time, distances) : [];
           const puissance = r.courbe_puissance.length > 0;
-          const depuis = ajouterJours(jourISO(), -41);
-          const resumes = (await lireResumesEnCache()).filter((x) => x.sport === a.sport && x.date >= depuis);
-          courbeHtml = rendreCourbe(puissance ? r.courbe_puissance : r.courbe_allure, courbePeriode(resumes, puissance ? 'puissance' : 'allure'),
-            puissance ? 'puissance' : 'allure', a.sport, (p.clientWidth || 340) - 32);
+          await comparerSeance(a, puissance ? r.courbe_puissance : r.courbe_allure, puissance ? 'puissance' : 'allure', (p.clientWidth || 340) - 32);
           if (!efforts.length && !temps.length) diagnostic = `flux de la séance : ${Object.keys(r.flux).join(', ') || 'aucun'}`;
         } catch (err) {
           p.innerHTML = messageErreurApi(err);
@@ -348,14 +365,10 @@ export async function afficherActivite(conteneur, segments, params = {}) {
         ]);
         efforts = e;
         temps = courbe ? tempsAuxDistances(courbe, distances) : [];
-        // Courbe : puissance si la séance en a, sinon allure ; comparée à la courbe des 42 derniers jours du sport.
         const largeur = (p.clientWidth || 340) - 32;
         const puissance = a.flux.includes('watts');
-        const [seance, periode] = await Promise.all([
-          puissance ? lireCourbePuissance(a).catch(() => []) : Promise.resolve(courbe ? pointsCourbe(courbe, 'allure') : []),
-          lireCourbe42Jours(a.sport, puissance ? 'puissance' : 'allure').catch(() => []),
-        ]);
-        courbeHtml = rendreCourbe(seance, periode, puissance ? 'puissance' : 'allure', a.sport, largeur);
+        const seance = puissance ? await lireCourbePuissance(a).catch(() => []) : courbe ? pointsCourbe(courbe, 'allure') : [];
+        await comparerSeance(a, seance, puissance ? 'puissance' : 'allure', largeur);
         if (courbe && !temps.length) diagnostic = `courbe d'allure reçue avec ${courbe.distance.length} points, aucun sur ${distances.join(', ')} m`;
         if (!diagnostic && !efforts.length && !temps.length) diagnostic = `flux de la séance : ${(a.flux ?? []).join(', ') || 'aucun'}`;
       } catch (err) {

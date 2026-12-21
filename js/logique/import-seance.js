@@ -142,16 +142,17 @@ async function inflerBrut(octets) {
 
 // Archive .zip -> [{ nom, octets } | { nom, erreur }] pour les fichiers de séance (.zwo, .mrc, .erg, .fit) ; les autres
 // fichiers sont ignorés (ignores : nombre). Une entrée annoncée à plus de 1 Mo n'est pas décompressée.
-export async function extraireZip(octets) {
+// formats et tailleMax : autres fichiers acceptés (calendriers .ics, F-151).
+export async function extraireZip(octets, { formats = FORMATS_IMPORT, tailleMax = TAILLE_MAX_IMPORT } = {}) {
   const entrees = entreesZip(octets);
   if (entrees.erreur) return entrees;
   const fichiers = [];
   let ignores = 0;
   for (const e of entrees) {
     const extension = e.nom.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? '';
-    if (!FORMATS_IMPORT.includes(extension)) { ignores += 1; continue; }
+    if (!formats.includes(extension)) { ignores += 1; continue; }
     if (e.chiffre || (e.methode !== 0 && e.methode !== 8)) { fichiers.push({ nom: e.nom, erreur: 'format de compression non pris en charge' }); continue; }
-    if (e.tailleFinale > TAILLE_MAX_IMPORT) { fichiers.push({ nom: e.nom, erreur: 'fichier trop lourd' }); continue; }
+    if (e.tailleFinale > tailleMax) { fichiers.push({ nom: e.nom, erreur: 'fichier trop lourd' }); continue; }
     const brut = octets.subarray(e.debut, e.debut + e.taille);
     try {
       const contenu = e.methode === 0 ? brut.slice() : await inflerBrut(brut);

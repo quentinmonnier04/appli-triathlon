@@ -29,6 +29,10 @@ import { lireAlluresSeuil } from '../api/profil.js';
 import { typesProposes, libelleType } from '../logique/types-seance.js';
 import { JOURS } from './blocs.js';
 import { idAthleteValide } from '../logique/coach.js';
+import { lireDisponibilites } from '../api/disponibilites.js';
+import { occupationsDuJour, creneauxLibres, conflits, aDesDisponibilites } from '../logique/disponibilites.js';
+import { volumeSeance_s } from '../logique/plan.js';
+import { bandeJour, placerBande } from './emploi-du-temps.js';
 
 // Message affiché après un enregistrement, quand l'écran se réaffiche en lecture (D-27).
 let messageEnAttente = '';
@@ -170,7 +174,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         ${modeType
     ? (utilisations > 1 && !caseBloc ? message('info', `Utilisée dans ${utilisations} blocs : la modification s'applique partout.`) : '')
     : `<div class="champ"><label for="date">Date</label><input type="date" id="date" value="${echapperHtml(etat.date)}" required></div>
-        <div class="champ"><label for="heure">Heure (facultatif)</label><input type="time" id="heure" value="${echapperHtml(etat.heure ?? '')}"></div>`}
+        <div class="champ"><label for="heure">Heure (facultatif)</label><input type="time" id="heure" value="${echapperHtml(etat.heure ?? '')}"></div><div id="zone-dispo"></div>`}
         <div class="champ"><label for="titre">Titre</label><input id="titre" maxlength="80" value="${echapperHtml(etat.titre)}" placeholder="Ex. Fractionné 6 x 800 m"></div>
         ${modeType ? '<div class="champ" id="zone-type"></div>' : ''}
         <div id="zone-bibliotheque"></div>
@@ -217,6 +221,29 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   window.addEventListener('online', majReseau);
   window.addEventListener('offline', majReseau);
 
+  // F-153 : créneaux libres du jour choisi (un appui remplit l'heure) et avertissement si la séance chevauche un
+  // créneau occupé. Mon calendrier seulement : je ne connais pas les disponibilités d'un athlète que je coache.
+  const disponibilites = modeType || athleteId ? null : await lireDisponibilites();
+  function majDispo() {
+    const zone = $('#zone-dispo');
+    const date = $('#date')?.value;
+    if (!zone || !disponibilites) return;
+    if (!date || etat.sport === 'REPOS' || !aDesDisponibilites(disponibilites)) { zone.innerHTML = ''; return; }
+    const occupations = occupationsDuJour(disponibilites, date);
+    const duree = structuree ? volumeSeance_s({ sport: etat.sport, blocs: blocsPropres(etat.blocs) }, allures)
+      : $('#duree') ? lireDureeSaisie($('#duree').value) : etat.duree_s;
+    const genes = conflits($('#heure').value, duree, occupations);
+    const texteGenes = `Chevauche ${genes.map((o) => o.titre + ' (' + o.debut + ' à ' + o.fin + ')').join(', ')}.`; // texte, pas du HTML : échappé par message()
+    const libres = creneauxLibres(occupations);
+    zone.innerHTML = `${genes.length ? message('erreur', texteGenes) : ''}
+      <div class="champ"><span class="etiquette-champ">Ton emploi du temps ce jour-là</span>
+        ${bandeJour(occupations, { sport: etat.sport, heure: $('#heure').value, duree_s: duree })}</div>
+      <div class="champ seulement-edition"><span class="etiquette-champ" id="etiquette-libres">Créneaux libres ce jour-là</span>
+        ${libres.length ? `<div class="choix-groupe" role="group" aria-labelledby="etiquette-libres">${libres.map((l) => `<button type="button" class="filtre" data-creneau="${echapperHtml(l.debut)}">${echapperHtml(l.debut)} à ${echapperHtml(l.fin)}</button>`).join('')}</div>`
+    : '<p class="doux">Aucun créneau libre entre 6 h et 22 h.</p>'}</div>`;
+    placerBande(zone); // F-155
+  }
+
   // D-25 : type de la séance de la banque (liste fixe du sport, types libres déjà utilisés, ou texte libre).
   function rendreType() {
     const zone = $('#zone-type');
@@ -242,6 +269,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   function rendreContenu() {
     form.querySelectorAll('[data-sport]').forEach((b) => b.classList.toggle('actif', b.dataset.sport === etat.sport));
     rendreType();
+    queueMicrotask(majDispo); // après le dessin des champs de durée (F-153)
     const zone = $('#zone-contenu');
     $('#zone-bibliotheque').innerHTML = etat.sport === 'REPOS' ? ''
       : '<div class="seulement-edition"><button type="button" class="lien-action" id="ouvrir-bibliotheque">Partir d\'une séance enregistrée</button><div id="bibliotheque"></div></div>';
@@ -317,12 +345,16 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   });
   form.addEventListener('change', (ev) => {
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
+    majDispo(); // date, heure ou durée changée (F-153)
   });
   form.addEventListener('click', async (ev) => {
     const b = ev.target.closest('button');
     if (!b || b.type === 'submit') return;
     const d = b.dataset;
-    if (d.sport) {
+    if (d.creneau) {
+      $('#heure').value = d.creneau;
+      majDispo();
+    } else if (d.sport) {
       lireChampsSimples();
       const ancien = etat.sport;
       etat.sport = d.sport;
@@ -468,7 +500,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
               ? ajouterEmplacement(p.blocs, placement.bloc, { seanceId: enregistree.id, jour: placement.jour, heure: placement.heure })
               : p.blocs ?? [],
           }));
-          location.hash = `#/objectif?bloc=${placement.bloc}`;
+          location.hash = `#/objectif?bloc=${placement.bloc}&voir=semaine`;
           return;
         }
         messageEnAttente = message('succes', 'Séance enregistrée dans Mes séances.');

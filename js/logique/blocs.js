@@ -3,7 +3,10 @@
 // Les pourcentages sont ceux du volume de la grille du bloc 1 (100 % = la grille du bloc 1 telle quelle).
 
 import { lundiDe, ajouterJours } from './dates.js';
-import { volumeSemaine_s, seancesDeLaSemaine, lundisDuPlan, debutEffectif, lundiSuivant } from './plan.js';
+import { volumeSemaine_s, seancesDeLaSemaine, lundisDuPlan, debutEffectif, lundiSuivant, surchargerSeance } from './plan.js';
+import {
+  BLOC_PAR_DEFAUT, PROGRESSIONS, TEMPS_MAX_MIN, ajusterGrille, ciblesSemaine, estManuel, multiplier, semainesTravail, sommeTemps, volumesParSport,
+} from './progression.js';
 
 // Séances de la grille d'un bloc, dans l'ordre des emplacements, avec le jour et l'heure de l'emplacement ;
 // un emplacement dont la séance n'existe plus (supprimée sur le site) est ignoré (revue 1).
@@ -22,37 +25,62 @@ export function blocsVides(blocs, seances, allures = {}) {
   return blocs.map((b, i) => (volumeSemaine_s(grilleDuBloc(b, seances), allures) > 0 ? null : i)).filter((i) => i !== null);
 }
 
-// Coefficients des semaines : [{ numero, type, bloc, pct, pctSeances }].
-// - dans un bloc : +hausse points par semaine, plafonnés ; dernière semaine en coupure, sauf pour le dernier
-//   bloc (ou selon bloc.coupure quand il est fixé, cas de la migration) ;
-// - bloc suivant : repart du niveau de la dernière semaine de hausse ;
-// - affûtage : grille du dernier bloc, niveaux de l'affûtage appliqués à la dernière semaine de hausse ;
+// Semaines du plan : [{ numero, type, bloc, pct, cibles, pctSeances | niveau }], pct par rapport à la semaine 1 du plan.
+// - bloc réglé à la main (D-59) : temps voulu par sport de chaque semaine de travail, puis ses semaines de coupure à
+//   "coupure_pct" % de la dernière semaine de travail ;
+// - bloc enregistré avant D-59 : ancien calcul automatique, +hausse points par semaine, plafonnés ; dernière semaine en
+//   coupure, sauf pour le dernier bloc (ou selon bloc.coupure quand il est fixé, cas de la migration) ; il repart du
+//   niveau de la dernière semaine de travail du bloc d'avant ;
+// - affûtage : grille du dernier bloc, niveaux appliqués à la dernière semaine de travail ;
 // - dernière semaine : semaine de course.
-// pctSeances : pourcentage à appliquer aux séances de la grille de la semaine (mise à l'échelle du bloc).
-export function coefficientsBlocs(blocs, volumes_s, reglages) {
-  const base = volumes_s[0];
+// cibles : temps (s) par sport, si parSport (volumes des grilles par sport) est donné. pctSeances : pourcentage à
+// appliquer à la grille (ancien calcul). niveau : pourcentage à appliquer aux séances de la dernière semaine de travail.
+export function coefficientsBlocs(blocs, volumes_s, reglages, parSport = null) {
+  const sports = (i) => parSport?.[i] ?? {};
+  const base = blocs.length && estManuel(blocs[0]) ? sommeTemps(ciblesSemaine(blocs[0], sports(0), 0)) : volumes_s[0];
+  const enPct = (s) => (base > 0 ? Math.round((s / base) * 100) : 0);
   const pctMax = reglages.plafond_h && base > 0 ? Math.round(((reglages.plafond_h * 3600) / base) * 100) : Infinity;
   const dernier = blocs.length - 1;
   const semaines = [];
+  const ancienne = (type, i, pct) => {
+    const pctSeances = volumes_s[i] > 0 ? (pct * base) / volumes_s[i] : 100;
+    semaines.push({ type, bloc: i, pct, cibles: multiplier(sports(i), pctSeances), pctSeances });
+  };
   let depart = 100;
   let derniereHausse = 100;
+  let ciblesTravail = {};
   blocs.forEach((bloc, i) => {
+    if (estManuel(bloc)) {
+      const travail = semainesTravail(bloc);
+      for (let j = 0; j < travail; j += 1) {
+        ciblesTravail = ciblesSemaine(bloc, sports(i), j);
+        derniereHausse = enPct(sommeTemps(ciblesTravail));
+        semaines.push({ type: 'HAUSSE', bloc: i, pct: derniereHausse, cibles: ciblesTravail });
+      }
+      for (let j = travail; j < bloc.semaines; j += 1) {
+        semaines.push({ type: 'COUPURE', bloc: i, pct: Math.round((derniereHausse * bloc.coupure_pct) / 100), cibles: multiplier(ciblesTravail, bloc.coupure_pct), niveau: bloc.coupure_pct });
+      }
+      depart = derniereHausse;
+      return;
+    }
     const avecCoupure = bloc.coupure ?? i < dernier;
     for (let j = 0; j < bloc.semaines; j += 1) {
       if (avecCoupure && j === bloc.semaines - 1 && semaines.length) {
-        semaines.push({ type: 'COUPURE', bloc: i, pct: Math.round((semaines.at(-1).pct * reglages.coupure) / 100) });
+        ancienne('COUPURE', i, Math.round((semaines.at(-1).pct * reglages.coupure) / 100));
       } else {
         derniereHausse = Math.min(depart + j * reglages.hausse, pctMax);
-        semaines.push({ type: 'HAUSSE', bloc: i, pct: derniereHausse });
+        ancienne('HAUSSE', i, derniereHausse);
       }
     }
     depart = derniereHausse;
   });
   for (const niveau of reglages.affutage ?? []) {
-    semaines.push({ type: 'AFFUTAGE', bloc: dernier, pct: Math.round((derniereHausse * niveau) / 100) });
+    const pct = Math.round((derniereHausse * niveau) / 100);
+    if (blocs.length && estManuel(blocs[dernier])) semaines.push({ type: 'AFFUTAGE', bloc: dernier, pct, cibles: multiplier(ciblesTravail, niveau), niveau });
+    else ancienne('AFFUTAGE', dernier, pct);
   }
   if (semaines.length) semaines.at(-1).type = 'COURSE';
-  return semaines.map((s, i) => ({ numero: i + 1, ...s, pctSeances: (s.pct * base) / volumes_s[s.bloc] }));
+  return semaines.map((s, i) => ({ numero: i + 1, ...s }));
 }
 
 // Lundi de la première semaine d'un plan de "nbSemaines" semaines finissant par la semaine de la course.
@@ -67,14 +95,52 @@ const NOMS_AFFUTAGE = { AFFUTAGE: 'Affûtage', COURSE: 'Course' };
 export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures = {}, objectifId }) {
   const grilles = blocs.map((b) => grilleDuBloc(b, seances));
   const volumes = grilles.map((g) => volumeSemaine_s(g, allures));
-  const coefficients = coefficientsBlocs(blocs, volumes, reglages);
+  const coefficients = coefficientsBlocs(blocs, volumes, reglages, grilles.map((g) => volumesParSport(g, allures)));
   const debut = debutDesBlocs(dateCourse, coefficients.length);
-  return coefficients.map(({ pctSeances, ...c }, i) => {
+  let travail = []; // séances de la dernière semaine de travail (coupure et affûtage d'un bloc réglé à la main)
+  return coefficients.map(({ pctSeances, niveau, cibles, ...c }, i) => {
     const lundi = ajouterJours(debut, 7 * i);
-    const liste = seancesDeLaSemaine(grilles[c.bloc], lundi, pctSeances, c.numero, dateCourse, objectifId);
+    let grille = grilles[c.bloc];
+    if (niveau !== undefined) grille = travail.map((s) => surchargerSeance(s, niveau));
+    else if (pctSeances === undefined) {
+      grille = ajusterGrille(grille, cibles, blocs[c.bloc].progression, allures);
+      travail = grille;
+    }
+    const liste = seancesDeLaSemaine(grille, lundi, pctSeances ?? 100, c.numero, dateCourse, objectifId);
     const nomBloc = c.type === 'HAUSSE' || c.type === 'COUPURE' ? blocs[c.bloc].nom : NOMS_AFFUTAGE[c.type];
     return { ...c, nomBloc, lundi, seances: liste, volume_s: volumeSemaine_s(liste, allures) };
   });
+}
+
+// Vue du plan entier (F-84, D-59), même incomplet (bloc sans séance, pas encore d'objectif : lundis à null) :
+// { semaines: [{ numero, type, bloc, lundi, cibles, total_s }],
+//   blocs: [{ nom, manuel, travail, coupures, debut, fin, premiere_s, derniere_s }] }.
+// travail et coupures : nombre de semaines ; premiere_s et derniere_s : temps des semaines de travail 1 et dernière.
+export function vueDuPlan({ seances, blocs, reglages, dateCourse = null, allures = {} }) {
+  const grilles = blocs.map((b) => grilleDuBloc(b, seances));
+  const coefficients = coefficientsBlocs(blocs, grilles.map((g) => volumeSemaine_s(g, allures)), reglages, grilles.map((g) => volumesParSport(g, allures)));
+  const debut = dateCourse && coefficients.length ? debutDesBlocs(dateCourse, coefficients.length) : null;
+  const semaines = coefficients.map(({ numero, type, bloc, cibles }, i) => ({
+    numero, type, bloc, cibles, total_s: sommeTemps(cibles), lundi: debut ? ajouterJours(debut, 7 * i) : null,
+  }));
+  let rang = 0;
+  const resume = blocs.map((b) => {
+    const siennes = semaines.slice(rang, rang + b.semaines);
+    rang += b.semaines;
+    const travail = siennes.filter((s) => s.type !== 'COUPURE');
+    return {
+      nom: b.nom,
+      manuel: estManuel(b),
+      travail: travail.length,
+      coupures: siennes.length - travail.length,
+      debut: siennes[0]?.lundi ?? null,
+      fin: siennes.at(-1)?.lundi ? ajouterJours(siennes.at(-1).lundi, 6) : null,
+      premiere_s: travail[0]?.total_s ?? 0,
+      derniere_s: travail.at(-1)?.total_s ?? 0,
+      cibles: travail.map((s) => s.cibles),
+    };
+  });
+  return { semaines, blocs: resume };
 }
 
 // --- Édition des blocs (F-88) : chaque fonction renvoie une nouvelle liste, l'entrée n'est pas modifiée ---
@@ -82,7 +148,7 @@ export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures
 const copier = (blocs) => structuredClone(blocs);
 
 export function ajouterBloc(blocs, nom) {
-  return [...copier(blocs), { nom, semaines: 4, emplacements: [] }];
+  return [...copier(blocs), { nom, ...BLOC_PAR_DEFAUT, temps: {}, emplacements: [] }];
 }
 
 // Copie placée juste après, mêmes séances : point de départ du bloc suivant (conception 5.2). La coupure forcée
@@ -101,6 +167,24 @@ export function supprimerBloc(blocs, index) {
 export function modifierBloc(blocs, index, { nom, semaines }) {
   const resultat = copier(blocs);
   resultat[index] = { ...resultat[index], nom, semaines };
+  return resultat;
+}
+
+// Réglages d'un bloc choisis à la main (D-59) : durée, coupure, temps par sport (minutes). Remplace l'ancien calcul
+// automatique de ce bloc ; les autres blocs ne changent pas de réglage.
+export function reglerBloc(blocs, index, { nom, travail, coupures, coupure_pct, progression, temps }) {
+  const resultat = copier(blocs);
+  resultat[index] = {
+    nom, semaines: travail + coupures, coupures, coupure_pct, progression, temps: structuredClone(temps), emplacements: resultat[index].emplacements,
+  };
+  return resultat;
+}
+
+// Déplace un bloc dans l'ordre du plan (D-59) ; le plan se recale à rebours depuis la course.
+export function deplacerBloc(blocs, de, vers) {
+  const resultat = copier(blocs);
+  const [bloc] = resultat.splice(de, 1);
+  resultat.splice(vers, 0, bloc);
   return resultat;
 }
 
@@ -182,6 +266,13 @@ export function validerBlocs(blocs) {
     const nom = String(b.nom ?? '').trim();
     if (!nom || nom.length > 40) erreurs[`blocs.${i}.nom`] = 'Nom du bloc : de 1 à 40 caractères.';
     if (!Number.isInteger(b.semaines) || b.semaines < 1 || b.semaines > 20) erreurs[`blocs.${i}.semaines`] = 'Durée du bloc : de 1 à 20 semaines.';
+    if (estManuel(b)) { // D-59
+      if (!Number.isInteger(b.coupures) || b.coupures < 0 || b.coupures > 3) erreurs[`blocs.${i}.coupures`] = 'Coupure : de 0 à 3 semaines.';
+      else if (!(semainesTravail(b) >= 1)) erreurs[`blocs.${i}.semaines`] = 'Il faut au moins une semaine de travail.';
+      if (!Number.isInteger(b.coupure_pct) || b.coupure_pct < 20 || b.coupure_pct > 100) erreurs[`blocs.${i}.coupure_pct`] = 'Volume en coupure : entre 20 et 100 %.';
+      if (!PROGRESSIONS.includes(b.progression)) erreurs[`blocs.${i}.progression`] = "Choisis ce qui augmente : du volume, ou aussi de l'intensité.";
+      if (!Object.values(b.temps).flat().every((m) => Number.isInteger(m) && m >= 0 && m <= TEMPS_MAX_MIN)) erreurs[`blocs.${i}.temps`] = 'Temps attendu comme 3h30 ou 45 min, 40 h au plus.';
+    }
     const valide = (e) => Number.isInteger(e.jour) && e.jour >= 1 && e.jour <= 7
       && (e.heure === null || e.heure === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(e.heure));
     if (!(b.emplacements ?? []).every(valide)) erreurs[`blocs.${i}.emplacements`] = 'Jour ou heure invalide dans le bloc.';

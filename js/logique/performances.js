@@ -16,7 +16,12 @@ export const PERIODES_PERF = [
   { code: 'tout', libelle: 'Tout' },
 ];
 
+// Records calculés par l'appli : séances des 12 derniers mois (D-48). Ce qui est plus ancien ("avant12mois") est lu dans
+// les courbes d'Intervals.icu, pour des records depuis toujours sans retélécharger des années de séances (D-57).
+export const JOURS_RECORDS = 365;
+
 export function codeCourbe(code, jour) {
+  if (code === 'avant12mois') return `r.2000-01-01.${ajouterJours(jour, -JOURS_RECORDS)}`;
   if (code === '42j') return '42d';
   if (code === '90j') return '90d';
   if (code === 'annee') return `r.${jour.slice(0, 4)}-01-01.${jour}`;
@@ -94,7 +99,7 @@ export function debutPeriode(code, jour) {
   return null;
 }
 
-// --- Courbe de la séance comparée aux 42 derniers jours (F-105, D-37) ---
+// --- Courbe de la séance comparée à la courbe all time (F-105, D-37, D-61) ---
 
 // Courbe de puissance d'une activité dans la réponse de activity-power-curves (secs commun, une courbe par
 // activité : id, watts alignés sur secs). Renvoie [{ x: durée s, y: W }] (valeurs nulles retirées) ou [].
@@ -114,6 +119,45 @@ export function pointsCourbe(courbe, mesure) {
       .filter((p) => Number.isFinite(p.y) && p.y > 0);
   }
   return (courbe.secs ?? []).map((s, i) => ({ x: s, y: valeurs[i] })).filter((p) => Number.isFinite(p.y) && p.y > 0);
+}
+
+// Valeur d'une courbe [{ x, y }] à une durée (exacte ou juste au-delà, à 10 % près) ou à une distance (à 1 % près) ; sinon null.
+export function valeurCourbe(points, x, mesure) {
+  const p = mesure === 'allure'
+    ? points.find((q) => Math.abs(q.x - x) <= x * 0.01)
+    : points.find((q) => q.x >= x);
+  return p && (mesure === 'allure' || p.x <= x * 1.1) ? p.y : null;
+}
+
+// Meilleure de deux courbes, aux durées ou distances demandées (records depuis toujours, D-57).
+// Un repère absent de b au milieu de sa courbe est écarté : a seule y ferait croire à un creux ou à un faux record.
+export function meilleureCourbe(a, b, reperes, mesure) {
+  const absent = (x) => valeurCourbe(b, x, mesure) === null && b.some((p) => p.x < x) && b.some((p) => p.x > x);
+  return reperes.filter((x) => !absent(x)).map((x) => ({ x, y: Math.max(valeurCourbe(a, x, mesure) ?? 0, valeurCourbe(b, x, mesure) ?? 0) })).filter((p) => p.y > 0);
+}
+
+// Meilleurs efforts de la séance comparés au record all time (F-105, D-61).
+// liste : [{ duree, moyenne }] (W) ou [{ distance, temps_s }] ; courbe all time de pointsCourbe. Ajoute record
+// (W ou s, null si inconnu) et est_record. La séance compte dans le record, même si la courbe en cache date d'avant elle.
+export function comparerEfforts(liste, courbe, mesure) {
+  const allure = mesure === 'allure';
+  const meilleur = allure ? Math.min : Math.max;
+  return liste.map((e) => {
+    const seance = Math.round(allure ? e.temps_s : e.moyenne);
+    const y = valeurCourbe(courbe, allure ? e.distance : e.duree, mesure);
+    if (y === null) return { ...e, record: null, est_record: false };
+    const record = meilleur(Math.round(allure ? e.distance / y : y), seance);
+    return { ...e, record, est_record: record === seance };
+  });
+}
+
+// Records de deux périodes réunis : meilleure valeur par durée, meilleur temps par distance (F-130, D-57).
+export function fusionnerRecords(a, b) {
+  const cle = (r) => r.distance ?? r.duree;
+  const mieux = (x, y) => (x.distance ? x.temps_s < y.temps_s : x.valeur > y.valeur);
+  const parCle = new Map();
+  for (const r of [...a, ...b]) if (!parCle.has(cle(r)) || mieux(r, parCle.get(cle(r)))) parCle.set(cle(r), r);
+  return [...parCle.values()].sort((x, y) => cle(x) - cle(y));
 }
 
 // Échelle logarithmique de l'axe x (durées ou distances) : position en pixels entre gauche et droite.

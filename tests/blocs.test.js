@@ -98,7 +98,7 @@ const deuxBlocs = () => [
 test("édition des blocs : ajouter, dupliquer, supprimer, modifier, sans toucher à l'entrée", () => {
   const avant = deuxBlocs();
   const copie = structuredClone(avant);
-  assert.deepEqual(ajouterBloc(avant, 'Affûtage long').at(-1), { nom: 'Affûtage long', semaines: 4, emplacements: [] });
+  assert.deepEqual(ajouterBloc(avant, 'Affûtage long').at(-1), { nom: 'Affûtage long', semaines: 4, coupures: 1, coupure_pct: 70, progression: 'VOLUME', temps: {}, emplacements: [] });
   const d = dupliquerBloc(avant, 0);
   assert.deepEqual(d.map((b) => b.nom), ['Endurance', 'Endurance (copie)', 'Spécifique']);
   assert.deepEqual(d[1].emplacements, avant[0].emplacements);

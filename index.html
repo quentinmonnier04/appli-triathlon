@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <!-- ENF-12 : seul intervals.icu est joignable, plus les tuiles OpenStreetMap (images, L7) ; aucun script, police ou style externe (ENF-21) ;
+  <!-- ENF-12 : seul intervals.icu est joignable, plus les tuiles OpenStreetMap (images, L7) et le relais de calendriers (F-154) ; aucun script, police ou style externe (ENF-21) ;
        police Archivo servie depuis fonts/ (font-src 'self') -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://intervals.icu; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; connect-src 'self' https://intervals.icu https://dawn-fire-5a35.quentin-monnier-04.workers.dev; object-src 'none'; base-uri 'self'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <!-- Design E (docs/design.md) : sombre par défaut, clair si le téléphone est en mode clair (ENF-16) -->
   <meta name="theme-color" content="#0A0B0C" media="(prefers-color-scheme: dark)">

@@ -1,7 +1,7 @@
 // Service worker : met les fichiers de l'application en cache (hors ligne, 5.7).
 // Changer VERSION à chaque modification (identique à VERSION_APP dans js/version.js).
 // Les appels à Intervals.icu ne passent jamais par ce cache (données dans IndexedDB via api/).
-const VERSION = 'v2.0.53';
+const VERSION = 'v2.0.62';
 const CACHE = `triathlon-${VERSION}`;
 
 const FICHIERS = [
@@ -22,6 +22,8 @@ const FICHIERS = [
   './js/api/wellness.js',
   './js/api/tableau.js',
   './js/api/agenda.js',
+  './js/api/disponibilites.js',
+  './js/api/relais.js',
   './js/api/bibliotheque.js',
   './js/api/profil.js',
   './js/api/performances.js',
@@ -32,6 +34,7 @@ const FICHIERS = [
   './js/api/preparation.js',
   './js/logique/blocs.js',
   './js/logique/montee-charge.js',
+  './js/logique/progression.js',
   './js/logique/objectifs-course.js',
   './js/api/plan.js',
   './js/api/coach.js',
@@ -55,6 +58,9 @@ const FICHIERS = [
   './js/logique/totaux.js',
   './js/logique/graphique.js',
   './js/logique/agenda.js',
+  './js/logique/disponibilites.js',
+  './js/logique/ics.js',
+  './js/logique/lien-calendrier.js',
   './js/logique/seance.js',
   './js/logique/profil.js',
   './js/logique/ressenti.js',
@@ -73,6 +79,9 @@ const FICHIERS = [
   './js/ui/activites.js',
   './js/ui/activite.js',
   './js/ui/agenda.js',
+  './js/ui/semaine.js',
+  './js/ui/emploi-du-temps.js',
+  './js/ui/disponibilites.js',
   './js/ui/programmer.js',
   './js/ui/profil.js',
   './js/ui/bilan.js',
@@ -85,6 +94,8 @@ const FICHIERS = [
   './js/ui/objectif.js',
   './js/ui/seances.js',
   './js/ui/blocs.js',
+  './js/ui/plan-global.js',
+  './js/ui/glisser.js',
   './js/ui/placement.js',
   './lib/leaflet/leaflet.js',
   './lib/leaflet/leaflet.css',

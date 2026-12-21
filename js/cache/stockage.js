@@ -81,6 +81,15 @@ export async function ecrireReglages(reglages) {
   await ecrire('reglages', 'reglages', { ...actuels, ...reglages });
 }
 
+// Disponibilités (F-150, F-151) : gardées à part des réglages, relus à chaque requête, et jamais vidées avec le cache.
+export async function lireDisponibilites() {
+  return (await lire('reglages', 'disponibilites')) ?? null;
+}
+
+export async function ecrireDisponibilites(disponibilites) {
+  await ecrire('reglages', 'disponibilites', disponibilites);
+}
+
 // Cache (5.5) : chaque entrée garde la date de chargement.
 export async function lireCache(cle) {
   return (await lire('cache', cle)) ?? null;

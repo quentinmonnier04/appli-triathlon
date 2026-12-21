@@ -204,9 +204,9 @@ flowchart LR
 |---|---|---|---|
 | F-80 | Objectif : course A (nom, date, sport) enregistrée dans Intervals.icu, affichée dans l'agenda et sur l'accueil (compte à rebours) | M | L8 |
 | F-81 | Semaine type : séances du lundi au dimanche, éditées avec l'éditeur de séances, rangées dans un dossier de la bibliothèque Intervals.icu | M | L8 |
-| F-82 | Réglages de progression : hausse par semaine, semaines de hausse par bloc, coupure, affûtage, plafond en heures, date de début | M | L8 |
-| F-83 | Calcul du plan par blocs (hausse linéaire, coupure, reprise au volume d'avant la coupure, affûtage, plafond) et surcharge mixte des séances (durée des blocs continus, nombre de répétitions, zones inchangées) | M | L8 |
-| F-84 | Aperçu du plan semaine par semaine avant envoi | M | L8 |
+| F-82 | Réglages de progression, choisis à la main dans chaque bloc (D-59) : semaines de travail, semaines de coupure et leur volume (%), temps par sport et par semaine avec le total ; communs au plan : affûtage, plafond en heures (avertissement) | M | L8 |
+| F-83 | Calcul du plan par blocs à partir des temps choisis (D-59 ; hausse automatique seulement pour un bloc d'avant D-59 pas encore réglé) ; séances adaptées au temps voulu, au choix : plus d'endurance (répétitions inchangées, par défaut) ou plus de tout ; zones inchangées | M | L8 |
+| F-84 | Aperçu du plan semaine par semaine avant envoi ; vue du plan entier (temps par sport de chaque semaine) et vue par bloc (D-59) | M | L8 |
 | F-85 | Envoi groupé des séances du plan dans le calendrier, avec une étiquette propre au plan | M | L8 |
 | F-86 | Régénération des semaines à venir après une modification, sans toucher aux séances manuelles | S | L8 |
 | F-87 | Suppression des séances à venir du plan | S | L8 |
@@ -224,7 +224,7 @@ Détail d'une activité (E-03) organisé en onglets sur mobile : Résumé · Gra
 | F-102 | Intervalles : tableau des intervalles d'Intervals.icu (durée, puissance moyenne, FC moyenne et max, cadence, allure, pente, intensité, zone), filtre Travail / Tout / Récupération, ligne de moyenne ; toucher un intervalle le met en évidence sur la chronologie | M | LA |
 | F-103 | Zones : temps et pourcentage par zone (puissance pour le vélo, FC pour tous, allure pour course et natation), bornes et noms des zones d'Intervals.icu | M | LA |
 | F-104 | Histogramme : répartition du temps par tranche de puissance (vélo) ou d'allure (course, natation) | S | LA |
-| F-105 | Courbe : courbe de puissance (ou d'allure) de l'activité comparée aux 42 derniers jours, et tableau des meilleurs efforts (5 s, 1 min, 5 min, 20 min ; 400 m, 1 km, 5 km ; 100 m, 400 m), en valeur absolue et en W/kg quand c'est pertinent | M | LA |
+| F-105 | Courbe : courbe de puissance (ou d'allure) de l'activité comparée au record « all time » (D-61), et tableau des meilleurs efforts (5 s, 1 min, 5 min, 20 min ; 400 m, 1 km, 5 km ; 100 m, 400 m), en valeur absolue et en W/kg quand c'est pertinent | M | LA |
 | F-106 | Activités sur le même parcours (`route_id` d'Intervals.icu), si elles existent | C | LA |
 
 ### K. Performances (ajouté le 26/11/2026, D-31)
@@ -260,8 +260,9 @@ montre ; l'appli fait les calculs. Chaque séance garde les seuils de son époqu
 | F-126 | Kilomètres et usure calculés par l'appli (somme des séances de chaque matériel), limite d'usure par pièce, bouton « Remplacé » qui remet le compteur à zéro | M | LC2 |
 | F-127 | Choisir le matériel d'une séance (détail d'une activité) | S | LC2 |
 | F-128 | Alerte discrète sur l'accueil quand une pièce atteint sa limite d'usure | S | LC2 |
+| F-133 | Pièce partagée entre plusieurs vélos (ex. chaîne utilisée dehors et sur home trainer) : cases « Sert sur », compteur qui additionne les sorties de ces vélos, une seule alerte (ajouté le 21/12/2026) | S | LC2 |
 | F-129 | Zones, histogrammes, meilleurs efforts et courbe d'une séance calculés par l'appli à partir des flux (remplacent les endpoints d'analyse de LA) | S | LC3 |
-| F-130 | Records et courbes de l'écran Performances agrégés par l'appli à partir des résultats de chaque séance | S | LC3 |
+| F-130 | Records et courbes de l'écran Performances agrégés par l'appli à partir des résultats de chaque séance (12 derniers mois), réunis aux records plus anciens d'Intervals.icu (D-57) | S | LC3 |
 
 ### M. Coach (ajouté le 01/12/2026, D-52)
 
@@ -277,6 +278,19 @@ Prérequis côté athlète (hors code) : compte Intervals.icu, coach désigné (
 | F-144 | Programmer, modifier, déplacer et supprimer une séance dans le calendrier de l'athlète avec l'éditeur E-05 ; séances des 14 prochains jours listées sur l'écran Coach ; séance créée étiquetée `coach-...` (external_id) | M | LCO |
 | F-145 | Écran Entraîneur (côté athlète) : séances créées par son coach (`created_by_id` différent de lui, ou étiquette `coach-`), 14 jours passés (faite ou non, par `paired_event_id` des activités) et 14 jours à venir ; carte sur le Profil quand il y en a | M | LCO |
 | F-146 | Accueil de l'athlète : prochaine séance de son coach dans les 7 jours | S | LCO |
+
+### N. Disponibilités (ajouté le 21/12/2026, D-58)
+
+But : voir mes heures de travail et de cours à côté de mes séances, pour les caler moi-même.
+
+| ID | Fonction | Prio | Lot |
+|---|---|---|---|
+| F-150 | Écran Mes disponibilités : horaires de travail répétés (nom, jours de la semaine, de telle heure à telle heure), sur une période facultative ; modifier, supprimer | M | LD |
+| F-151 | Importer un calendrier .ics (Nantes Université, Google Agenda ; archive .zip acceptée), lu sur l'appareil ; mettre à jour avec un nouveau fichier, supprimer | M | LD |
+| F-152 | Agenda, vue semaine : grille de 5 h à 23 h avec créneaux occupés, séances prévues et réalisées ; toucher une heure programme une séance à cette heure ; message quand une séance chevauche un créneau occupé | M | LD |
+| F-153 | Éditeur de séance : créneaux libres du jour choisi (un appui remplit l'heure) et avertissement de chevauchement ; l'appli ne place rien toute seule | S | LD |
+| F-154 | Suivre un calendrier par son lien (Nantes Université, Google Agenda) : rechargé tout seul après 6 h à l'ouverture de la semaine, ou à la demande ; passe par le relais | S | LD |
+| F-155 | Emploi du temps visible pendant les réglages : derrière la semaine type d'un bloc (une semaine réelle du bloc au choix), alertes des séances du plan sur un créneau occupé (toutes les semaines à venir du bloc, et pendant qu'on glisse une séance) ; bande de la journée dans l'éditeur de séance | M | LD |
 
 ---
 
@@ -308,7 +322,7 @@ Prérequis côté athlète (hors code) : compte Intervals.icu, coach désigné (
 ### D. Sécurité et confidentialité
 | ID | Exigence | Critère de vérification |
 |---|---|---|
-| ENF-12 | Services externes autorisés : **intervals.icu** uniquement, plus le fournisseur de tuiles de carte à partir de L7 | CSP `connect-src` limitée à ces domaines ; aucune autre requête dans l'onglet Réseau |
+| ENF-12 | Services externes autorisés : **intervals.icu** uniquement, plus le fournisseur de tuiles de carte à partir de L7 et mon relais de calendriers (F-154, son adresse exacte) | CSP `connect-src` limitée à ces domaines ; aucune autre requête dans l'onglet Réseau |
 | ENF-13 | Clé API protégée | Stockée sur l'appareil uniquement, masquée à l'écran, absente du code, de git, de la console et des exports |
 | ENF-14 | Déconnexion complète | « Se déconnecter » efface identifiants et cache |
 
@@ -344,7 +358,7 @@ Prérequis côté athlète (hors code) : compte Intervals.icu, coach désigné (
 ### 4.2 Stockage local (IndexedDB `triathlon-app`)
 | Store | Contenu |
 |---|---|
-| `reglages` | identifiant athlète, clé API, thème, nom de la montre |
+| `reglages` | identifiant athlète, clé API, thème, nom de la montre ; disponibilités (clé `disponibilites` : horaires et calendriers importés, F-150, F-151) |
 | `cache` | réponses converties, avec la date de chargement et la plage de dates couverte |
 | `meta` | `schema_version` du cache |
 
@@ -480,9 +494,10 @@ flowchart LR
 | **LA Analyse d'une activité** | Comprendre une séance en détail (graphiques, zones, intervalles, courbe) | F-100 à F-106 | ENF-02, 09, 11, 19, 25 |
 | **LP Performances** | Suivre mes meilleures performances par sport et leur évolution | F-110 à F-116 | ENF-09, 11, 19 |
 | **LC1 Charge et forme calculées** | L'appli calcule la charge de chaque séance et la forme, bilan de la semaine | F-120 à F-124, F-131 | ENF-09, 11, 24 |
-| **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128 | ENF-07, 11, 24 |
+| **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128, F-133 | ENF-07, 11, 24 |
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
+| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-153 | ENF-02, 12, 17, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
 
@@ -532,13 +547,14 @@ flowchart LR
 | E-06 | Profil | `#/profil` | L5 |
 | E-07 | Réglages | `#/reglages` (icône engrenage sur Profil, ou directe avant L5) | L0 |
 | E-08 | Bilan du jour | `#/bilan?date=…` | L6 |
-| E-09 | Objectif et plan | `#/objectif?bloc=N` ; Mes séances : `#/seance-type/nouvelle` (`?bloc=N&jour=J&heure=hh:mm` pour la placer), `#/seance-type/{id}` ; placement : `#/placer?bloc=N&jour=J&heure=hh:mm`, `#/emplacement?bloc=N&n=K` | L8 |
+| E-09 | Objectif et plan | `#/objectif?bloc=N` (`&voir=bloc` ou `&voir=semaine` pour y descendre) ; Mes séances : `#/seance-type/nouvelle` (`?bloc=N&jour=J&heure=hh:mm` pour la placer), `#/seance-type/{id}` ; placement : `#/placer?bloc=N&jour=J&heure=hh:mm`, `#/emplacement?bloc=N&n=K` | L8 |
 | E-13 | Matériel (ouvert depuis le Profil) ; détail d'un matériel | `#/materiel`, `#/materiel/{id}` | LC2 |
 | E-14 | Contrôle des calculs (ouvert depuis Réglages, pendant la transition) | `#/controle` | LC1 |
 | E-12 | Performances (ouvert depuis le Profil) | `#/performances?sport=VELO\|CAP\|NATATION` (records de tous les temps, D-35) | LP |
 | E-11 | Historique de la forme (ouvert uniquement depuis le widget Forme de l'accueil) | `#/forme?periode=6s\|3m\|1a` (3 mois par défaut) | L2 |
 | E-15 | Coach (ouvert depuis le Profil) ; l'éditeur E-05 y écrit dans le calendrier de l'athlète | `#/coach?athlete=ID` ; `#/seance/nouvelle?athlete=ID&date=...`, `#/seance/{id}?athlete=ID` (ID vérifié : `i` facultatif + chiffres) | LCO |
 | E-16 | Entraîneur (côté athlète, ouvert depuis le Profil ou l'accueil) | `#/entraineur` | LCO |
+| E-17 | Mes disponibilités (ouvert depuis la semaine de l'agenda ou le Profil) | `#/disponibilites` | LD |
 | E-10 | Mes séances (banque de séances par sport et par type, ouverte depuis le Profil) | `#/seances?sport=CODE` (filtre facultatif) ; l'éditeur ouvert d'ici revient ici (`?retour=seances`) | L8 |
 
 **Barre de navigation flottante (bas)** : Accueil · Agenda · Programmer (bouton central +) · Activités · Profil. Les onglets des lots non livrés sont masqués.
@@ -579,7 +595,7 @@ La correspondance exacte vit dans `logique/sports.js` et est testée. Les icône
 | M-03 | « Hors ligne. Données du {jj/mm} à {hh:mm}. » |
 | M-04 | « Connexion nécessaire pour modifier tes séances. » |
 | M-05 | « Supprimer cette séance de ton calendrier ? » |
-| M-06 | « Se déconnecter ? Ta clé et le cache seront effacés de cet appareil. Tes données restent enregistrées en ligne. » |
+| M-06 | « Se déconnecter ? Ta clé, le cache et tes disponibilités seront effacés de cet appareil. Tes données d'entraînement restent enregistrées en ligne. » |
 | M-07 | « Le serveur ne répond pas. Réessaie dans un instant. » |
 | M-08 | « Aucune activité pour l'instant. Vérifie que ta montre Suunto est bien synchronisée. » |
 | M-09 | « Accès refusé à cet athlète. Il doit te désigner comme coach et autoriser l'accès API aux coachs dans ses réglages Intervals.icu. » |
@@ -616,6 +632,11 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-62 | 21/12/2026 | F-155, à ma demande : voir l'emploi du temps en réglant les séances, avec une alerte. Les alertes utilisent les vraies dates du bloc et la durée de la séance chaque semaine ; elles préviennent, elles n'empêchent rien. Sans objectif (pas de dates), la grille montre la semaine en cours. Nouveau fichier : `ui/emploi-du-temps.js`. |
+| D-61 | 21/12/2026 | Comparaison d'une séance (F-105), à ma demande : plus de comparaison aux 42 derniers jours (modifie D-57), seulement les records depuis toujours, nommés « All time » dans l'appli (onglet Courbe et écran Performances). |
+| D-60 | 21/12/2026 | F-154 : mise à jour automatique des calendriers par un relais, choix fait le 21/12/2026. Un Worker Cloudflare gratuit (`relais/worker.js`, à coller dans mon compte, non publié avec l'appli) rend les fichiers .ics que les navigateurs ne peuvent pas lire directement (CORS). Il accepte seulement les adresses de calendrier de edt.univ-nantes.fr et calendar.google.com, demandées par l'appli ; il n'enregistre rien et ne contient aucun secret ; l'adresse demandée voyage dans le corps (une adresse secrète de Google ne va pas dans les journaux). Les liens restent sur l'appareil. L'adresse du relais se met dans `ADRESSE_RELAIS` (`js/api/relais.js`) et dans `connect-src` (`index.html`) ; tant qu'elle est vide, l'ajout par lien est masqué. Relais installé le 21/12/2026 : https://dawn-fire-5a35.quentin-monnier-04.workers.dev/. Nouveaux fichiers : `logique/lien-calendrier.js`, `api/relais.js`. |
+| D-59 | 21/12/2026 | L8, plan par blocs simplifié, à ma demande : la montée en charge n'est plus automatique, je la choisis. Carte « Mon plan » : temps par sport de chaque semaine sur tout le plan, liste des blocs à déplacer (poignée à glisser, flèches du clavier), à supprimer ou à ajouter (remplace les onglets). Bloc ouvert : semaines de travail, semaines de coupure (0 à 3) et leur volume en % de la dernière semaine de travail, tableau du temps par sport et par semaine avec total, « Monter chaque semaine » pour le remplir. Un sport laissé au temps de ses séances placées n'est pas enregistré et suit la semaine type. Quand le temps augmente : « Plus d'endurance » (corps de séance en Z1, Z2 ou sans zone allongé, répétitions inchangées, par défaut) ou « Plus de tout » (ancienne règle mixte). Coupure et affûtage réduisent durées et répétitions de la dernière semaine de travail. Semaine type : séances à glisser (appui maintenu au doigt, quart d'heure) et à retirer depuis la liste ; bouton « Retirer de ce bloc » visible sans le crayon. Remplace le non-objectif « glisser-déposer » de D-22. Blocs enregistrés avant : ancien calcul gardé à l'identique tant que le bloc n'est pas réenregistré. Format de la préparation : version 3 dès qu'un bloc est réglé à la main (`coupures`, `coupure_pct`, `progression`, `t`), qu'une ancienne version de l'appli refuse sans rien effacer. Nouveaux fichiers : `logique/progression.js`, `ui/plan-global.js`, `ui/glisser.js`. |
+| D-58 | 21/12/2026 | Lot LD Disponibilités (F-150 à F-153) ajouté à ma demande. Nantes Université : l'emploi du temps « version 1 » (edt.univ-nantes.fr) donne un lien ICS par groupe, sans clé API ; Google Agenda exporte ses calendriers en .zip de fichiers .ics. Choix : import de fichier lu sur l'appareil, sans nouveau service (ENF-12 et CSP inchangées) ; pas de mise à jour automatique pour l'instant. Horaires et calendriers sont gardés seulement sur l'appareil (exception à 4.1 : ce ne sont pas des données d'entraînement) : à saisir sur chaque appareil, conservés quand le cache est vidé, effacés par « Se déconnecter » (M-06 complété). Import : 30 jours passés à 400 jours à venir ; événements annulés ou marqués « disponible », fériés, vacances et congés ignorés ; lecture vérifiée le 21/12/2026 sur 8 vrais calendriers de groupes de l'IUT de Nantes ; ni Nantes ni Google Agenda n'autorisent la lecture directe depuis le navigateur (CORS, vérifié le 21/12/2026) : une mise à jour automatique demanderait un relais (5.7) ; répétitions, exceptions et fuseaux gérés. Une séance sans durée compte 1 h. Nouveaux fichiers : `logique/disponibilites.js`, `logique/ics.js`, `api/disponibilites.js`, `ui/disponibilites.js`, `ui/semaine.js`. |
 | D-01 | 22/11/2026 | CDC v2.0 : abandon de la v1.0 (appli locale à saisie manuelle). Intervals.icu devient la source unique des données. |
 | D-02 | 22/11/2026 | Ressenti et bien-être stockés **dans Intervals.icu** (tout au même endroit, visible partout). *Choix par défaut, à confirmer.* |
 | D-03 | 22/11/2026 | Cartes de parcours **incluses, en dernier lot (L7)**, avec Leaflet en local et des tuiles OpenStreetMap. *Choix par défaut, à confirmer.* |
@@ -641,6 +662,8 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | D-23 | 24/11/2026 | ENF-16 terminé : choix du thème dans Réglages (Automatique, Clair, Sombre), appliqué tout de suite et enregistré dans le store `reglages` (champ `theme`, déjà prévu en 4.2). Attribut `data-theme` sur `<html>` lu par `css/style.css` ; sans attribut, la page suit le téléphone. La couleur de la barre du navigateur suit le choix. « Se déconnecter » efface aussi ce réglage (retour en automatique). Nouveaux fichiers : `logique/theme.js`, `ui/theme.js`. |
 | D-24 | 24/11/2026 | Banque de séances accessible depuis le Profil : carte « Mes séances » qui ouvre l'écran E-10 (`#/seances`, `ui/seances.js`), avec la même liste que dans Objectif et plan (`sectionMesSeances`). Ouvert depuis cet écran, l'éditeur de séance (`#/seance-type/...?retour=seances`, valeur contrôlée) revient à `#/seances` après un enregistrement ou une suppression ; le placement dans un bloc reste dans Objectif et plan. Aucune nouvelle fonction de données (F-88). |
 | D-31 | 26/11/2026 | Ajout de deux lots après L8, validés le 26/11/2026 : LA « Analyse d'une activité » (F-100 à F-106, onglets de E-03) et LP « Performances » (F-110 à F-116, nouvel écran E-12). Numéros décalés : F-80 à F-89 et E-09 à E-11 étaient déjà pris. Données uniquement depuis l'API, endpoints relevés dans la spécification OpenAPI officielle (https://intervals.icu/api/v1/docs) : `GET /activity/{id}/streams` (`types`), `/intervals`, `/power-curve`, `/pace-curve`, `/hr-curve`, `/power-histogram`, `/hr-histogram`, `/pace-histogram`, `/best-efforts` ; `GET /athlete/{id}/power-curves`, `/pace-curves`, `/hr-curves` (`type`, `curves`, `newest`) ; wellness `sportInfo.eftp` (F-115) ; `route_id` et `GET /athlete/{id}/activities?route_id=` (F-106). Absents de l'API : activités « similaires » par type de séance, historique de l'allure seuil et de la CSS. À confirmer sur le forum officiel avant usage : noms des flux (`watts`, `heartrate`...) et codes de période du paramètre `curves`, absents de la spécification. Graphiques en SVG dessiné à la main ; réduction des points par une fonction pure qui garde les pics. Pas de calcul d'analyse refait dans l'appli (1.7). Affichage : gabarits HTML avec `echapperHtml` (D-21, contrôlé par `tests/securite.test.js`), choix confirmé pour ces lots. Pas de captures de référence : design E seul. |
+| D-57 | 21/12/2026 | Performances depuis toujours, à ma demande (F-105, F-130 ; remplace le choix des 12 mois de D-48). Onglet Courbe d'une séance (vélo, course, natation) : la séance est comparée à la fois aux 42 derniers jours (pointillés) et au record depuis toujours (trait plein, `curves=all`) ; colonnes « 42 j » et « Record » dans les meilleurs efforts, et la liste des records battus ou égalés. Écran Performances avec « Appli » : les 12 derniers mois restent calculés par l'appli, réunis aux records d'avant lus dans les courbes d'Intervals.icu (période `r.2000-01-01.` jusqu'à la veille des 12 mois), sans retélécharger des années de séances ; si cette lecture échoue, l'écran dit qu'il s'arrête à 12 mois et aucun record « depuis toujours » n'est annoncé. L'eFTP reste sur un an. Nouvelles fonctions `valeurCourbe`, `meilleureCourbe`, `comparerEfforts`, `fusionnerRecords` (`logique/performances.js`). |
+| D-56 | 21/12/2026 | F-133 ajouté à LC2, à ma demande : ma chaîne sert dehors et sur home trainer, alors que chaque cassette ne sert que d'un côté. Le home trainer est un deuxième matériel de type Bike (ex. « Home trainer ») ; la même pièce est placée dans les `component_ids` des deux vélos, ce qu'Intervals.icu permet (« You can add the same component instance to more than one gear item », forum officiel, sujet 21708). La pièce additionne les séances de tous ses vélos depuis sa pose ; elle s'affiche sous chacun avec le même compteur, et « Remplacé » vaut pour tous. Un vélo retiré garde ses km dans la pièce ; décocher un vélo les enlève. Cases à l'ajout d'une pièce et sur sa page. Cache du matériel marqué `format: 2`, rechargé s'il est plus ancien. |
 | D-55 | 03/12/2026 | Import de séances (F-132), à ma demande : plusieurs fichiers à la fois et archives .zip. L'archive est lue sur l'appareil (aucun service tiers, aucune bibliothèque : répertoire central lu à la main, décompression par l'API standard `DecompressionStream('deflate-raw')`) ; 5 Mo et 100 fichiers au plus, 1 Mo par séance, dossiers, fichiers cachés et autres formats ignorés, chiffrement refusé. Une séance à la fois vers Intervals.icu avec une pause de 200 ms (D-49) ; arrêt sur erreur d'identifiants ou de réseau, sinon un fichier refusé est listé et l'import continue. Bilan par sport (« 18 séances importées : 10 course, 8 natation ») ; chaque séance est rangée dans Mes séances selon le sport donné par la conversion. Nouvelles fonctions `estZip`, `entreesZip`, `extraireZip`, `bilanImport` (`logique/import-seance.js`). |
 | D-54 | 03/12/2026 | Objectif et plan (F-84, F-88), à ma demande, plus ergonomique : sous la grille du bloc ouvert, carte « Montée en charge » (barres empilées du temps par zone Z1 à Z5 et sans zone, courbe du volume avec durée et % de chaque semaine du bloc, hausses et coupure, tirées du plan calculé ; tableau du temps par zone) ; sans objectif, seule la semaine de la grille. Grille : titre de la séance dans chaque case et liste « Séances de la semaine » (jour, heure, titre complet, durée) qui ouvre la séance. Conception : `docs/superpowers/specs/2026-12-03-montee-en-charge-bloc-design.md`. Nouveau fichier : `logique/montee-charge.js` (`tempsParZone`, `semainesDuBloc`, `geometrieMonteeCharge`). |
 | D-53 | 02/12/2026 | Objectif (F-80, F-87), à ma demande : « Supprimer l'objectif » est visible sans passer par le crayon. Supprimer l'objectif retire toutes les séances de tous les plans à partir d'aujourd'hui (séance du jour comprise ; une activité déjà faite reste) envoyés par l'appli (étiquette `plan-`), y compris celles d'un ancien objectif, puis l'objectif ; les séances manuelles et celles du coach (`coach-`) restent. Nouvelle fonction `supprimerTousLesPlans` (`api/plan.js`). |
@@ -686,17 +709,22 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | L5 | Validé le 23/11/2026 (seuils, zones et totaux conformes à Intervals.icu) |
 | L6 | Validé le 23/11/2026 (conversions conformes à Intervals.icu) |
 | L7 | Validé le 23/11/2026 |
-| L8 | Validé en réel le 24/11/2026 pour la semaine type unique ; évolution blocs, Mes séances et objectifs de course (F-88, F-89) codée, recette PC faite (Intervals.icu simulé) ; test réel à faire |
+| L8 | Validé en réel le 24/11/2026 pour la semaine type unique ; évolution blocs, Mes séances et objectifs de course (F-88, F-89) codée, recette PC faite (Intervals.icu simulé) ; plan par blocs réglé à la main (D-59) codé, recette PC faite le 21/12/2026 (Intervals.icu simulé) ; test réel à faire |
 
 **Ancien code v1.0** : supprimé (commit « Suppression du code v1.0 »), récupérable dans l'historique git.
 
 | LA | Codé (F-100 à F-106 ; histogramme d'allure exclu, D-37) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LC1 | Validé le 27/11/2026 |
-| LC2 | Validé le 27/11/2026 |
+| LC2 | Validé le 27/11/2026 ; pièce partagée (F-133) codée, recette PC faite le 21/12/2026 (Intervals.icu simulé), test réel à faire |
 | LC3 | Validé le 27/11/2026 |
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
+| LD | Codé (F-150 à F-153) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 
 **Prochaine étape :** tester en réel les blocs et les objectifs de course (migration de ma semaine type, `time_target` de la course).
+
+## Avancement affiché dans le bureau des agents
+
+Tiens `avancement.json` à jour : quand une étape commence ou se termine, change son `etat` (`a_faire`, `en_cours`, `faite`) et `majLe`, dans le même commit que le travail.

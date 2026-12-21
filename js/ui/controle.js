@@ -56,7 +56,7 @@ export async function afficherControle(conteneur) {
       b.setAttribute('aria-pressed', String(actif));
     });
     $('#aide-source').textContent = source === 'appli'
-      ? "Forme, bilan de la semaine, zones, meilleurs efforts et records utilisent les calculs de l'appli (records : 12 derniers mois)."
+      ? "Forme, bilan de la semaine, zones, meilleurs efforts et records utilisent les calculs de l'appli (records : 12 derniers mois calculés par l'appli, complétés par les plus anciens)."
       : "L'appli affiche encore les chiffres d'Intervals.icu. Passe sur « Appli » quand les écarts te conviennent.";
   }
   conteneur.querySelectorAll('[data-source]').forEach((b) => b.addEventListener('click', async () => {

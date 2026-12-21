@@ -14,6 +14,9 @@ import {
   bandeauHorsLigne, carteActivite, carteSeancePrevue, messageErreurApi, squelette, stat, boutonIcone,
 } from './composants.js';
 import { icone } from './icones.js';
+import { grilleSemaine, brancherGrilleSemaine } from './semaine.js';
+import { lireDisponibilites, actualiserCalendriers } from '../api/disponibilites.js';
+import { lireAlluresSeuil } from '../api/profil.js';
 
 // date = période affichée ; jour = jour choisi dans la vue mois (F-34), facultatif.
 const lien = (vue, date, jour = null) => `#/agenda?vue=${vue}&date=${date}${jour ? `&jour=${jour}` : ''}`;
@@ -92,6 +95,9 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
   const $ = (sel) => conteneur.querySelector(sel);
   const contenu = $('#contenu');
   let donnees = null;
+  // F-152 : la semaine montre aussi les créneaux occupés ; allures pour la durée des séances en distance.
+  let [disponibilites, allures] = vue === 'semaine' ? await Promise.all([lireDisponibilites(), lireAlluresSeuil().catch(() => ({}))]) : [null, {}];
+  if (!conteneur.contains(contenu)) return; // écran quitté entre-temps
 
   // F-34, D-28 : jour touché dans la grille du mois. Un jour occupé est déjà dans la liste sous la grille : on y
   // descend. Un jour vide affiche un message et le bouton pour y programmer une séance.
@@ -118,7 +124,8 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
     $('#totaux').innerHTML = blocTotaux(donnees.activites);
     contenu.innerHTML = vue === 'mois'
       ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
-      : vueListe(debut, fin, parJour, aujourdhui);
+      : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;
+    brancherGrilleSemaine(contenu); // F-152
     afficherJour();
   }
 
@@ -158,6 +165,14 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
   });
   $('#rafraichir').addEventListener('click', rafraichir);
 
+  // F-154 : calendriers suivis par un lien, rechargés en arrière-plan.
+  if (vue === 'semaine') {
+    actualiserCalendriers().then(async (change) => {
+      if (!change || !conteneur.contains(contenu)) return;
+      disponibilites = await lireDisponibilites();
+      if (donnees) afficher();
+    }).catch(() => {});
+  }
   donnees = await lirePeriodeEnCache(debut, fin);
   if (donnees) afficher();
   else contenu.innerHTML = squelette() + squelette(); // ENF-22 : chargement

@@ -1,0 +1,13 @@
+{
+  "majLe": "2026-12-21",
+  "etapes": [
+    {"nom": "Base de l'appli (L0 à L7)", "etat": "faite"},
+    {"nom": "Lots LC1 à LC3", "etat": "faite"},
+    {"nom": "Mise en ligne", "etat": "faite"},
+    {"nom": "Disponibilités, plan par blocs, pièces partagées, records depuis toujours", "etat": "faite"},
+    {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
+    {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
+    {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},
+    {"nom": "Essai réel : mode coach", "etat": "a_faire"}
+  ]
+}

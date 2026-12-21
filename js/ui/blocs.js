@@ -1,17 +1,24 @@
-// Écran E-09, section "Blocs" (F-81, F-88 ; Mes séances est dans le Profil, D-29) : onglets des blocs,
-// nom et durée du bloc, grille de la semaine du bloc (5 h à 23 h, positions calculées par logique/grille.js).
-// Une case vide ouvre #/placer, une séance placée ouvre #/emplacement. Écriture en ligne seulement (ENF-07).
+// Écran E-09, bloc ouvert (F-81, F-82, F-88, D-59 ; Mes séances est dans le Profil, D-29) : durée, coupure et temps par
+// sport choisis à la main, puis grille de la semaine type (5 h à 23 h, positions calculées par logique/grille.js).
+// Une case vide ouvre #/placer, une séance placée ouvre #/emplacement ou se glisse vers un autre créneau. Écriture en ligne seulement (ENF-07).
 
 import { modifierPreparation } from '../api/preparation.js';
 import { volumeSemaine_s, volumeSeance_s } from '../logique/plan.js';
 import { semainesDuBloc, geometrieMonteeCharge, ZONES_CHARGE } from '../logique/montee-charge.js';
 import {
-  grilleDuBloc, ajouterBloc, dupliquerBloc, supprimerBloc, modifierBloc, validerBlocs, verifierPosition,
+  grilleDuBloc, dupliquerBloc, supprimerBloc, reglerBloc, validerBlocs, verifierPosition, modifierEmplacement, retirerEmplacement,
 } from '../logique/blocs.js';
-import { GRILLE, dispositionSemaine, heureDepuisPosition } from '../logique/grille.js';
+import {
+  BLOC_PAR_DEFAUT, volumesParSport, tableauTemps, redimensionnerTemps, remplirProgression, tempsAGarder, totauxTableau, ecartsGrille,
+  lireTemps, formaterTemps,
+} from '../logique/progression.js';
+import { GRILLE, dispositionSemaine, heureDepuisPosition, heureGlissee } from '../logique/grille.js';
+import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
-import { message, boutonCrayon, boutonAnnuler, pastilleSport } from './composants.js';
+import { message, pastilleSport, groupeChoix, brancherChoix, brancherEdition } from './composants.js';
 import { icone, iconeSport } from './icones.js';
+import { brancherGlisser } from './glisser.js';
+import { sectionEmploiDuTemps, brancherEmploiDuTemps } from './emploi-du-temps.js';
 
 export const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
@@ -21,11 +28,11 @@ function grilleBloc(grille, indexBloc, allures) {
   const heures = Array.from({ length: GRILLE.heureFin - GRILLE.heureDebut }, (_, i) => GRILLE.heureDebut + i);
   const jours = JOURS.map((nom, i) => ({ nom, jour: i + 1 }));
   const lien = (x, contenu, classe) => `<a class="${classe} sport-${x.sport}" href="#/emplacement?bloc=${indexBloc}&n=${x.emplacement}"
-    aria-label="${echapperHtml(`${JOURS[x.jour - 1]} ${x.heure ?? ''} ${x.titre}`)}" title="${echapperHtml(x.titre)}">${contenu}</a>`;
+    data-emplacement="${x.emplacement}" data-case="${echapperHtml(`${x.jour}|${x.heure}|${x.titre}`)}" draggable="false" aria-label="${echapperHtml(`${JOURS[x.jour - 1]} ${x.heure ?? ''} ${x.titre}`)}" title="${echapperHtml(x.titre)}">${contenu}</a>`;
   return `<div class="grille">
       <div class="grille-ligne grille-entete"><span></span>${jours.map((j) => `<span>${echapperHtml(j.nom.slice(0, 3))}</span>`).join('')}</div>
       <div class="grille-ligne grille-sans-heure"><span class="grille-libelle">Sans heure</span>
-        ${jours.map((j) => `<div class="grille-cellule">${sansHeure.filter((x) => x.jour === j.jour)
+        ${jours.map((j) => `<div class="grille-cellule" data-jour="${j.jour}">${sansHeure.filter((x) => x.jour === j.jour)
     .map((x) => lien(x, iconeSport(x.sport, 18), 'grille-puce')).join('')}
           <a class="grille-ajout" href="#/placer?bloc=${indexBloc}&jour=${j.jour}" aria-label="Ajouter une séance sans heure le ${echapperHtml(j.nom.toLowerCase())}">${icone('plus', 18)}</a></div>`).join('')}</div>
       <div class="grille-defilement"><div class="grille-corps" data-hauteur="${(GRILLE.heureFin - GRILLE.heureDebut) * GRILLE.pxParHeure}" data-bloc="${indexBloc}">
@@ -48,7 +55,8 @@ function listeSeancesBloc(grille, indexBloc, allures) {
     <a href="#/emplacement?bloc=${indexBloc}&n=${x.emplacement}">${pastilleSport(x.sport)}
       <span class="jour-seance-bloc">${echapperHtml(JOURS[x.jour - 1].slice(0, 3))}${x.heure ? ` ${echapperHtml(x.heure)}` : ''}</span>
       <span class="seance-type-titre">${echapperHtml(x.titre)}</span>
-      <span class="doux">${x.sport === 'REPOS' ? '' : echapperHtml(formaterDureeLongue(volumeSeance_s(x, allures)))}</span></a></li>`).join('')}</ul>`;
+      <span class="doux">${x.sport === 'REPOS' ? '' : echapperHtml(formaterDureeLongue(volumeSeance_s(x, allures)))}</span></a>
+    <button type="button" class="retirer ecriture" data-retirer="${x.emplacement}" aria-label="${echapperHtml(`Retirer ${x.titre} de ce bloc`)}">${icone('fermer', 18)}</button></li>`).join('')}</ul>`;
 }
 
 // Classes CSS des barres (fixes : jamais construites à partir des données).
@@ -94,34 +102,85 @@ function carteMonteeCharge({ plan, indexBloc, grille, allures, nomBloc }) {
     <p class="doux">Temps passé dans chaque zone, semaine par semaine, avec la surcharge du plan.</p></div>`;
 }
 
-// F-88 : onglets des blocs, bloc affiché (nom, semaines, dupliquer, supprimer) et sa grille.
-export function sectionBlocs(preparation, allures, indexBloc, plan = []) {
-  const { blocs, seances } = preparation;
-  const onglets = `<nav class="onglets-vue onglets-blocs" aria-label="Blocs de la préparation">
-    ${blocs.map((b, i) => `<a href="#/objectif?bloc=${i}" class="${i === indexBloc ? 'actif' : ''}" ${i === indexBloc ? 'aria-current="page"' : ''}>${echapperHtml(b.nom)}</a>`).join('')}
-    <button type="button" class="ecriture" id="ajouter-bloc" aria-label="Ajouter un bloc">${icone('plus', 18)}</button></nav>`;
-  if (!blocs.length) {
-    return `<div class="carte"><h2>Blocs</h2>${onglets}<p class="doux">Ajoute un premier bloc, puis place tes séances dans sa semaine.</p></div>`;
-  }
+// --- D-59 : durée, coupure et temps par sport du bloc ---
+
+const PAS = [[0, 'Pareil'], [5, '+5 min'], [10, '+10 min'], [15, '+15 min'], [20, '+20 min'], [30, '+30 min'], [45, '+45 min'], [60, '+1 h']];
+const COUPURES = [[0, 'Aucune'], [1, '1 sem.'], [2, '2 sem.'], [3, '3 sem.']];
+
+// Valeurs du formulaire pour le bloc affiché ; resume : ce bloc dans vueDuPlan (temps calculés semaine par semaine).
+function etatDuBloc(bloc, resume, grille, allures, reglages) {
+  const parSport = volumesParSport(grille, allures);
+  return {
+    parSport,
+    nom: bloc.nom,
+    travail: resume.travail,
+    coupures: resume.coupures,
+    coupure_pct: resume.manuel ? bloc.coupure_pct : reglages.coupure,
+    progression: bloc.progression ?? BLOC_PAR_DEFAUT.progression,
+    temps: tableauTemps(resume.cibles, parSport, resume.travail),
+  };
+}
+
+function tableau(etat) {
+  const colonnes = Array.from({ length: etat.travail }, (_, j) => j);
+  const lignes = Object.entries(etat.temps);
+  return `<table class="table-temps"><thead><tr><th scope="col"><span class="lecteur">Sport</span></th>
+      ${colonnes.map((j) => `<th scope="col">S${j + 1}</th>`).join('')}${etat.coupures ? '<th scope="col">Coup.</th>' : ''}</tr></thead>
+    <tbody>${lignes.map(([s, l]) => `<tr><th scope="row"><span class="sport-temps sport-${s}">${iconeSport(s, 18)}<span class="nom-sport">${echapperHtml(sport(s).libelle)}</span></span></th>
+      ${colonnes.map((j) => `<td><input data-sport="${s}" data-semaine="${j}" value="${echapperHtml(formaterTemps(l[j]))}" autocomplete="off" aria-label="${echapperHtml(`${sport(s).libelle}, semaine ${j + 1}`)}"></td>`).join('')}
+      ${etat.coupures ? `<td class="cellule-coupure" data-coupure="${s}"></td>` : ''}</tr>`).join('')}
+      <tr class="ligne-total"><th scope="row">Total</th>${colonnes.map((j) => `<td data-total="${j}"></td>`).join('')}${etat.coupures ? '<td data-total="coupure"></td>' : ''}</tr></tbody></table>`;
+}
+
+function formulaireBloc(etat, resume) {
+  const choix = (id, libelle, options, valeur) => `<div class="champ"><label for="${id}">${libelle}</label><select id="${id}">
+    ${options.map(([v, l]) => `<option value="${v}" ${v === valeur ? 'selected' : ''}>${echapperHtml(l)}</option>`).join('')}</select></div>`;
+  return `<form id="form-bloc" novalidate><fieldset class="champs-formulaire">
+      <div class="champ"><label for="nom-bloc">Nom</label><input id="nom-bloc" maxlength="40" value="${echapperHtml(etat.nom)}"></div>
+      <div class="trois-colonnes">
+        ${choix('travail-bloc', 'Travail', Array.from({ length: Math.max(12, etat.travail) }, (_, i) => [i + 1, `${i + 1} sem.`]), etat.travail)}
+        ${choix('coupures-bloc', 'Coupure', COUPURES, etat.coupures)}
+        <div class="champ"><label for="coupure-pct">Volume (%)</label><input id="coupure-pct" inputmode="numeric" value="${echapperHtml(etat.coupure_pct)}"></div>
+      </div>
+      <p class="aide aide-coupure">En coupure, ce volume par rapport à la dernière semaine de travail (durées et répétitions).</p>
+      <h3 class="sous-titre">Temps par semaine</h3>
+      ${resume.manuel ? '' : message('info', 'Ces temps viennent de la hausse automatique. Change ce que tu veux puis enregistre : ce bloc suivra alors tes temps à toi.')}
+      <div class="tableau-temps" id="tableau-temps">${tableau(etat)}</div>
+      <div class="remplir"><label for="sport-remplir">Monter chaque semaine</label>
+        <select id="sport-remplir"><option value="">Tous</option>${Object.keys(etat.temps).map((s) => `<option value="${s}">${echapperHtml(sport(s).libelle)}</option>`).join('')}</select>
+        <select id="pas-remplir" aria-label="Temps ajouté chaque semaine">${PAS.map(([v, l]) => `<option value="${v}" ${v === 15 ? 'selected' : ''}>${echapperHtml(l)}</option>`).join('')}</select>
+        <button type="button" class="bouton" id="remplir">Remplir</button></div>
+      <div id="ecarts-bloc" aria-live="polite"></div>
+      ${groupeChoix('progression', 'Quand le temps augmente', [{ valeur: 'VOLUME', libelle: "Plus d'endurance" }, { valeur: 'MIXTE', libelle: 'Plus de tout' }], etat.progression)}
+      <p class="aide aide-progression" id="aide-progression-bloc"></p>
+    </fieldset>
+    <div class="erreurs" id="erreurs-bloc" aria-live="polite"></div>
+    <div class="actions-bloc">
+      <button type="submit" class="bouton principal" data-enregistrer>Enregistrer le bloc</button>
+      <button type="button" class="bouton ecriture" id="dupliquer-bloc">Dupliquer</button>
+      <button type="button" class="bouton danger ecriture" id="supprimer-bloc">Supprimer</button>
+    </div></form>`;
+}
+
+const AIDES_PROGRESSION = {
+  VOLUME: "Tes sorties faciles s'allongent, tes fractionnés gardent le même nombre de répétitions.",
+  MIXTE: 'Tout augmente, y compris le nombre de répétitions des fractionnés.',
+};
+
+// Bloc ouvert : réglages, semaine type, montée en charge. vue : vueDuPlan ; messageHtml : résultat de la dernière écriture.
+export function sectionBlocs(preparation, allures, indexBloc, { plan = [], vue, messageHtml = '', emploi }) {
+  const { blocs, seances, reglages } = preparation;
+  if (!blocs.length) return '';
   const bloc = blocs[indexBloc];
   const grille = grilleDuBloc(bloc, seances);
-  return `<div class="carte"><h2>Blocs</h2>${onglets}
-    <form id="form-bloc" novalidate>
-      <div class="ligne-crayon"><span class="etiquette-champ">Ce bloc</span>${boutonCrayon('Modifier le bloc')}</div>
-      <fieldset class="champs-formulaire"><div class="deux-colonnes">
-        <div class="champ"><label for="nom-bloc">Nom du bloc</label><input id="nom-bloc" maxlength="40" value="${echapperHtml(bloc.nom)}"></div>
-        <div class="champ"><label for="semaines-bloc">Semaines</label><input id="semaines-bloc" inputmode="numeric" value="${echapperHtml(bloc.semaines)}"></div>
-      </div></fieldset>
-      <div class="erreurs" id="erreurs-bloc" aria-live="polite"></div>
-      <div class="actions-bloc action-edition">
-        <button type="submit" class="bouton principal" data-enregistrer>Enregistrer</button>
-        <button type="button" class="bouton ecriture" id="dupliquer-bloc">Dupliquer</button>
-        <button type="button" class="bouton danger ecriture" id="supprimer-bloc">Supprimer</button>
-        ${boutonAnnuler()}
-      </div>
-    </form>
-    <p class="doux">Volume de la semaine : <strong>${echapperHtml(formaterDureeLongue(volumeSemaine_s(grille, allures)))}</strong>.
-      Touche une case vide pour placer une séance à cette heure. Le plan ajuste le volume du bloc pour qu'il continue de monter.</p>
+  return `<div class="carte" id="carte-bloc"><h2>${indexBloc + 1}. ${echapperHtml(bloc.nom)}</h2>
+    <div id="resultat-bloc" aria-live="polite">${messageHtml}</div>
+    ${formulaireBloc(etatDuBloc(bloc, vue.blocs[indexBloc], grille, allures, reglages), vue.blocs[indexBloc])}</div>
+    <div class="carte" id="carte-semaine"><h2>Semaine type · ${echapperHtml(bloc.nom)}</h2>
+    <p class="doux">Séances placées : <strong>${echapperHtml(formaterDureeLongue(volumeSemaine_s(grille, allures)))}</strong>.
+      Touche une case vide pour placer une séance. Garde le doigt appuyé sur une séance pour la déplacer.</p>
+    <div id="resultat-semaine" aria-live="polite"></div>
+    ${sectionEmploiDuTemps(emploi.semaines, emploi.disponibilites)}
     ${grilleBloc(grille, indexBloc, allures)}${listeSeancesBloc(grille, indexBloc, allures)}</div>
     ${carteMonteeCharge({ plan, indexBloc, grille, allures, nomBloc: bloc.nom })}`;
 }
@@ -153,31 +212,152 @@ export function brancherGrille(zone) {
   });
 }
 
-// Boutons de la section Blocs. recharger(texte, indexBloc) réaffiche l'écran ; echec(cible, e) affiche l'erreur.
-export function brancherBlocs(zone, { blocs, indexBloc, recharger, echec }) {
+// Formulaire du bloc : le tableau se recalcule à chaque saisie (totaux, coupure, écarts avec les séances placées).
+function brancherFormulaire(form, etat, plafond_h) {
+  const $ = (sel) => form.querySelector(sel);
+  const pct = () => { const n = Number($('#coupure-pct').value.trim()); return Number.isInteger(n) ? n : NaN; };
+  function majTotaux() {
+    const totaux = totauxTableau(etat.temps, etat.travail);
+    totaux.forEach((m, j) => { $(`[data-total="${j}"]`).textContent = formaterTemps(m); });
+    if (etat.coupures) {
+      const reduit = (m) => (etat.coupure_pct > 0 ? formaterTemps((m * etat.coupure_pct) / 100) : '-');
+      for (const [s, l] of Object.entries(etat.temps)) $(`[data-coupure="${s}"]`).textContent = reduit(l.at(-1));
+      $('[data-total="coupure"]').textContent = reduit(totaux.at(-1));
+    }
+    $('#coupure-pct').disabled = !etat.coupures;
+    const textes = ecartsGrille(etat.temps, etat.parSport).map((e) => (e.type === 'SANS_SEANCE'
+      ? `${sport(e.sport).libelle} : ${formaterTemps(e.voulu_min)} voulu, mais aucune séance placée dans la semaine type.`
+      : `${sport(e.sport).libelle} : ${formaterTemps(e.voulu_min)} voulu pour ${formaterTemps(e.place_min)} placé. Ajoute une séance, sinon celles d'ici seront très allongées.`));
+    if (plafond_h && totaux.some((m) => m > plafond_h * 60)) textes.push(`Une semaine dépasse ton plafond de ${formaterTemps(plafond_h * 60)}.`);
+    $('#ecarts-bloc').innerHTML = textes.map((t) => message('info', t)).join('');
+  }
+  function majTableau() {
+    $('#tableau-temps').innerHTML = tableau(etat);
+    majTotaux();
+  }
+  const majAide = () => { $('#aide-progression-bloc').textContent = AIDES_PROGRESSION[etat.progression] ?? ''; };
+  $('#tableau-temps').addEventListener('input', (ev) => {
+    const minutes = lireTemps(ev.target.value);
+    ev.target.classList.toggle('invalide', minutes === null);
+    etat.temps[ev.target.dataset.sport][Number(ev.target.dataset.semaine)] = minutes ?? NaN;
+    majTotaux();
+  });
+  $('#tableau-temps').addEventListener('change', (ev) => {
+    const minutes = lireTemps(ev.target.value);
+    if (minutes !== null) ev.target.value = formaterTemps(minutes);
+  });
+  $('#tableau-temps').addEventListener('focusin', (ev) => ev.target.select?.());
+  $('#travail-bloc').addEventListener('change', (ev) => {
+    etat.travail = Number(ev.target.value);
+    etat.temps = redimensionnerTemps(etat.temps, etat.travail);
+    majTableau();
+  });
+  $('#coupures-bloc').addEventListener('change', (ev) => { etat.coupures = Number(ev.target.value); majTableau(); });
+  $('#coupure-pct').addEventListener('input', () => { etat.coupure_pct = pct(); majTotaux(); });
+  $('#remplir').addEventListener('click', () => {
+    etat.temps = remplirProgression(etat.temps, $('#sport-remplir').value || null, Number($('#pas-remplir').value));
+    majTableau();
+  });
+  brancherChoix(form, (_, valeur) => { etat.progression = valeur; majAide(); });
+  majTotaux();
+  majAide();
+}
+
+// Séances de la grille à glisser vers un autre jour ou une autre heure (quart d'heure), ou vers "Sans heure" (D-59).
+// gene(jour, heure, duree) : vrai si le créneau visé est occupé (F-155), la séance tenue passe alors en alerte.
+function brancherSeancesGlissees(zone, grille, { deplacer, gene, allures }) {
+  const corps = zone.querySelector('.grille-corps');
+  const cellules = [...zone.querySelectorAll('.grille-cellule')];
+  const colonnes = [...zone.querySelectorAll('.grille-jour')];
+  zone.querySelectorAll('.grille [data-emplacement]').forEach((lien) => {
+    const seance = grille.find((s) => s.emplacement === Number(lien.dataset.emplacement));
+    const visuel = lien.querySelector('.grille-bloc-visuel') ?? lien;
+    const heureVisuel = lien.querySelector('.grille-bloc-heure');
+    const geneAuDepart = () => gene(seance.jour, seance.heure, volumeSeance_s(seance, allures));
+    let origine = null;
+    let cible = null;
+    const surligner = (el) => [...cellules, ...colonnes].forEach((c) => c.classList.toggle('cible-glissee', c === el));
+    brancherGlisser(lien, {
+      actif: () => navigator.onLine,
+      surDebut: () => {
+        const r = visuel.getBoundingClientRect();
+        origine = { x: r.left + r.width / 2, haut: r.top + window.scrollY, prise: null };
+        lien.classList.add('tenue');
+      },
+      surBouge: ({ x, y }) => {
+        origine.prise ??= { x, y: y + window.scrollY };
+        const dx = x - origine.prise.x;
+        const dy = y + window.scrollY - origine.prise.y;
+        lien.style.transform = `translate(${dx}px, ${dy}px)`;
+        const centre = origine.x + dx;
+        const rang = colonnes.findIndex((c) => centre <= c.getBoundingClientRect().right);
+        const jour = rang === -1 ? 7 : rang + 1;
+        const cadre = corps.getBoundingClientRect();
+        const dansGrille = y >= cadre.top && seance.sport !== 'REPOS'; // un repos n'a pas d'heure
+        const heure = dansGrille ? heureGlissee(origine.haut + dy - window.scrollY - cadre.top) : null;
+        cible = { jour, heure };
+        if (heureVisuel) heureVisuel.textContent = heure ?? '-';
+        lien.classList.toggle('chevauche', gene(jour, heure, volumeSeance_s(seance, allures)));
+        surligner(dansGrille ? colonnes[jour - 1] : cellules[jour - 1]);
+      },
+      surFin: async ({ annule }) => {
+        surligner(null);
+        const change = cible && (cible.jour !== seance.jour || cible.heure !== (seance.heure ?? null));
+        lien.classList.add('en-attente');
+        if (annule || !change || !(await deplacer(seance, cible))) {
+          lien.classList.remove('tenue', 'en-attente');
+          lien.style.transform = '';
+          lien.classList.toggle('chevauche', geneAuDepart());
+          if (heureVisuel) heureVisuel.textContent = seance.heure;
+        }
+      },
+    });
+  });
+}
+
+// Boutons du bloc ouvert. recharger(texte, indexBloc, zone du message) réaffiche l'écran ; echec(cible, e) affiche l'erreur.
+export function brancherBlocs(zone, { preparation, allures, vue, indexBloc, recharger, echec, emploi }) {
+  const { blocs, seances, reglages } = preparation;
+  if (!blocs.length) return;
   const $ = (sel) => zone.querySelector(sel);
   // Le bloc visé doit être toujours le même dans la préparation relue (revue finale I-2).
-  const nom = blocs[indexBloc]?.nom;
+  const nom = blocs[indexBloc].nom;
   const surBloc = (transformer) => (b) => { verifierPosition(b, indexBloc, nom); return transformer(b); };
-  const ecrire = async (transformer, texte, index, cible) => {
+  const ecrire = async (transformer, texte, index, cible, ou = 'bloc') => {
     try {
       await modifierPreparation((p) => ({ reglages: p.reglages, blocs: transformer(p.blocs ?? []) }));
-      recharger(texte, index);
-    } catch (e) { echec(cible, e); }
+      recharger(texte, index, ou);
+      return true;
+    } catch (e) { echec(cible, e); return false; }
   };
-  $('#ajouter-bloc')?.addEventListener('click', () => ecrire((b) => ajouterBloc(b, `Bloc ${b.length + 1}`), 'Bloc ajouté.', blocs.length, '#erreurs-bloc'));
-  if (!blocs.length) return;
+  const grille = grilleDuBloc(blocs[indexBloc], seances);
+  const etat = etatDuBloc(blocs[indexBloc], vue.blocs[indexBloc], grille, allures, reglages);
+  brancherFormulaire($('#form-bloc'), etat, reglages.plafond_h);
+  brancherEdition($('#form-bloc'), { lecture: false });
   $('#form-bloc').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    const semaines = /^\d+$/.test($('#semaines-bloc').value.trim()) ? Number($('#semaines-bloc').value.trim()) : NaN;
-    const modifie = modifierBloc(blocs, indexBloc, { nom: $('#nom-bloc').value.trim(), semaines });
-    const erreurs = validerBlocs(modifie);
-    if (Object.keys(erreurs).length) { $('#erreurs-bloc').innerHTML = message('erreur', Object.values(erreurs).join(' ')); return; }
-    ecrire(surBloc((b) => modifierBloc(b, indexBloc, { nom: modifie[indexBloc].nom, semaines })), 'Bloc enregistré.', indexBloc, '#erreurs-bloc');
+    const { travail, coupures, coupure_pct, progression } = etat;
+    const reglesBloc = { nom: $('#nom-bloc').value.trim(), travail, coupures, coupure_pct, progression, temps: tempsAGarder(etat.temps, etat.parSport) };
+    const erreurs = Object.values(validerBlocs(reglerBloc([blocs[indexBloc]], 0, reglesBloc)));
+    if (erreurs.length) { $('#erreurs-bloc').innerHTML = message('erreur', erreurs.join(' ')); return; }
+    ecrire(surBloc((b) => reglerBloc(b, indexBloc, reglesBloc)), 'Bloc enregistré.', indexBloc, '#erreurs-bloc');
   });
-  $('#dupliquer-bloc').addEventListener('click', () => ecrire(surBloc((b) => dupliquerBloc(b, indexBloc)), 'Bloc dupliqué : modifie sa semaine pour le rendre plus spécifique.', indexBloc + 1, '#erreurs-bloc'));
+  $('#dupliquer-bloc').addEventListener('click', () => ecrire(surBloc((b) => dupliquerBloc(b, indexBloc)), 'Bloc dupliqué : change ses temps et sa semaine type.', indexBloc + 1, '#erreurs-bloc'));
   $('#supprimer-bloc').addEventListener('click', () => {
-    if (!confirm(`Supprimer le bloc "${blocs[indexBloc].nom}" ? Ses séances restent dans Mes séances.`)) return; // texte, pas du HTML
-    ecrire(surBloc((b) => supprimerBloc(b, indexBloc)), 'Bloc supprimé.', Math.max(0, indexBloc - 1), '#erreurs-bloc');
+    if (!confirm(`Supprimer le bloc "${nom}" ? Ses séances restent dans Mes séances.`)) return; // texte, pas du HTML
+    ecrire(surBloc((b) => supprimerBloc(b, indexBloc)), 'Bloc supprimé. Renvoie le plan pour mettre ton calendrier à jour.', Math.max(0, indexBloc - 1), '#erreurs-bloc', 'plan');
   });
+
+  // D-59 : déplacer une séance dans la semaine type en la glissant, ou la retirer du bloc.
+  const surSeance = (s, transformer) => (b) => { verifierPosition(b, indexBloc, nom, s.emplacement, s.id); return transformer(b); };
+  const gene = brancherEmploiDuTemps(zone, emploi.semaines, emploi.disponibilites); // F-155
+  brancherSeancesGlissees(zone, grille, { gene, allures, deplacer: (s, { jour, heure }) => ecrire(
+    surSeance(s, (b) => modifierEmplacement(b, indexBloc, s.emplacement, { jour, heure })),
+    `Séance déplacée : ${JOURS[jour - 1].toLowerCase()}${heure ? ` à ${heure}` : ', sans heure'}.`, indexBloc, '#resultat-semaine', 'semaine', // texte, pas du HTML
+  ) });
+  zone.querySelectorAll('[data-retirer]').forEach((bouton) => bouton.addEventListener('click', () => {
+    const s = grille.find((x) => x.emplacement === Number(bouton.dataset.retirer));
+    if (!confirm(`Retirer "${s.titre}" de ce bloc ? Elle reste dans Mes séances.`)) return; // texte, pas du HTML
+    ecrire(surSeance(s, (b) => retirerEmplacement(b, indexBloc, s.emplacement)), 'Séance retirée du bloc.', indexBloc, '#resultat-semaine', 'semaine');
+  }));
 }

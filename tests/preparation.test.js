@@ -89,7 +89,7 @@ test('revue 3 : description illisible, aucune écriture possible', () => {
   assert.deepEqual(texteVersPreparation(`${ENTETE_PREPARATION}
 {"v":2,"blocs":[`), { illisible: true });
   assert.deepEqual(texteVersPreparation(`${ENTETE_PREPARATION}
-{"v":3,"blocs":[]}`), { illisible: true });
+{"v":9,"blocs":[]}`), { illisible: true });
   assert.throws(() => corpsDossier({ illisible: true }, (p) => p), (e) => e.type === 'ILLISIBLE');
 });
 
@@ -161,4 +161,12 @@ test('séance retirée de Mes séances (D-27) : étiquette relue et gardée à l
   assert.equal(convertirSeanceType({ ...brut, tags: ['semaine-type'] }).retiree, undefined);
   assert.ok(!versSeanceBibliotheque({ ...s, retiree: false }, 3).tags.includes('retiree'));
   assert.equal(estModeleAffichable(brut), false);
+});
+
+test('D-59 : blocs réglés à la main enregistrés et relus, en version 3 (refusée par une ancienne appli)', () => {
+  const blocs = [...BLOCS, { nom: 'Volume', semaines: 4, coupures: 1, coupure_pct: 60, progression: 'MIXTE', temps: { VELO: [180, 210, 240] }, emplacements: [] }];
+  const texte = preparationVersTexte({ reglages: REG, blocs });
+  assert.match(texte, /"v":3/);
+  assert.deepEqual(texteVersPreparation(texte), { reglages: REG, blocs });
+  assert.match(preparationVersTexte({ reglages: REG, blocs: BLOCS }), /"v":2/); // rien de nouveau : format inchangé
 });

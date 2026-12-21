@@ -63,3 +63,11 @@ export function heureDepuisPosition(y_px) {
   const h = Math.min(heureFin - 1, Math.max(heureDebut, heureDebut + Math.floor(y_px / pxParHeure)));
   return `${String(h).padStart(2, '0')}:00`;
 }
+
+// Heure d'une séance glissée (D-59) : haut de la séance à "y" pixels du haut de la grille, au quart d'heure.
+export function heureGlissee(y_px) {
+  const { heureDebut, heureFin, pxParHeure } = GRILLE;
+  const quarts = Math.round((y_px / pxParHeure) * 4);
+  const min = heureDebut * 60 + Math.min(Math.max(0, quarts), (heureFin - heureDebut) * 4 - 2) * 15;
+  return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+}

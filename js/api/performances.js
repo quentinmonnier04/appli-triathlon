@@ -56,16 +56,16 @@ export async function lirePerformances(sportCode, periode, { forcer = false } = 
   }
 }
 
-// Courbe des 42 derniers jours (F-105, comparaison avec la séance) : puissance (power-curves) ou allure (pace-curves).
-// Points prêts à dessiner (logique/performances.js) ; cache de 5 min par sport et par mesure.
-export async function lireCourbe42Jours(sportCode, mesure) {
+// Courbe d'une période ("tout", "avant12mois") comparée à la séance (F-105, D-57) : puissance (power-curves) ou
+// allure (pace-curves). Points prêts à dessiner (logique/performances.js) ; cache de 5 min par sport, mesure et période.
+export async function lireCourbePeriode(sportCode, mesure, periode) {
   const sport = SPORTS_PERF.find((s) => s.code === sportCode);
   if (!sport) return [];
-  const cle = `c42:${sportCode}:${mesure}`;
+  const cle = `courbe:${sportCode}:${mesure}:${periode}`;
   const cache = await lireCache(cle);
   if (cache && !estPerime(cache.charge_le)) return cache.donnees;
   try {
-    const reponse = await chargerCourbe(mesure === 'allure' ? 'pace-curves' : 'power-curves', sport.type, '42j');
+    const reponse = await chargerCourbe(mesure === 'allure' ? 'pace-curves' : 'power-curves', sport.type, periode);
     const points = pointsCourbe(reponse?.list?.[0], mesure);
     await ecrireCache(cle, points);
     return points;

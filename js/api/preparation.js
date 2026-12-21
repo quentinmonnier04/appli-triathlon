@@ -17,6 +17,7 @@ import { blocsVersTexte, texteVersBlocs, sportVersType } from '../logique/seance
 import { REGLAGES_ANCIENS_PAR_DEFAUT, REGLAGES_PAR_DEFAUT } from '../logique/plan.js';
 import { estPerime } from '../logique/activites.js';
 import { utilisationsSeance, retireesInutilisees, remplacerSeance, verifierPosition, titreVariante } from '../logique/blocs.js';
+import { BLOC_PAR_DEFAUT, ORDRE_SPORTS, PROGRESSIONS } from '../logique/progression.js';
 import { typeVersEtiquette, typeDepuisEtiquettes } from '../logique/types-seance.js';
 
 export const NOM_DOSSIER = 'Mes séances (appli triathlon)';
@@ -59,13 +60,15 @@ export function texteVersReglages(texte) {
 // --- Nouveau format : préparation <-> description du dossier (F-88) ---
 
 // { reglages, blocs } -> en-tête + JSON compact (emplacements en triplets [séance, jour, heure]).
+// Version 3 dès qu'un bloc est réglé à la main (D-59 : coupures, coupure_pct, progression, t = temps par sport) : une
+// ancienne version de l'appli la refuse au lieu d'effacer ces réglages en la réécrivant.
 export function preparationVersTexte({ reglages, blocs }) {
   const { hausse, coupure, affutage, plafond_h } = reglages;
   return `${ENTETE_PREPARATION}\n${JSON.stringify({
-    v: 2,
+    v: blocs.some((b) => b.temps) ? 3 : 2,
     reglages: { hausse, coupure, affutage, plafond_h },
-    blocs: blocs.map(({ nom, semaines, coupure: c, emplacements }) => ({
-      nom, semaines, coupure: c, p: emplacements.map((e) => [e.seanceId, e.jour, e.heure ?? null]),
+    blocs: blocs.map(({ nom, semaines, coupure: c, coupures, coupure_pct, progression, temps, emplacements }) => ({
+      nom, semaines, coupure: c, ...(temps ? { coupures, coupure_pct, progression, t: temps } : {}), p: emplacements.map((e) => [e.seanceId, e.jour, e.heure ?? null]),
     })),
   })}`;
 }
@@ -78,7 +81,7 @@ export function texteVersPreparation(texte) {
   if (i === -1) return { ancien: texteVersReglages(t) };
   try {
     const d = JSON.parse(t.slice(i + ENTETE_PREPARATION.length));
-    if (d.v !== 2 || !Array.isArray(d.blocs)) return { illisible: true };
+    if (![2, 3].includes(d.v) || !Array.isArray(d.blocs)) return { illisible: true };
     const blocs = d.blocs.map((b) => {
       const bloc = {
         nom: String(b.nom ?? ''),
@@ -86,6 +89,14 @@ export function texteVersPreparation(texte) {
         emplacements: (b.p ?? []).map(([seanceId, jour, heure]) => ({ seanceId: String(seanceId), jour, heure: heure ?? null })),
       };
       if (typeof b.coupure === 'boolean') bloc.coupure = b.coupure;
+      if (b.t && typeof b.t === 'object') { // D-59
+        Object.assign(bloc, {
+          coupures: b.coupures ?? 0,
+          coupure_pct: b.coupure_pct ?? BLOC_PAR_DEFAUT.coupure_pct,
+          progression: PROGRESSIONS.includes(b.progression) ? b.progression : BLOC_PAR_DEFAUT.progression,
+          temps: Object.fromEntries(ORDRE_SPORTS.filter((s) => Array.isArray(b.t[s])).map((s) => [s, b.t[s].map((m) => Number(m) || 0)])),
+        });
+      }
       return bloc;
     });
     const r = d.reglages ?? {};

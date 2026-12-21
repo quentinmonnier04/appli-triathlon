@@ -40,7 +40,7 @@ async function chargerBloc(conteneur, titre, params) {
 async function ecrire(zone, transformer, indexBloc) {
   try {
     await modifierPreparation((p) => ({ reglages: p.reglages, blocs: transformer(p.blocs ?? []) }));
-    location.hash = `#/objectif?bloc=${indexBloc}`;
+    location.hash = `#/objectif?bloc=${indexBloc}&voir=semaine`;
   } catch (e) {
     zone.querySelector('#resultat').innerHTML = messageErreurApi(e);
   }
@@ -55,10 +55,12 @@ export async function afficherPlacer(conteneur, segments, params = {}) {
   const heure = HEURE.test(params.heure ?? '') ? params.heure : null;
   const quand = `${JOURS[jour - 1]}${heure ? ` à ${heure}` : ', sans heure'}`;
   const choix = preparation.seances.filter((s) => !s.retiree); // D-27
+  conteneur.querySelector('.entete-retour a')?.setAttribute('href', `#/objectif?bloc=${indexBloc}&voir=semaine`);
   const nouvelle = `#/seance-type/nouvelle?bloc=${indexBloc}&jour=${jour}${heure ? `&heure=${heure}` : ''}`;
   zone.innerHTML = `<div id="hors-ligne-placement"></div>
     <div class="carte"><h2>${echapperHtml(bloc.nom)} · ${echapperHtml(quand)}</h2>
-      <a class="bouton principal" id="nouvelle-seance" href="${nouvelle}">Nouvelle séance</a>
+      <a class="bouton principal" id="nouvelle-seance" href="${nouvelle}">Construire une séance</a>
+      <a class="bouton" id="importer-seances" href="#/seances">Importer des fichiers dans Mes séances</a>
       ${choix.length ? `<p class="doux">Ou choisis une séance de Mes séances :</p>
       <ul class="liste-seances">${choix.map((s) => `<li><button type="button" class="ligne-seance choix-seance ecriture" data-id="${echapperHtml(s.id)}">
         ${pastilleSport(s.sport)}<span class="seance-type-titre">${echapperHtml(s.titre)}</span>
@@ -81,7 +83,8 @@ export async function afficherEmplacement(conteneur, segments, params = {}) {
   if (!charge || !conteneur.isConnected) return;
   const { zone, preparation, allures, indexBloc, bloc } = charge;
   const n = entier(params.n, 0, bloc.emplacements.length - 1);
-  if (n === null) { location.hash = `#/objectif?bloc=${indexBloc}`; return; }
+  if (n === null) { location.hash = `#/objectif?bloc=${indexBloc}&voir=semaine`; return; }
+  conteneur.querySelector('.entete-retour a')?.setAttribute('href', `#/objectif?bloc=${indexBloc}&voir=semaine`);
   const e = bloc.emplacements[n];
   const seance = preparation.seances.find((s) => String(s.id) === String(e.seanceId));
   zone.innerHTML = `<div id="hors-ligne-placement"></div>
@@ -99,7 +102,7 @@ export async function afficherEmplacement(conteneur, segments, params = {}) {
         <div class="pile">
           <button type="submit" class="bouton principal" id="enregistrer-emplacement" data-enregistrer>Enregistrer dans ce bloc</button>
           ${seance ? `<a class="bouton action-edition" id="modifier-seance" href="#/seance-type/${encodeURIComponent(seance.id)}?bloc=${indexBloc}&n=${n}">Modifier la séance</a>` : ''}
-          <button type="button" class="bouton danger ecriture action-edition" id="retirer-emplacement">Retirer de ce bloc</button>
+          <button type="button" class="bouton danger ecriture" id="retirer-emplacement">Retirer de ce bloc</button>
           ${boutonAnnuler()}
         </div>
       </form>`;

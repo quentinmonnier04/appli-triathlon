@@ -13,9 +13,12 @@ import { requeteAuthentifiee } from './client.js';
 import { lireCache, ecrireCache, supprimerCachePrefixe } from '../cache/stockage.js';
 import { estPerime } from '../logique/activites.js';
 import { jourISO, ajouterJours } from '../logique/dates.js';
-import { arbreMateriel, DATE_SANS_POSE, dateLue, formatsDate } from '../logique/materiel.js';
+import { arbreMateriel, changementsPorteurs, DATE_SANS_POSE, dateLue, formatsDate } from '../logique/materiel.js';
 
 const date = (v) => (typeof v === 'string' && v.length >= 10 ? v.slice(0, 10) : null);
+
+// Format des données gardées en cache : 2 depuis F-133 (vélos de chaque pièce). Un cache plus ancien est rechargé.
+const FORMAT_CACHE = 2;
 
 // Envoie un Gear avec une date d'achat ou de pose : la date seule, puis, si Intervals.icu refuse la requête
 // (erreur 400 ou 422), la date avec l'heure. Une seule nouvelle tentative (D-46).
@@ -65,7 +68,7 @@ export function convertirSeanceMateriel(brut) {
 // validiteMs : âge maximal du cache (5 min par défaut ; l'accueil accepte plus vieux pour rester léger).
 export async function lireMateriel({ forcer = false, validiteMs = null } = {}) {
   const cache = await lireCache('materiel');
-  const frais = cache && (validiteMs ? Date.now() - Date.parse(cache.charge_le) < validiteMs : !estPerime(cache.charge_le));
+  const frais = cache?.donnees.format === FORMAT_CACHE && (validiteMs ? Date.now() - Date.parse(cache.charge_le) < validiteMs : !estPerime(cache.charge_le));
   if (cache && !forcer && frais) return { ...cache.donnees, charge_le: cache.charge_le };
   try {
     const materiels = ((await requeteAuthentifiee('/athlete/0/gear.json')) ?? []).map(convertirMateriel);
@@ -77,7 +80,7 @@ export async function lireMateriel({ forcer = false, validiteMs = null } = {}) {
       ? ((await requeteAuthentifiee('/athlete/0/activities', { oldest: debut, newest: `${jour}T23:59:59`, fields: 'id,start_date_local,distance,gear' })) ?? [])
         .map(convertirSeanceMateriel)
       : [];
-    const donnees = { arbre: arbreMateriel(materiels, seances) };
+    const donnees = { format: FORMAT_CACHE, arbre: arbreMateriel(materiels, seances) };
     await ecrireCache('materiel', donnees);
     return { ...donnees, charge_le: (await lireCache('materiel')).charge_le };
   } catch (e) {
@@ -96,26 +99,37 @@ async function apresEcriture() {
   await supprimerCachePrefixe('materiel');
 }
 
-// Crée un matériel principal, ou une pièce rattachée à "parent" (ajoutée à ses component_ids). Avec "limite_m", un
+// Crée un matériel principal, ou une pièce rattachée aux vélos "parents" (ajoutée à leurs component_ids, F-133). Avec "limite_m", un
 // rappel d'usure est créé (nom "Usure").
 // Sans date de pose, une pièce compte toutes les sorties du vélo (D-45, enregistrée comme DATE_SANS_POSE, D-46) ;
 // un matériel principal prend la date du jour.
-export async function creerMateriel({ type, nom, achat, parent = null, limite_m = null }) {
-  const dateVoulue = achat || (parent ? DATE_SANS_POSE : jourISO());
+export async function creerMateriel({ type, nom, achat, parents = [], limite_m = null }) {
+  const dateVoulue = achat || (parents.length ? DATE_SANS_POSE : jourISO());
   const cree = await envoyerAvecDate((d) => requeteAuthentifiee('/athlete/0/gear', null, {
-    methode: 'POST', corps: { type, name: nom, purchased: d, component: Boolean(parent) },
+    methode: 'POST', corps: { type, name: nom, purchased: d, component: parents.length > 0 },
   }), dateVoulue);
-  if (parent) {
-    const brutParent = (await requeteAuthentifiee('/athlete/0/gear.json')).find((g) => String(g.id) === String(parent));
-    if (brutParent) {
-      await requeteAuthentifiee(`/athlete/0/gear/${encodeURIComponent(parent)}`, null, {
-        methode: 'PUT', corps: { ...brutParent, component_ids: [...(brutParent.component_ids ?? []), cree.id] },
-      });
-    }
-  }
+  if (parents.length) await definirPorteurs(String(cree.id), parents);
   if (limite_m) await definirLimite(cree.id, null, limite_m);
   await apresEcriture();
   return convertirMateriel(cree);
+}
+
+// F-133 : vélos sur lesquels une pièce sert (la même pièce peut être dans les component_ids de plusieurs Gear). Chaque
+// Gear est relu puis renvoyé complet. Les ajouts partent avant les retraits : en cas de coupure, la pièce garde un vélo.
+export async function definirPorteurs(pieceId, parentIds) {
+  const bruts = (await requeteAuthentifiee('/athlete/0/gear.json')) ?? [];
+  const parId = new Map(bruts.map((g) => [String(g.id), g]));
+  const changements = changementsPorteurs(bruts.map(convertirMateriel), pieceId, parentIds)
+    .sort((a, b) => b.pieces_ids.includes(pieceId) - a.pieces_ids.includes(pieceId));
+  try {
+    for (const c of changements) {
+      await requeteAuthentifiee(`/athlete/0/gear/${encodeURIComponent(c.id)}`, null, {
+        methode: 'PUT', corps: { ...parId.get(c.id), component_ids: c.pieces_ids },
+      });
+    }
+  } finally {
+    await apresEcriture();
+  }
 }
 
 // Limite d'usure : crée le rappel, ou modifie celui qui existe (sans remise à zéro).

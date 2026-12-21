@@ -122,6 +122,7 @@ export function rendreIntervalles(intervalles, sportCode, filtre, choisi = null)
 // --- F-105 : meilleurs efforts de l'activité (D-33, D-34) ---
 
 // efforts : meilleures puissances (best-efforts) ; temps : meilleurs temps par distance (courbe d'allure).
+// Chacun porte son record (comparerEfforts, D-61) ; colonne « All time » masquée si aucun n'est connu.
 // diagnostic : texte affiché quand Intervals.icu ne renvoie rien (pour comprendre pourquoi sur une vraie séance).
 export function rendreTop(efforts, temps, a, diagnostic = '') {
   if (!efforts.length && !temps.length) {
@@ -132,29 +133,44 @@ export function rendreTop(efforts, temps, a, diagnostic = '') {
     <th scope="row">${echapperHtml(libelle)}</th>${cellules.map((c) => `<td>${echapperHtml(c)}</td>`).join('')}</tr>`;
   const avecWkg = a.poids_kg > 0;
   const wkg = (w) => formaterWkg(w, a.poids_kg) ?? '';
-  const tetePuissance = `<th scope="col">Durée</th><th scope="col">Puissance</th>${avecWkg ? '<th scope="col">W/kg</th>' : ''}`;
-  const blocPuissance = efforts.length ? `<div class="carte"><h2>Top puissance</h2>
+  // Colonne de comparaison : record all time.
+  const comparaison = (liste, texte) => {
+    const colonnes = [['record', 'All time']].filter(([c]) => liste.some((e) => Number.isFinite(e[c])));
+    return {
+      tete: colonnes.map(([, l]) => `<th scope="col">${l}</th>`).join(''),
+      cellules: (e) => colonnes.map(([c]) => (Number.isFinite(e[c]) ? texte(e[c]) : '-')),
+    };
+  };
+  const phraseRecords = (liste) => {
+    const battus = liste.filter((e) => e.est_record).map((e) => libelleEffort(e));
+    return battus.length ? `<p class="phrase-record">Record all time : ${echapperHtml(battus.join(', '))}.</p>` : '';
+  };
+  const cp = comparaison(efforts, (w) => `${formaterEntier(w)} W`);
+  const ct = comparaison(temps, (s) => formaterDuree(s) ?? '');
+  const compares = [...efforts, ...temps].some((e) => Number.isFinite(e.record)) ? 'à tes records all time' : '';
+  const tetePuissance = `<th scope="col">Durée</th><th scope="col">Séance</th>${cp.tete}${avecWkg ? '<th scope="col">W/kg</th>' : ''}`;
+  const blocPuissance = efforts.length ? `<div class="carte"><h2>Top puissance</h2>${phraseRecords(efforts)}
     <div class="tableau-defilant"><table class="intervalles tableau-analyse"><thead><tr>${tetePuissance}</tr></thead>
-    <tbody>${efforts.map((e) => ligne(e.cle, libelleEffort(e), [`${formaterEntier(e.moyenne)} W`, ...(avecWkg ? [wkg(e.moyenne)] : [])])).join('')}</tbody></table></div></div>` : '';
+    <tbody>${efforts.map((e) => ligne(e.cle, libelleEffort(e), [`${formaterEntier(e.moyenne)} W`, ...cp.cellules(e), ...(avecWkg ? [wkg(e.moyenne)] : [])])).join('')}</tbody></table></div></div>` : '';
   const titreAllure = a.sport === 'NATATION' ? 'Top natation' : 'Top course';
-  const blocAllure = temps.length ? `<div class="carte"><h2>${titreAllure}</h2>
-    <div class="tableau-defilant"><table class="intervalles tableau-analyse"><thead><tr><th scope="col">Distance</th><th scope="col">Temps</th><th scope="col">Allure</th></tr></thead>
-    <tbody>${temps.map((t) => ligne(`d${t.distance}`, libelleEffort(t), [formaterDuree(t.temps_s) ?? '', formaterVitesse(a.sport, t.distance, t.temps_s) ?? ''])).join('')}</tbody></table></div></div>` : '';
+  const blocAllure = temps.length ? `<div class="carte"><h2>${titreAllure}</h2>${phraseRecords(temps)}
+    <div class="tableau-defilant"><table class="intervalles tableau-analyse"><thead><tr><th scope="col">Distance</th><th scope="col">Séance</th>${ct.tete}<th scope="col">Allure</th></tr></thead>
+    <tbody>${temps.map((t) => ligne(`d${t.distance}`, libelleEffort(t), [formaterDuree(t.temps_s) ?? '', ...ct.cellules(t), formaterVitesse(a.sport, t.distance, t.temps_s) ?? ''])).join('')}</tbody></table></div></div>` : '';
   return `${blocPuissance}${blocAllure}
-  <p class="doux petit-texte">Meilleurs efforts de cette séance. Touche une ligne pour la voir sur les graphiques.</p>`;
+  <p class="doux petit-texte">Meilleurs efforts de cette séance${compares ? `, comparés ${compares}` : ''}. Touche une ligne pour la voir sur les graphiques.</p>`;
 }
 
-// --- F-105 : courbe de la séance comparée aux 42 derniers jours (D-37) ---
+// --- F-105 : courbe de la séance comparée à la courbe all time (D-37, D-61) ---
 
 // Courbe en SVG : durée (puissance) ou distance (allure) en échelle logarithmique ; séance en trait plein à la couleur
-// du sport, 42 derniers jours en pointillés gris. Allure : la vitesse est dessinée, l'axe affiche l'allure.
-export function rendreCourbe(seance, periode, mesure, sportCode, largeurDispo) {
+// du sport, all time en trait plein neutre. Allure : la vitesse est dessinée, l'axe affiche l'allure.
+export function rendreCourbe(seance, record, mesure, sportCode, largeurDispo) {
   if (!seance.length) return '';
   const largeur = Math.max(260, Math.round(largeurDispo));
   const hauteur = 170;
   const gauche = 44;
   const bas = hauteur - 18;
-  const tous = [...seance, ...periode];
+  const tous = [...seance, ...record];
   const xmin = Math.min(...tous.map((p) => p.x));
   const xmax = Math.max(...tous.map((p) => p.x));
   const ymax = Math.max(...tous.map((p) => p.y));
@@ -169,13 +185,13 @@ export function rendreCourbe(seance, periode, mesure, sportCode, largeurDispo) {
   const titre = mesure === 'allure' ? 'Allure selon la distance' : 'Puissance selon la durée';
   const resume = mesure === 'allure' ? 'meilleure allure de la séance pour chaque distance' : 'meilleure puissance de la séance pour chaque durée';
   return `<div class="carte courbe-seance sport-${echapperHtml(sportCode)}"><h2>${titre}</h2>
-    <div class="legende-forme"><span class="legende-ctl">Cette séance</span>${periode.length ? '<span class="legende-atl">42 derniers jours</span>' : ''}</div>
+    <div class="legende-forme"><span class="legende-seance">Cette séance</span>${record.length ? '<span class="legende-ctl">All time</span>' : ''}</div>
     <svg class="graphique-courbe" width="${largeur}" height="${hauteur}" viewBox="0 0 ${largeur} ${hauteur}" role="img"
-      aria-label="${echapperHtml(`Courbe : ${resume}${periode.length ? ', comparée aux 42 derniers jours' : ''}`)}">
+      aria-label="${echapperHtml(`Courbe : ${resume}${record.length ? ', comparée à tes records all time' : ''}`)}">
       ${lignesY.map((v) => `<line class="grille-courbe" x1="${gauche}" x2="${largeur}" y1="${versY(v)}" y2="${versY(v)}"></line>
         <text class="axe-texte" x="0" y="${versY(v) + 3}">${echapperHtml(texteY(v))}</text>`).join('')}
       ${reperes.map((r) => `<text class="axe-texte" x="${versX(r)}" y="${hauteur - 4}" text-anchor="middle">${echapperHtml(texteX(r))}</text>`).join('')}
-      ${periode.length ? `<path class="trace-periode" d="${chemin(periode)}"></path>` : ''}
+      ${record.length ? `<path class="trace-record" d="${chemin(record)}"></path>` : ''}
       <path class="trace-ligne trace-seance" d="${chemin(seance)}"></path>
     </svg></div>`;
 }

@@ -13,11 +13,10 @@ import { chargeSeance } from '../logique/charge.js';
 import {
   VERSION_EFFORTS, resumeEfforts, DUREES_RESUME, DUREES_FC_RESUME, DISTANCES_RESUME,
 } from '../logique/efforts.js';
+import { JOURS_RECORDS } from '../logique/performances.js';
 import { estPerime } from '../logique/activites.js';
 import { jourISO, ajouterJours } from '../logique/dates.js';
 
-// Historique des records calculés par l'appli : 12 mois (choix du 27/11/2026, D-48).
-export const JOURS_RECORDS = 365;
 const FLUX_RESUME = ['time', 'watts', 'heartrate', 'distance'];
 
 // Résumés de chaque séance des 12 derniers mois : relus en cache, calculés pour les nouvelles séances (trois à la fois,
@@ -82,7 +81,7 @@ export async function resumesAJour({ forcer = false, surProgres = null } = {}) {
   }
 }
 
-// Résumés en cache seulement (comparaison des 42 jours sur le détail d'une séance), sans calcul.
+// Résumés en cache seulement (comparaisons sur le détail d'une séance), sans calcul.
 export async function lireResumesEnCache() {
   const cache = await lireCache('resumes');
   return cache?.donnees?.resumes ?? [];
