@@ -3,6 +3,7 @@
 // est dans logique/blocs.js (D-22) ; l'ancien calcul à semaine type unique est gardé dans tests/reference/.
 
 import { lundiDe, ajouterJours } from './dates.js';
+import { estBlocExercices, surchargerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Réglages par défaut, communs à tous les blocs (F-82, conception 2026-11-24 section 5.3) ; plafond_h null = sans plafond.
 export const REGLAGES_PAR_DEFAUT = { hausse: 8, coupure: 70, affutage: [70, 50], plafond_h: null };
@@ -69,7 +70,7 @@ export function surchargerSeance(seance, pct) {
   if (pct === 100 || seance.sport === 'REPOS') return copie;
   const k = pct / 100;
   if (copie.blocs?.length) {
-    copie.blocs = copie.blocs.map((b) => (b.type === 'REPETITIONS'
+    copie.blocs = copie.blocs.map((b) => (estBlocExercices(b) ? surchargerBlocExercices(b, k) : b.type === 'REPETITIONS'
       ? { ...b, repetitions: Math.max(1, Math.round(b.repetitions * k)) }
       : { ...b, etape: surchargerEtape(b.etape, k, seance.sport) }));
     return copie;
@@ -94,7 +95,7 @@ export function volumeSeance_s(seance, allures = {}) {
   if (seance.sport === 'REPOS') return 0;
   const allure = allures[seance.sport];
   if (seance.blocs?.length) {
-    return Math.round(seance.blocs.reduce((t, b) => t + (b.type === 'REPETITIONS'
+    return Math.round(seance.blocs.reduce((t, b) => t + (estBlocExercices(b) ? dureeBlocExercices_s(b) : b.type === 'REPETITIONS'
       ? b.repetitions * (dureeEtape(b.effort, allure) + dureeEtape(b.recup, allure))
       : dureeEtape(b.etape, allure)), 0));
   }
@@ -147,12 +148,18 @@ export function seancesDeLaSemaine(grille, lundi, pct, numero, dateCourse, objec
     });
 }
 
+// Programme sans course (F-164) : la date de l'objectif est la fin du programme ; ni affûtage ni semaine de course, et
+// les séances vont jusqu'au dernier jour inclus.
+export const SPORTS_SANS_COURSE = ['AUTRE', 'RENFO'];
+export const estSansCourse = (objectif) => SPORTS_SANS_COURSE.includes(objectif?.sport);
+export const reglagesPourObjectif = (reglages, objectif) => (estSansCourse(objectif) ? { ...reglages, affutage: [], sansCourse: true } : reglages);
+
 // Contrôle de l'objectif (F-80) : nom, date à venir (au plus tôt aujourd'hui), sport proposé.
 export function validerObjectif(o, aujourdhui) {
   const erreurs = {};
-  if (!String(o.nom ?? '').trim()) erreurs.nom = 'Donne un nom à ta course.';
+  if (!String(o.nom ?? '').trim()) erreurs.nom = 'Donne un nom à ton objectif.';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(o.date ?? '') || o.date < aujourdhui) erreurs.date = 'Choisis une date à venir.';
-  if (!['ENCHAINEMENT', 'CAP', 'VELO', 'NATATION'].includes(o.sport)) erreurs.sport = 'Choisis un sport.';
+  if (!['ENCHAINEMENT', 'CAP', 'VELO', 'NATATION', ...SPORTS_SANS_COURSE].includes(o.sport)) erreurs.sport = 'Choisis un sport.';
   return erreurs;
 }
 

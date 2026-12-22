@@ -1,4 +1,4 @@
-# CLAUDE.md : Application d'entraînement triathlon connectée à Intervals.icu
+# CLAUDE.md : Application d'entraînement tous sports connectée à Intervals.icu
 
 > **Ce fichier est la référence du projet (CDC v2.0).** Il contient le cahier des charges, le découpage en lots et les règles de développement.
 > Toute modification du périmètre est notée dans le **journal des décisions** (section 10).
@@ -88,7 +88,7 @@ flowchart LR
 ```
 
 ### 1.6 Utilisateur cible
-**Un seul utilisateur : moi.** Multi-utilisateur et mode coach : hors périmètre. Exception (D-52, lot LCO) : mon père utilise l'appli avec son propre compte Intervals.icu et me désigne comme coach ; j'ai un écran Coach pour lui programmer des séances, il a un écran Entraîneur pour les voir. Chaque appareil garde une seule clé, celle de son propriétaire.
+**D'abord moi, puis toute personne qui a un compte Intervals.icu** (D-63) : course, vélo, natation, triathlon, musculation, seuls ou combinés ; chacun installe l'appli et se connecte avec son propre compte. Multi-utilisateur et mode coach : hors périmètre. Exception (D-52, lot LCO) : mon père utilise l'appli avec son propre compte Intervals.icu et me désigne comme coach ; j'ai un écran Coach pour lui programmer des séances, il a un écran Entraîneur pour les voir. Chaque appareil garde une seule clé, celle de son propriétaire.
 
 ### 1.7 Périmètre
 
@@ -291,6 +291,18 @@ But : voir mes heures de travail et de cours à côté de mes séances, pour les
 | F-153 | Éditeur de séance : créneaux libres du jour choisi (un appui remplit l'heure) et avertissement de chevauchement ; l'appli ne place rien toute seule | S | LD |
 | F-154 | Suivre un calendrier par son lien (Nantes Université, Google Agenda) : rechargé tout seul après 6 h à l'ouverture de la semaine, ou à la demande ; passe par le relais | S | LD |
 | F-155 | Emploi du temps visible pendant les réglages : derrière la semaine type d'un bloc (une semaine réelle du bloc au choix), alertes des séances du plan sur un créneau occupé (toutes les semaines à venir du bloc, et pendant qu'on glisse une séance) ; bande de la journée dans l'éditeur de séance | M | LD |
+
+### O. Tous les sports (ajouté le 22/12/2026, D-63)
+
+But : que l'appli serve aussi à quelqu'un qui ne fait pas de triathlon, par exemple course et renforcement, ou vélo seul.
+
+| ID | Fonction | Prio | Lot |
+|---|---|---|---|
+| F-160 | Séance de renfo par blocs d'exercices : nom, séries, répétitions ou durée, charge, repos, « de chaque côté » ; bloc fait en plusieurs tours (circuit) ; enregistrée en texte lisible dans Intervals.icu | M | LG |
+| F-161 | Liste des exercices affichée sur la séance, l'accueil, l'agenda et l'aperçu du plan ; durée estimée | M | LG |
+| F-162 | Renfo dans un plan : semaines plus chargées ou plus légères par le nombre de séries (ou de tours) ; répétitions, charge et repos inchangés | S | LG |
+| F-163 | Mes sports (Réglages) : sports pratiqués, mis en avant dans l'éditeur, le plan, l'objectif et les performances ; tous par défaut | M | LG |
+| F-164 | Programme sans course : l'objectif est une date de fin, sans affûtage ni semaine de course | M | LG |
 
 ---
 
@@ -498,6 +510,7 @@ flowchart LR
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
 | **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-153 | ENF-02, 12, 17, 24 |
+| **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-164 | ENF-05, 07, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
 
@@ -632,6 +645,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-63 | 22/12/2026 | Lot LG (F-160 à F-164), à ma demande : l'appli devient générale et s'appelle « Mon entraînement » (l'adresse, la base locale `triathlon-app` et le dossier « Mes séances (appli triathlon) » gardent leur nom pour ne rien perdre). Renfo : nouveau type de bloc `EXERCICES` (`logique/renforcement.js`), réservé au sport RENFO et jamais mélangé aux blocs d'endurance. Texte sans ligne en « - » pour qu'Intervals.icu n'y lise pas d'étapes ; la durée estimée (3 s par répétition, 1 min de repos si non précisé) est envoyée dans `moving_time`. À vérifier en réel : durée gardée par Intervals.icu et affichage sur la montre. Mes sports : réglage de l'appareil (`mesSports`). Sans course : objectif de sport AUTRE (ou RENFO), toujours enregistré en `RACE_A` ; dernier jour du programme inclus. La montre par défaut n'est plus la Suunto ; un appareil déjà connecté garde son nom. |
 | D-62 | 21/12/2026 | F-155, à ma demande : voir l'emploi du temps en réglant les séances, avec une alerte. Les alertes utilisent les vraies dates du bloc et la durée de la séance chaque semaine ; elles préviennent, elles n'empêchent rien. Sans objectif (pas de dates), la grille montre la semaine en cours. Nouveau fichier : `ui/emploi-du-temps.js`. |
 | D-61 | 21/12/2026 | Comparaison d'une séance (F-105), à ma demande : plus de comparaison aux 42 derniers jours (modifie D-57), seulement les records depuis toujours, nommés « All time » dans l'appli (onglet Courbe et écran Performances). |
 | D-60 | 21/12/2026 | F-154 : mise à jour automatique des calendriers par un relais, choix fait le 21/12/2026. Un Worker Cloudflare gratuit (`relais/worker.js`, à coller dans mon compte, non publié avec l'appli) rend les fichiers .ics que les navigateurs ne peuvent pas lire directement (CORS). Il accepte seulement les adresses de calendrier de edt.univ-nantes.fr et calendar.google.com, demandées par l'appli ; il n'enregistre rien et ne contient aucun secret ; l'adresse demandée voyage dans le corps (une adresse secrète de Google ne va pas dans les journaux). Les liens restent sur l'appareil. L'adresse du relais se met dans `ADRESSE_RELAIS` (`js/api/relais.js`) et dans `connect-src` (`index.html`) ; tant qu'elle est vide, l'ajout par lien est masqué. Relais installé le 21/12/2026 : https://dawn-fire-5a35.quentin-monnier-04.workers.dev/. Nouveaux fichiers : `logique/lien-calendrier.js`, `api/relais.js`. |

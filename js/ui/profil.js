@@ -20,7 +20,7 @@ function enTete(nom, montre) {
   return `<div class="carte hero profil-tete">
     <div class="avatar" aria-hidden="true">${echapperHtml((nom || '?').trim().charAt(0).toUpperCase())}</div>
     <div class="carte-activite-titre"><strong class="profil-nom">${echapperHtml(nom || 'Athlète')}</strong>
-      <span class="doux montre">${icone('montre', 18)} ${echapperHtml(montre)}</span></div></div>`;
+      ${montre ? `<span class="doux montre">${icone('montre', 18)} ${echapperHtml(montre)}</span>` : ''}</div></div>`;
 }
 
 // L8 : accès à l'objectif et au plan d'entraînement (F-80 à F-87).

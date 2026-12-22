@@ -65,7 +65,7 @@ function widgetSeanceDuJour(prevues, jour, allures) {
 function widgetObjectif(o) {
   if (!o) {
     return `<a class="carte carte-lien" href="#/objectif"><div class="etiquette-carte">Objectif</div>
-      ${flecheLien()}<p class="doux">Définis ta prochaine course et ton plan d'entraînement.</p></a>`;
+      ${flecheLien()}<p class="doux">Définis ton objectif, une course ou une date de fin, et ton plan d'entraînement.</p></a>`;
   }
   const j = joursEntre(jourISO(), o.date);
   const total = tempsTotal(o.objectifs, o.sport); // F-89

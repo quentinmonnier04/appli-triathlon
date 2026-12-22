@@ -2,16 +2,18 @@
 // affûtage et plafond (F-82), aperçu du plan semaine par semaine (F-83, F-84), envoi (F-85), régénération (F-86) et
 // suppression (F-87). Écriture en ligne seulement (ENF-07). Route : #/objectif?bloc=N&voir=bloc|semaine.
 
-import { lireObjectif, enregistrerObjectif, supprimerObjectif, SPORTS_OBJECTIF } from '../api/objectif.js';
+import { lireObjectif, enregistrerObjectif, supprimerObjectif } from '../api/objectif.js';
 import { lirePreparation, modifierPreparation } from '../api/preparation.js';
 import { envoyerPlan, supprimerPlan, supprimerTousLesPlans } from '../api/plan.js';
+import { lireMesSports } from '../api/session.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import {
   validerReglages, validerObjectif, lireReglagesSaisis, lundiSuivant, bornesPlan, volumeSeance_s, distanceSansAllure,
+  estSansCourse, reglagesPourObjectif, SPORTS_SANS_COURSE,
 } from '../logique/plan.js';
 import { genererPlanBlocs, grilleDuBloc, blocsVides, migrerAncienFormat, vueDuPlan } from '../logique/blocs.js';
 import { jourISO, ajouterJours, joursEntre } from '../logique/dates.js';
-import { sport } from '../logique/sports.js';
+import { sport, sportsObjectif, SPORTS_CHOIX } from '../logique/sports.js';
 import { echapperHtml, formaterDureeLongue, formaterDuree, formaterDistance, formaterVitesse, decouperUnite } from '../logique/format.js';
 import {
   FORMATS_COURSE, segmentsDeLaCourse, lireObjectifsSaisis, tempsTotal, tempsDepuisAllure, lireTempsCourse,
@@ -27,7 +29,7 @@ import { lireDisponibilites } from '../api/disponibilites.js';
 import { sectionPlan, brancherPlan } from './plan-global.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-const libelleSport = (code) => (code === 'ENCHAINEMENT' ? 'Triathlon' : sport(code).libelle);
+const libelleSport = (code) => ({ ENCHAINEMENT: 'Triathlon', AUTRE: 'Sans course' })[code] ?? sport(code).libelle;
 
 // Message à afficher après le prochain rendu (succès d'une écriture).
 // ou : 'haut' de l'écran, carte 'plan', 'bloc' ou 'semaine' (D-59 : le message reste sous les yeux).
@@ -64,6 +66,7 @@ function tableauObjectifs(o) {
 
 // Champs de saisie : format (triathlon), puis distance, temps et allure par discipline ; temps seul pour T1 et T2.
 function champsObjectifs(sportCourse, objectifs) {
+  if (SPORTS_SANS_COURSE.includes(sportCourse)) return '<p class="doux">Pas de course : la date est la fin de ton programme, et le plan se cale dessus.</p>'; // F-164
   const triathlon = sportCourse === 'ENCHAINEMENT';
   const format = triathlon ? (objectifs?.format ?? '') : '';
   const lignes = segmentsDeLaCourse(sportCourse).map((seg) => {
@@ -115,17 +118,18 @@ function champsSaisis(zone) {
   return champs;
 }
 
-function sectionObjectif(o) {
-  const v = o ?? { nom: '', date: '', sport: 'ENCHAINEMENT' };
-  const options = SPORTS_OBJECTIF.map((c) => ({ valeur: c, libelle: libelleSport(c), icone: iconeSport(c, 18) }));
+function sectionObjectif(o, mesSports) {
+  const proposes = sportsObjectif(mesSports, o?.sport); // F-163
+  const v = o ?? { nom: '', date: '', sport: proposes[0] };
+  const options = proposes.map((c) => ({ valeur: c, libelle: libelleSport(c), icone: iconeSport(c, 18) }));
   return `<form class="carte" id="form-objectif" novalidate><h2 class="titre-icone">${icone('drapeau', 18)} Objectif</h2>${o ? boutonCrayon("Modifier l'objectif") : ''}
     ${tableauObjectifs(o)}
     <fieldset class="champs-formulaire">
-    <div class="champ"><label for="nom-objectif">Course</label>
-      <input id="nom-objectif" maxlength="80" value="${echapperHtml(v.nom)}" placeholder="Ex. Triathlon d'Annecy"></div>
+    <div class="champ"><label for="nom-objectif">Nom</label>
+      <input id="nom-objectif" maxlength="80" value="${echapperHtml(v.nom)}" placeholder="Ex. 10 km de Nantes, Programme d'hiver"></div>
     <div class="champ"><label for="date-objectif">Date</label><input type="date" id="date-objectif" value="${echapperHtml(v.date)}"></div>
     ${groupeChoix('sport-objectif', 'Sport', options, v.sport)}
-    <div class="${o?.objectifs ? 'seulement-edition' : ''}"><h3 class="sous-titre">Mes objectifs pour la course</h3>
+    <div class="${o?.objectifs ? 'seulement-edition' : ''}"><h3 class="sous-titre" id="titre-temps-vises"${SPORTS_SANS_COURSE.includes(v.sport) ? ' hidden' : ''}>Mes objectifs pour la course</h3>
     <div id="champs-objectifs">${champsObjectifs(v.sport, v.objectifs)}</div></div>
     </fieldset>
     <div class="erreurs" id="erreurs-objectif" aria-live="polite"></div>
@@ -136,12 +140,14 @@ function sectionObjectif(o) {
 
 // F-82 : réglages communs à tout le plan. La montée et la coupure se règlent dans chaque bloc (D-59) ; hausse et coupure
 // automatiques restent enregistrées pour les blocs d'avant D-59 qui n'ont pas encore été réglés à la main.
-function sectionReglages(r) {
+function sectionReglages(r, sansCourse) {
   const champ = (id, libelle, valeur, aide) => `<div class="champ"><label for="${id}">${libelle}</label>
     <input id="${id}" type="text" inputmode="decimal" value="${echapperHtml(valeur)}"><div class="aide">${aide}</div></div>`;
-  return `<form class="carte" id="form-reglages" novalidate><h2>Affûtage et plafond</h2>${boutonCrayon("Modifier l'affûtage et le plafond")}
+  const titre = sansCourse ? 'Plafond' : 'Affûtage et plafond';
+  // F-164 : sans course, pas d'affûtage ; la valeur enregistrée est gardée pour un prochain objectif.
+  return `<form class="carte" id="form-reglages" novalidate><h2>${titre}</h2>${boutonCrayon(`Modifier : ${titre.toLowerCase()}`)}
     <fieldset class="champs-formulaire"><div class="deux-colonnes">
-      ${champ('affutage', 'Affûtage (%)', r.affutage.join(', '), 'Dernières semaines avant la course, en % de la dernière semaine de travail. Ex. 70, 50.')}
+      ${sansCourse ? `<input type="hidden" id="affutage" value="${echapperHtml(r.affutage.join(', '))}">` : champ('affutage', 'Affûtage (%)', r.affutage.join(', '), 'Dernières semaines avant la course, en % de la dernière semaine de travail. Ex. 70, 50.')}
       ${champ('plafond', 'Plafond (h par semaine)', r.plafond_h ? String(r.plafond_h).replace('.', ',') : '', "L'appli te prévient si une semaine le dépasse. Vide = sans plafond.")}
     </div></fieldset>
     <div class="erreurs" id="erreurs-reglages" aria-live="polite"></div>
@@ -190,8 +196,9 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   let lue;
   let allures;
   let disponibilites;
+  let mesSports;
   try {
-    [objectif, lue, allures, disponibilites] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), lireDisponibilites()]);
+    [objectif, lue, allures, disponibilites, mesSports] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), lireDisponibilites(), lireMesSports()]);
   } catch (e) {
     if (!zone.isConnected) return;
     zone.innerHTML = `${messageErreurApi(e)}<div class="pile"><button type="button" class="bouton" id="reessayer">Réessayer</button></div>`;
@@ -218,6 +225,8 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   if (lue.ancienFormat && !echecMigration) echecMigration = message('info', "Ta semaine type sera convertie en blocs à la prochaine ouverture de l'écran avec du réseau.");
   const preparation = preparationAffichee(lue, objectif, aujourdhui);
   const blocs = preparation.blocs ?? [];
+  const sansCourse = estSansCourse(objectif);
+  const reglagesPlan = reglagesPourObjectif(preparation.reglages, objectif); // F-164
   const indexBloc = Math.min(Math.max(0, /^\d+$/.test(params.bloc ?? '') ? Number(params.bloc) : 0), Math.max(0, blocs.length - 1));
   const grilles = blocs.map((b) => grilleDuBloc(b, preparation.seances));
   const lundiProchain = lundiSuivant(aujourdhui);
@@ -233,7 +242,7 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   else if (!blocs.length) apercu = infoApercu('Ajoute au moins un bloc à ta préparation.');
   else if (vides.length) apercu = infoApercu(vides.map((i) => `Le bloc ${blocs[i].nom} n'a pas encore de séance : place-les dans sa semaine type.`).join(' ')); // texte, pas du HTML : message() échappe
   else {
-    plan = genererPlanBlocs({ seances: preparation.seances, blocs, reglages: preparation.reglages, dateCourse: objectif.date, allures, objectifId: objectif.id });
+    plan = genererPlanBlocs({ seances: preparation.seances, blocs, reglages: reglagesPlan, dateCourse: objectif.date, allures, objectifId: objectif.id });
     const debut = plan[0]?.lundi ?? lundiProchain;
     bornes = bornesPlan(aujourdhui, debut);
     const avertissements = [];
@@ -244,18 +253,19 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
 
   // D-59 : vue du plan entier, même sans objectif ou avec un bloc encore vide.
   const complete = { ...preparation, blocs };
-  const vue = preparation.illisible ? null : vueDuPlan({ seances: preparation.seances, blocs, reglages: preparation.reglages, dateCourse: objectif?.date, allures });
+  const vue = preparation.illisible ? null : vueDuPlan({ seances: preparation.seances, blocs, reglages: reglagesPlan, dateCourse: objectif?.date, allures });
   // F-155 : emploi du temps des semaines réelles du bloc ouvert.
   const emploi = vue && blocs.length
     ? { disponibilites, semaines: semainesReelles({ vue, plan, indexBloc, grille: grilles[indexBloc], allures, aujourdhui }) } : null;
   const debutPlan = vue?.semaines[0]?.lundi;
   const semainesLibres = debutPlan ? Math.round(joursEntre(lundiProchain, debutPlan) / 7) : 0;
+  const sportsDuPlan = mesSports.length === SPORTS_CHOIX.length ? undefined : mesSports; // sans choix : proposition habituelle
   const attente = (ou) => (messageEnAttente.ou === ou ? messageEnAttente.html : '');
   const sectionsPreparation = preparation.illisible
     ? `<div class="carte"><h2>Blocs</h2>${message('erreur', "La préparation enregistrée est illisible. Rien n'a été modifié.")}</div>`
-    : `${sectionPlan({ vue, indexBloc, semainesLibres, aujourdhui, messageHtml: attente('plan') })}
-      ${sectionBlocs(complete, allures, indexBloc, { plan, vue, messageHtml: attente('bloc'), emploi })}${sectionReglages(preparation.reglages)}`;
-  zone.innerHTML = `<div id="hors-ligne-objectif"></div>${attente('haut')}${echecMigration}${sectionObjectif(objectif)}${sectionsPreparation}${apercu}`;
+    : `${sectionPlan({ vue, indexBloc, semainesLibres, aujourdhui, messageHtml: attente('plan'), sansCourse })}
+      ${sectionBlocs(complete, allures, indexBloc, { plan, vue, messageHtml: attente('bloc'), emploi, mesSports: sportsDuPlan })}${sectionReglages(preparation.reglages, sansCourse)}`;
+  zone.innerHTML = `<div id="hors-ligne-objectif"></div>${attente('haut')}${echecMigration}${sectionObjectif(objectif, mesSports)}${sectionsPreparation}${apercu}`;
   if (zone.querySelector('#resultat-semaine')) zone.querySelector('#resultat-semaine').innerHTML = attente('semaine');
   messageEnAttente = { ou: 'haut', html: '' };
   zone.querySelectorAll('.barre-remplie').forEach((b) => { b.style.width = `${b.dataset.pct}%`; });
@@ -284,18 +294,19 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   };
   if (!preparation.illisible) {
     brancherPlan(zone, { blocs, indexBloc, recharger, echec });
-    brancherBlocs(zone, { preparation: complete, allures, vue, indexBloc, recharger, echec, emploi });
+    brancherBlocs(zone, { preparation: complete, allures, vue, indexBloc, recharger, echec, emploi, mesSports: sportsDuPlan });
   }
   // Bloc choisi dans Mon plan, ou retour du placement d'une séance : descendre à la bonne carte, après le routeur (qui remonte).
   const cible = { bloc: '#carte-bloc', semaine: '#carte-semaine' }[params.voir];
   if (cible) setTimeout(() => $(cible)?.scrollIntoView({ block: 'start' }), 0);
 
   // F-80 : objectif.
-  let sportObjectif = objectif?.sport ?? 'ENCHAINEMENT';
+  let sportObjectif = objectif?.sport ?? sportsObjectif(mesSports)[0];
   brancherChoix($('#form-objectif'), (champ, valeur) => {
     sportObjectif = valeur;
     if (!valeur) return; // choix retiré : validerObjectif le signalera
     $('#champs-objectifs').innerHTML = champsObjectifs(sportObjectif, sportObjectif === objectif?.sport ? objectif.objectifs : null); // F-89
+    $('#titre-temps-vises').hidden = SPORTS_SANS_COURSE.includes(sportObjectif);
     brancherObjectifs($('#champs-objectifs'));
   });
   brancherObjectifs($('#champs-objectifs'));

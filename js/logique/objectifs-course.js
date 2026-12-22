@@ -15,7 +15,10 @@ export const SEGMENTS_TRIATHLON = ['NATATION', 'T1', 'VELO', 'T2', 'CAP'];
 const TRANSITIONS = ['T1', 'T2'];
 
 // Segments d'une course selon son sport : les cinq en triathlon, sinon la seule discipline.
-export const segmentsDeLaCourse = (sportCourse) => (sportCourse === 'ENCHAINEMENT' ? SEGMENTS_TRIATHLON : [sportCourse]);
+export const segmentsDeLaCourse = (sportCourse) => {
+  if (sportCourse === 'ENCHAINEMENT') return SEGMENTS_TRIATHLON;
+  return ['NATATION', 'VELO', 'CAP'].includes(sportCourse) ? [sportCourse] : []; // programme sans course (F-164) : aucun
+};
 
 // "h:mm:ss" ou "mm:ss" -> secondes ; null si la saisie est invalide.
 export function lireTempsCourse(texte) {
@@ -80,7 +83,7 @@ export function lireObjectifsSaisis(champs, sportCourse) {
 
 // Temps total visé : somme des segments de la course si tous ont un temps, sinon null (revue 5).
 export function tempsTotal(objectifs, sportCourse) {
-  if (!objectifs?.segments) return null;
+  if (!objectifs?.segments || !segmentsDeLaCourse(sportCourse).length) return null;
   const temps = segmentsDeLaCourse(sportCourse).map((s) => objectifs.segments[s]?.temps_s);
   return temps.every((t) => Number.isFinite(t)) ? temps.reduce((a, b) => a + b, 0) : null;
 }

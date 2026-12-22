@@ -267,7 +267,7 @@ abbr { text-decoration: none; }
 /* --- Formulaires --- */
 .champ { margin: 0 0 16px; }
 .champ label, .etiquette-champ { display: block; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texte-2); margin-bottom: 6px; }
-.champ input, .champ textarea, .champ select, .etape select, .cible select, .repetitions input, .etape input {
+.champ input, .champ textarea, .champ select, .etape select, .cible select, .repetitions input, .etape input, .etape-champs input {
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
@@ -292,7 +292,7 @@ input[type="date"], input[type="time"] {
   max-width: 100%;
 }
 input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; }
-.champ input:focus, .champ textarea:focus, .champ select:focus, .etape input:focus, .etape select:focus, .cible select:focus, .repetitions input:focus {
+.champ input:focus, .champ textarea:focus, .champ select:focus, .etape input:focus, .etape-champs input:focus, .etape select:focus, .cible select:focus, .repetitions input:focus {
   outline: 2px solid var(--texte); outline-offset: 1px;
 }
 .invalide { border-color: var(--danger) !important; }
@@ -1342,3 +1342,22 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
 .bande-heures { display: flex; justify-content: space-between; margin-top: 4px; font-size: 11px; font-weight: 700; color: var(--texte-2); font-variant-numeric: tabular-nums; }
 .liste-occupe { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .liste-occupe li { padding: 3px 0; }
+
+/* F-160, F-161 : séances de renforcement, exercice par exercice */
+.exercices { display: block; margin: 8px 0 2px; font-size: 14px; font-weight: 500; text-align: left; letter-spacing: 0; text-transform: none; }
+.exercices:empty { display: none; }
+.exercices-titre { display: block; margin-top: 10px; font-weight: 800; }
+.exercices-titre:first-child { margin-top: 0; }
+.exercice-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 5px 0; border-top: 1px solid var(--filet); }
+.exercice-detail { font-variant-numeric: tabular-nums; }
+#apercu-exercices .exercices { font-size: 16px; }
+.seances-semaine li .exercices, .ligne-seance .exercices { flex-basis: 100%; }
+.aujourdhui .exercice-ligne { border-top-color: currentColor; }
+.exercice-tete { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.exercice-nom { flex: 1; min-width: 0; }
+.exercice .bascule { margin-bottom: 10px; }
+.bloc-exercices-champs { margin-bottom: 14px; align-items: end; }
+.case-cote { display: flex; align-items: center; gap: 10px; min-height: var(--tactile); }
+.case-cote input { width: 20px; height: 20px; min-height: 0; flex: none; }
+.bloc > .bouton { margin-top: 10px; }
+#resultat-sports:not(:empty) { margin-top: 10px; }

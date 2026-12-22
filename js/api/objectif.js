@@ -14,9 +14,6 @@ import { sportVersType } from '../logique/seance.js';
 import { texteVersObjectifs, fusionnerDescription, tempsTotal } from '../logique/objectifs-course.js';
 import { jourISO, ajouterJours } from '../logique/dates.js';
 
-// Sports proposés pour un objectif ; ENCHAINEMENT est présenté comme "Triathlon" (type Intervals.icu Transition).
-export const SPORTS_OBJECTIF = ['ENCHAINEMENT', 'CAP', 'VELO', 'NATATION'];
-
 // Event RACE_A (Intervals.icu) -> objet interne Objectif.
 export function convertirObjectif(brut) {
   return {

@@ -4,10 +4,14 @@
 import { initialiserStockage, lireReglages, ecrireReglages, toutEffacer, viderCache } from '../cache/stockage.js';
 import { testerConnexion, memoriserAthlete } from './athlete.js';
 import { normaliserTheme } from '../logique/theme.js';
+import { normaliserMesSports } from '../logique/sports.js';
 
 // Prépare le stockage au démarrage (4.2).
 export async function demarrerSession() {
   await initialiserStockage();
+  // F-163 : la montre par défaut n'est plus une Suunto ; un appareil déjà connecté garde le nom qu'il affichait.
+  const { athleteId, montre } = await lireReglages();
+  if (athleteId && montre === undefined) await ecrireReglages({ montre: ANCIENNE_MONTRE });
 }
 
 // Vrai si un identifiant et une clé sont enregistrés (F-04).
@@ -23,15 +27,25 @@ export async function lireIdentifiantsAffichables() {
 }
 
 // Nom de la montre affiché sur le profil (F-50), réglable dans Réglages ; stocké sur l'appareil (4.2).
-export const MONTRE_PAR_DEFAUT = 'Suunto 9 Baro';
+const ANCIENNE_MONTRE = 'Suunto 9 Baro';
 
 export async function lireMontre() {
   const { montre } = await lireReglages();
-  return montre || MONTRE_PAR_DEFAUT;
+  return montre ?? '';
 }
 
 export async function enregistrerMontre(texte) {
-  await ecrireReglages({ montre: String(texte ?? '').trim() || MONTRE_PAR_DEFAUT });
+  await ecrireReglages({ montre: String(texte ?? '').trim() });
+}
+
+// Mes sports (F-163) : gardés sur l'appareil, comme le thème ; sans choix, tous les sports.
+export async function lireMesSports() {
+  const { mesSports } = await lireReglages();
+  return normaliserMesSports(mesSports);
+}
+
+export async function enregistrerMesSports(sports) {
+  await ecrireReglages({ mesSports: normaliserMesSports(sports) });
 }
 
 // Thème d'affichage (ENF-16) : "auto", "clair" ou "sombre", stocké sur l'appareil (4.2).
@@ -47,10 +61,10 @@ export async function enregistrerTheme(theme) {
 // "Tester la connexion" (F-01, F-02) : une clé vide reprend la clé déjà enregistrée.
 // Les identifiants ne sont enregistrés que si Intervals.icu les accepte. Renvoie l'Athlete.
 export async function connecter(athleteId, cleSaisie) {
-  const { cle: cleEnregistree } = await lireReglages();
+  const { cle: cleEnregistree, montre } = await lireReglages();
   const cle = cleSaisie || cleEnregistree;
   const athlete = await testerConnexion(athleteId, cle);
-  await ecrireReglages({ athleteId, cle });
+  await ecrireReglages({ athleteId, cle, montre: montre ?? '' });
   await viderCache(); // un autre compte ne doit pas hériter du cache précédent (ENF-08)
   await memoriserAthlete(athlete);
   return athlete;

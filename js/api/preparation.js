@@ -13,7 +13,8 @@
 import { requeteAuthentifiee } from './client.js';
 import { lireCache, ecrireCache, supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
-import { blocsVersTexte, texteVersBlocs, sportVersType } from '../logique/seance.js';
+import { blocsVersTexte, texteVersBlocs, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
+import { estSeanceExercices } from '../logique/renforcement.js';
 import { REGLAGES_ANCIENS_PAR_DEFAUT, REGLAGES_PAR_DEFAUT } from '../logique/plan.js';
 import { estPerime } from '../logique/activites.js';
 import { utilisationsSeance, retireesInutilisees, remplacerSeance, verifierPosition, titreVariante } from '../logique/blocs.js';
@@ -142,7 +143,10 @@ export function versSeanceBibliotheque(s, folderId) {
   }
   const etiquetteType = typeVersEtiquette(s.type_seance); // D-25 : type de séance de la banque
   const corps = { name: s.titre, type: sportVersType(s.sport), folder_id: folderId, tags: etiquetteType ? [...tags, etiquetteType] : tags };
-  if (s.blocs?.length) return { ...corps, description: blocsVersTexte(s.blocs, s.sport) };
+  if (s.blocs?.length) {
+    // F-160 : une séance d'exercices n'a pas d'étapes pour Intervals.icu, sa durée estimée est envoyée.
+    return { ...corps, description: blocsVersTexte(s.blocs, s.sport), ...(estSeanceExercices(s) ? { moving_time: dureeTotaleBlocs(s.blocs) } : {}) };
+  }
   corps.description = s.description ?? '';
   if (s.duree_s) corps.moving_time = s.duree_s;
   if (s.distance_m) corps.distance = s.distance_m;

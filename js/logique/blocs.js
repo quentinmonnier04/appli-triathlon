@@ -79,7 +79,7 @@ export function coefficientsBlocs(blocs, volumes_s, reglages, parSport = null) {
     if (blocs.length && estManuel(blocs[dernier])) semaines.push({ type: 'AFFUTAGE', bloc: dernier, pct, cibles: multiplier(ciblesTravail, niveau), niveau });
     else ancienne('AFFUTAGE', dernier, pct);
   }
-  if (semaines.length) semaines.at(-1).type = 'COURSE';
+  if (semaines.length && !reglages.sansCourse) semaines.at(-1).type = 'COURSE'; // F-164
   return semaines.map((s, i) => ({ numero: i + 1, ...s }));
 }
 
@@ -97,6 +97,7 @@ export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures
   const volumes = grilles.map((g) => volumeSemaine_s(g, allures));
   const coefficients = coefficientsBlocs(blocs, volumes, reglages, grilles.map((g) => volumesParSport(g, allures)));
   const debut = debutDesBlocs(dateCourse, coefficients.length);
+  const limite = reglages.sansCourse ? ajouterJours(dateCourse, 1) : dateCourse; // F-164 : dernier jour inclus
   let travail = []; // séances de la dernière semaine de travail (coupure et affûtage d'un bloc réglé à la main)
   return coefficients.map(({ pctSeances, niveau, cibles, ...c }, i) => {
     const lundi = ajouterJours(debut, 7 * i);
@@ -106,7 +107,7 @@ export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures
       grille = ajusterGrille(grille, cibles, blocs[c.bloc].progression, allures);
       travail = grille;
     }
-    const liste = seancesDeLaSemaine(grille, lundi, pctSeances ?? 100, c.numero, dateCourse, objectifId);
+    const liste = seancesDeLaSemaine(grille, lundi, pctSeances ?? 100, c.numero, limite, objectifId);
     const nomBloc = c.type === 'HAUSSE' || c.type === 'COUPURE' ? blocs[c.bloc].nom : NOMS_AFFUTAGE[c.type];
     return { ...c, nomBloc, lundi, seances: liste, volume_s: volumeSemaine_s(liste, allures) };
   });

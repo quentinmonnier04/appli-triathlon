@@ -7,6 +7,7 @@ import { formaterDureeSaisie } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { sport } from '../logique/sports.js';
 import { barresSeance, rectanglesGraphique } from '../logique/graphique-seance.js';
+import { estSeanceExercices, normaliserBloc, detailExercice, detailTours } from '../logique/renforcement.js';
 import { icone, iconeSport } from './icones.js';
 
 // Message d'état : type 'succes', 'erreur' ou 'info' ; le texte est échappé.
@@ -77,7 +78,7 @@ export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
         <span class="doux">Prévu${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
-    ${s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
+    ${estSeanceExercices(s) ? listeExercices(s) : s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
 }
 
 // Carte de la course objectif dans l'agenda (F-80) : elle ouvre l'écran Objectif.
@@ -169,9 +170,20 @@ export function surveillerReseau(formulaire, zoneMessage, boutons) {
   maj();
 }
 
+// Exercices d'une séance de renfo (F-161) : un titre par bloc, une ligne par exercice. Balises span : la liste est aussi
+// affichée dans des boutons et des liens.
+export function listeExercices(seance) {
+  return `<span class="exercices">${seance.blocs.map(normaliserBloc).map((b) => {
+    const titre = [b.nom, detailTours(b)].filter(Boolean).join(' · ');
+    return `${titre ? `<span class="exercices-titre">${echapperHtml(titre)}</span>` : ''}${b.exercices.map((e) => `<span class="exercice-ligne">
+      <span>${echapperHtml(e.nom)}</span> <span class="exercice-detail">${echapperHtml(detailExercice(e))}</span></span>`).join('')}`;
+  }).join('')}</span>`;
+}
+
 // Graphique des blocs d'une séance (F-41, F-84, F-20) : une barre par étape, largeur = durée, hauteur et
 // couleur = zone ; barre en pointillés = durée estimée (étape en distance sans allure seuil). '' si rien à dessiner.
 export function graphiqueSeance(seance, allures = {}, { compact = false } = {}) {
+  if (estSeanceExercices(seance)) return listeExercices(seance);
   const largeur = 300;
   const hauteur = compact ? 40 : 80;
   const barres = barresSeance(seance, allures);

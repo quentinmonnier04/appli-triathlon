@@ -1,7 +1,7 @@
 {
-  "name": "Triathlon",
-  "short_name": "Triathlon",
-  "description": "Suivre, analyser et programmer mes entraînements de triathlon",
+  "name": "Mon entraînement",
+  "short_name": "Entraînement",
+  "description": "Suivre, analyser et programmer mes entraînements, tous sports",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

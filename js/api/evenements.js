@@ -10,7 +10,8 @@
 import { requeteAuthentifiee } from './client.js';
 import { supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
-import { blocsVersTexte, texteVersBlocs, sportVersType } from '../logique/seance.js';
+import { blocsVersTexte, texteVersBlocs, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
+import { estSeanceExercices } from '../logique/renforcement.js';
 import { externalIdCoach } from '../logique/coach.js';
 
 export const CHAMPS_EVENEMENTS = [
@@ -42,16 +43,18 @@ export function convertirSeancePrevue(brut) {
       duree_s: null, distance_m: null, description: null, blocs: null, objectif: true,
     };
   }
+  const blocs = code === 'REPOS' ? null : texteVersBlocs(brut.description);
   return {
     id: String(brut.id),
     date: (brut.start_date_local ?? '').slice(0, 10),
     heure: heureDe(brut.start_date_local),
     sport: code,
     titre: brut.name || sport(code).libelle,
-    duree_s: ou(brut.moving_time ?? brut.time_target),
+    // F-160 : sans durée rendue par Intervals.icu, durée estimée des exercices.
+    duree_s: ou((brut.moving_time ?? brut.time_target) || (estSeanceExercices({ blocs }) ? dureeTotaleBlocs(blocs) : brut.moving_time ?? brut.time_target)),
     distance_m: ou(brut.distance ?? brut.distance_target),
     description: brut.description || null,
-    blocs: code === 'REPOS' ? null : texteVersBlocs(brut.description),
+    blocs,
   };
 }
 
@@ -63,6 +66,7 @@ export function versEvenement(s) {
   const corps = { category: 'WORKOUT', ...base, type: sportVersType(s.sport), name: s.titre };
   if (s.blocs?.length) {
     corps.description = blocsVersTexte(s.blocs, s.sport);
+    if (estSeanceExercices(s)) corps.moving_time = dureeTotaleBlocs(s.blocs); // F-160 : pas d'étapes, durée envoyée
     return corps;
   }
   corps.description = s.description ?? '';

@@ -20,6 +20,7 @@ const TRACES = {
   activites: '<path d="M3 12h4l3-7 4 14 3-7h4"></path>',
   profil: '<circle cx="12" cy="8" r="4"></circle><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path>',
   // Actions et repères
+  monter: '<path d="M12 19V5M6 11l6-6 6 6"></path>',
   retour: '<path d="M15 5l-7 7 7 7"></path>',
   precedent: '<path d="M15 5l-7 7 7 7"></path>',
   suivant: '<path d="M9 5l7 7-7 7"></path>',

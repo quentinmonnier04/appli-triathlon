@@ -103,8 +103,9 @@ export function ajusterGrille(grille, cibles, progression, allures = {}) {
 // --- Saisie du tableau (sport en lignes, semaines en colonnes), en minutes ---
 
 // Tableau de départ : { SPORT: [minutes] } sur "travail" semaines ; semaines = temps voulus (s) déjà calculés, par sport.
-export function tableauTemps(semaines, parSport, travail) {
-  const utiles = new Set([...TOUJOURS, ...Object.keys(parSport), ...semaines.flatMap((c) => Object.keys(c))]);
+// toujours : sports proposés même sans temps prévu (Mes sports, F-163).
+export function tableauTemps(semaines, parSport, travail, toujours = TOUJOURS) {
+  const utiles = new Set([...toujours, ...Object.keys(parSport), ...semaines.flatMap((c) => Object.keys(c))]);
   return Object.fromEntries(ORDRE_SPORTS.filter((s) => utiles.has(s)).map((sport) => [
     sport,
     Array.from({ length: travail }, (_, j) => Math.round((semaines[Math.min(j, semaines.length - 1)]?.[sport] ?? parSport[sport] ?? 0) / 60)),

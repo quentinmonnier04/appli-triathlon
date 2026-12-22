@@ -37,6 +37,21 @@ const CORRESPONDANCE = {
   Transition: 'ENCHAINEMENT',
 };
 
+// Mes sports (F-163) : sports que l'utilisateur pratique, choisis dans Réglages. Sans choix : tous.
+export const SPORTS_CHOIX = ['CAP', 'VELO', 'NATATION', 'RENFO', 'AUTRE'];
+export function normaliserMesSports(valeur) {
+  const choisis = SPORTS_CHOIX.filter((c) => Array.isArray(valeur) && valeur.includes(c));
+  return choisis.length ? choisis : [...SPORTS_CHOIX];
+}
+
+// Objectifs proposés : triathlon si les trois sports sont pratiqués, chaque sport de course choisi, et toujours un
+// programme sans course (AUTRE, F-164). actuel : sport de l'objectif déjà enregistré, toujours gardé.
+export function sportsObjectif(mesSports, actuel = null) {
+  const courses = ['NATATION', 'VELO', 'CAP'].filter((c) => mesSports.includes(c));
+  return ['ENCHAINEMENT', 'CAP', 'VELO', 'NATATION', 'AUTRE', 'RENFO']
+    .filter((c) => c === actuel || c === 'AUTRE' || courses.includes(c) || (c === 'ENCHAINEMENT' && courses.length === 3));
+}
+
 export function sportDepuisType(type) {
   return CORRESPONDANCE[type] ?? 'AUTRE';
 }

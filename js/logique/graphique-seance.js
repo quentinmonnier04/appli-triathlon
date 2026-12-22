@@ -1,6 +1,8 @@
 // Graphique des blocs d'une séance (F-41, F-84, F-20) : une barre par étape, largeur = durée, hauteur = zone.
 // Fonctions pures. Les répétitions sont dépliées (effort puis récupération, n fois).
 
+import { estBlocExercices, dureeBlocExercices_s } from './renforcement.js';
+
 // Allures utilisées quand le profil n'a pas d'allure seuil pour le sport (m/s) ; la barre est alors "estimée".
 export const ALLURES_PAR_DEFAUT = { CAP: 3, VELO: 8, NATATION: 1, AUTRE: 3 };
 
@@ -31,7 +33,9 @@ export function barresSeance(seance, allures = {}) {
   if (seance.sport === 'REPOS') return { barres, total_s: 0 };
   if (seance.blocs?.length) {
     for (const b of seance.blocs) {
-      if (b.type === 'REPETITIONS') {
+      if (estBlocExercices(b)) { // F-160 : un bloc d'exercices compte en durée, sans zone
+        ajouter({ duree_s: dureeBlocExercices_s(b) }, null);
+      } else if (b.type === 'REPETITIONS') {
         for (let i = 0; i < (b.repetitions ?? 0); i++) {
           ajouter(b.effort, b.effort?.zone);
           if (b.recup) ajouter(b.recup, b.recup.zone);

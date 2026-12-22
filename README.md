@@ -1,2 +1,2 @@
 # appli-triathlon
-Appli de triathlon pour configurer un programme
+Appli pour suivre et programmer ses entraînements, tous sports : course, vélo, natation, triathlon, musculation

@@ -108,7 +108,7 @@ const PAS = [[0, 'Pareil'], [5, '+5 min'], [10, '+10 min'], [15, '+15 min'], [20
 const COUPURES = [[0, 'Aucune'], [1, '1 sem.'], [2, '2 sem.'], [3, '3 sem.']];
 
 // Valeurs du formulaire pour le bloc affiché ; resume : ce bloc dans vueDuPlan (temps calculés semaine par semaine).
-function etatDuBloc(bloc, resume, grille, allures, reglages) {
+function etatDuBloc(bloc, resume, grille, allures, reglages, mesSports) {
   const parSport = volumesParSport(grille, allures);
   return {
     parSport,
@@ -117,7 +117,7 @@ function etatDuBloc(bloc, resume, grille, allures, reglages) {
     coupures: resume.coupures,
     coupure_pct: resume.manuel ? bloc.coupure_pct : reglages.coupure,
     progression: bloc.progression ?? BLOC_PAR_DEFAUT.progression,
-    temps: tableauTemps(resume.cibles, parSport, resume.travail),
+    temps: tableauTemps(resume.cibles, parSport, resume.travail, mesSports), // F-163
   };
 }
 
@@ -168,14 +168,14 @@ const AIDES_PROGRESSION = {
 };
 
 // Bloc ouvert : réglages, semaine type, montée en charge. vue : vueDuPlan ; messageHtml : résultat de la dernière écriture.
-export function sectionBlocs(preparation, allures, indexBloc, { plan = [], vue, messageHtml = '', emploi }) {
+export function sectionBlocs(preparation, allures, indexBloc, { plan = [], vue, messageHtml = '', emploi, mesSports }) {
   const { blocs, seances, reglages } = preparation;
   if (!blocs.length) return '';
   const bloc = blocs[indexBloc];
   const grille = grilleDuBloc(bloc, seances);
   return `<div class="carte" id="carte-bloc"><h2>${indexBloc + 1}. ${echapperHtml(bloc.nom)}</h2>
     <div id="resultat-bloc" aria-live="polite">${messageHtml}</div>
-    ${formulaireBloc(etatDuBloc(bloc, vue.blocs[indexBloc], grille, allures, reglages), vue.blocs[indexBloc])}</div>
+    ${formulaireBloc(etatDuBloc(bloc, vue.blocs[indexBloc], grille, allures, reglages, mesSports), vue.blocs[indexBloc])}</div>
     <div class="carte" id="carte-semaine"><h2>Semaine type · ${echapperHtml(bloc.nom)}</h2>
     <p class="doux">Séances placées : <strong>${echapperHtml(formaterDureeLongue(volumeSemaine_s(grille, allures)))}</strong>.
       Touche une case vide pour placer une séance. Garde le doigt appuyé sur une séance pour la déplacer.</p>
@@ -316,7 +316,7 @@ function brancherSeancesGlissees(zone, grille, { deplacer, gene, allures }) {
 }
 
 // Boutons du bloc ouvert. recharger(texte, indexBloc, zone du message) réaffiche l'écran ; echec(cible, e) affiche l'erreur.
-export function brancherBlocs(zone, { preparation, allures, vue, indexBloc, recharger, echec, emploi }) {
+export function brancherBlocs(zone, { preparation, allures, vue, indexBloc, recharger, echec, emploi, mesSports }) {
   const { blocs, seances, reglages } = preparation;
   if (!blocs.length) return;
   const $ = (sel) => zone.querySelector(sel);
@@ -331,7 +331,7 @@ export function brancherBlocs(zone, { preparation, allures, vue, indexBloc, rech
     } catch (e) { echec(cible, e); return false; }
   };
   const grille = grilleDuBloc(blocs[indexBloc], seances);
-  const etat = etatDuBloc(blocs[indexBloc], vue.blocs[indexBloc], grille, allures, reglages);
+  const etat = etatDuBloc(blocs[indexBloc], vue.blocs[indexBloc], grille, allures, reglages, mesSports);
   brancherFormulaire($('#form-bloc'), etat, reglages.plafond_h);
   brancherEdition($('#form-bloc'), { lecture: false });
   $('#form-bloc').addEventListener('submit', (ev) => {

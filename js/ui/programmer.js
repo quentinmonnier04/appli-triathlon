@@ -17,12 +17,17 @@ import {
   TYPES_BLOC, CIBLES, cibleParDefaut, blocsVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
   lireDureeSaisie, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp,
 } from '../logique/seance.js';
-import { SPORTS, sport } from '../logique/sports.js';
+import {
+  EXERCICES_COURANTS, estSeanceExercices, exerciceVide, blocExercicesVide, estBlocExercices, normaliserBloc, lireDureeExercice, lireCharge,
+  chargeSaisie, LONGUEUR_NOM,
+} from '../logique/renforcement.js';
+import { lireMesSports } from '../api/session.js';
+import { sport, SPORTS_CHOIX } from '../logique/sports.js';
 import { jourISO, dateParametre } from '../logique/dates.js';
 import { MESSAGES } from '../logique/messages.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
 import {
-  message, messageErreurApi, squelette, graphiqueSeance, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition,
+  message, messageErreurApi, squelette, graphiqueSeance, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition, listeExercices,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { lireAlluresSeuil } from '../api/profil.js';
@@ -55,7 +60,7 @@ const modeEtape = (e) => e.mode ?? (e.distance_m ? 'distance' : 'duree');
 // Copie des blocs sans les informations propres au formulaire (mode).
 function blocsPropres(blocs) {
   const propre = (e) => (e ? { ...(modeEtape(e) === 'distance' ? { distance_m: e.distance_m } : { duree_s: e.duree_s }), zone: e.zone } : null);
-  return blocs.map((b) => (b.type === 'REPETITIONS'
+  return blocs.map((b) => (estBlocExercices(b) ? normaliserBloc(b) : b.type === 'REPETITIONS'
     ? { type: b.type, cible: b.cible, repetitions: b.repetitions, effort: propre(b.effort), recup: b.recup ? propre(b.recup) : null }
     : { type: b.type, cible: b.cible, etape: propre(b.etape) }));
 }
@@ -77,6 +82,48 @@ function champsEtape(e, chemin, libelle) {
         <option value="">Aucune</option>${[1, 2, 3, 4, 5].map((z) => `<option value="${z}" ${e.zone === z ? 'selected' : ''}>Z${z}</option>`).join('')}
       </select></label>
     </div></div>`;
+}
+
+// Un exercice (F-160) : nom, séries, répétitions ou durée, charge et repos.
+const modeExercice = (e) => e.mode ?? (e.duree_s ? 'duree' : 'repetitions');
+const secondes = (s) => (Number.isFinite(s) ? (s ? formaterDureeEtape(s) : '0') : '');
+
+function rendreExercice(e, i, j, nb) {
+  const chemin = `blocs.${i}.exercices.${j}`;
+  const mode = modeExercice(e);
+  const nom = echapperHtml(e.nom || `Exercice ${j + 1}`);
+  return `<div class="etape exercice"><div class="exercice-tete">
+      <label class="exercice-nom"><span class="lecteur">Nom de l'exercice ${j + 1}</span><input data-champ="${chemin}.nom" list="exercices-courants" maxlength="${LONGUEUR_NOM}" autocomplete="off"
+        value="${echapperHtml(e.nom)}" placeholder="Ex. Squat"></label>
+      ${j ? `<button type="button" class="icone-bouton petit" data-monter="${i}.${j}" aria-label="Monter : ${nom}">${icone('monter', 18)}</button>` : ''}
+      ${nb > 1 ? `<button type="button" class="icone-bouton petit" data-retirer-exercice="${i}.${j}" aria-label="Retirer : ${nom}">${icone('fermer', 18)}</button>` : ''}</div>
+    <div class="bascule" role="group" aria-label="Répétitions ou durée">
+      <button type="button" class="${mode === 'repetitions' ? 'actif' : ''}" data-mode-exercice="${chemin}" data-valeur="repetitions">Répétitions</button>
+      <button type="button" class="${mode === 'duree' ? 'actif' : ''}" data-mode-exercice="${chemin}" data-valeur="duree">Durée</button></div>
+    <div class="etape-champs exercice-champs">
+      <label>Séries<input inputmode="numeric" data-champ="${chemin}.series" value="${e.series ?? ''}" placeholder="3"></label>
+      ${mode === 'duree'
+    ? `<label>Durée (s)<input data-champ="${chemin}.duree_s" value="${secondes(e.duree_s)}" placeholder="45 ou 1:30"></label>`
+    : `<label>Répétitions<input inputmode="numeric" data-champ="${chemin}.repetitions" value="${e.repetitions ?? ''}" placeholder="10"></label>`}
+      <label>Charge (kg)<input inputmode="decimal" data-champ="${chemin}.charge_kg" value="${chargeSaisie(e.charge_kg)}" placeholder="Aucune"></label>
+      <label>Repos (s)<input data-champ="${chemin}.repos_s" value="${secondes(e.repos_s)}" placeholder="90 ou 1:30"></label>
+    </div>
+    <label class="case-cote"><input type="checkbox" data-champ="${chemin}.par_cote"${e.par_cote ? ' checked' : ''}> De chaque côté</label></div>`;
+}
+
+// Bloc d'exercices (F-160) : un nom facultatif, un nombre de tours (circuit) et ses exercices.
+function rendreBlocExercices(b, i, nb) {
+  return `<div class="carte bloc seulement-edition" data-bloc="${i}">
+    <div class="bloc-tete"><strong>Bloc ${i + 1}</strong>
+      ${nb > 1 ? `<button type="button" class="icone-bouton petit" data-retirer="${i}" aria-label="Retirer ce bloc">${icone('fermer', 18)}</button>` : ''}</div>
+    <div class="etape-champs bloc-exercices-champs">
+      <label>Nom (facultatif)<input data-champ="blocs.${i}.nom" maxlength="${LONGUEUR_NOM}" value="${echapperHtml(b.nom)}" placeholder="Ex. Haut du corps"></label>
+      <label>Tours<input inputmode="numeric" data-champ="blocs.${i}.tours" value="${b.tours ?? ''}" placeholder="1"></label>
+      ${b.tours > 1 ? `<label>Repos entre les tours (s)<input data-champ="blocs.${i}.repos_tours_s" value="${secondes(b.repos_tours_s)}" placeholder="120 ou 2:00"></label>` : ''}
+    </div>
+    ${b.exercices.map((e, j) => rendreExercice(e, i, j, b.exercices.length)).join('')}
+    <div class="erreur-bloc" data-erreur="blocs.${i}" role="alert"></div>
+    <button type="button" class="bouton" data-ajouter-exercice="${i}">${icone('plus', 18)} Exercice</button></div>`;
 }
 
 function rendreBloc(b, i) {
@@ -125,6 +172,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   etat.heure = !modeType && heureValide(params.heure) ? params.heure : null;
   let utilisations = 0;
   let structuree = false;
+  const mesSports = athleteId ? SPORTS_CHOIX : await lireMesSports(); // F-163
+  const autresBlocs = { endurance: [], exercices: [] }; // blocs mis de côté quand on change de sport
+  if (!mesSports.includes(etat.sport)) etat.sport = mesSports[0];
   let banque = []; // Mes séances : types libres déjà utilisés, proposés dans l'éditeur (D-25)
   // D-27 : séance ouverte depuis une case d'un bloc (#/seance-type/{id}?bloc=N&n=K, vérifié) : avant d'enregistrer,
   // choix entre cette case, tout le bloc ou partout.
@@ -159,6 +209,10 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   }
   if (!conteneur.isConnected) return;
 
+  const sportAffiche = (c) => c === 'REPOS' || c === etat.sport || mesSports.includes(c); // F-163
+  // Une séance de renfo neuve commence par ses exercices (F-160).
+  if (!id && etat.sport === 'RENFO' && !etat.blocs.length && !etat.description) { structuree = true; etat.blocs = [blocExercicesVide()]; }
+
   // D-27 : une séance déjà enregistrée s'ouvre en lecture ; le crayon (en-tête) ouvre la modification.
   conteneur.innerHTML = `
     <div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: retour })}
@@ -169,7 +223,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       <div class="carte">
         <div class="champ"><span class="etiquette-champ">Sport</span>
           <div class="choix-sport" role="group" aria-label="Sport">
-            ${SPORTS_PROGRAMMABLES.map((c) => `<button type="button" class="filtre filtre-sport sport-${c}" data-sport="${c}">${iconeSport(c, 18)} ${echapperHtml(sport(c).libelle)}</button>`).join('')}
+            ${SPORTS_PROGRAMMABLES.map((c) => `<button type="button" class="filtre filtre-sport sport-${c}${sportAffiche(c) ? '' : ' masque'}" data-sport="${c}">${iconeSport(c, 18)} ${echapperHtml(sport(c).libelle)}</button>`).join('')}
+            ${SPORTS_PROGRAMMABLES.every(sportAffiche) ? '' : '<button type="button" class="filtre seulement-edition" id="autres-sports">Plus de sports</button>'}
           </div></div>
         ${modeType
     ? (utilisations > 1 && !caseBloc ? message('info', `Utilisée dans ${utilisations} blocs : la modification s'applique partout.`) : '')
@@ -280,7 +335,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
     const bascule = `<div class="bascule large seulement-edition" role="group" aria-label="Type de séance">
       <button type="button" class="${structuree ? '' : 'actif'}" data-structure="non">Simple</button>
-      <button type="button" class="${structuree ? 'actif' : ''}" data-structure="oui">Structurée</button></div>`;
+      <button type="button" class="${structuree ? 'actif' : ''}" data-structure="oui">${etat.sport === 'RENFO' ? 'Exercices' : 'Structurée'}</button></div>`;
     if (!structuree) {
       zone.innerHTML = `${bascule}<div class="carte">
         <div class="deux-colonnes">
@@ -291,6 +346,15 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         <div class="champ"><label for="description">Description</label><textarea id="description" rows="5" placeholder="Contenu de la séance">${echapperHtml(etat.description)}</textarea>
           <div class="aide">Un texte en lignes du type "- 10m Z2" part aussi structuré sur la montre.</div></div>
       </div>`;
+      return;
+    }
+    if (estSeanceExercices(etat)) { // F-160, F-161 : en lecture, seule la liste des exercices reste affichée
+      zone.innerHTML = `${bascule}
+        ${etat.blocs.map((b, i) => rendreBlocExercices(b, i, etat.blocs.length)).join('')}
+        <datalist id="exercices-courants">${EXERCICES_COURANTS.map((n) => `<option value="${echapperHtml(n)}"></option>`).join('')}</datalist>
+        <button type="button" class="bouton seulement-edition bouton-ajout" data-ajouter="EXERCICES">${icone('plus', 18)} Bloc d'exercices</button>
+        <div class="carte"><div class="etiquette-carte">Ta séance</div><div id="apercu-exercices"></div><p class="doux" id="duree-estimee"></p></div>`;
+      majApercu();
       return;
     }
     zone.innerHTML = `${bascule}
@@ -304,6 +368,13 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
 
   // F-42 : texte de séance exactement tel qu'il sera envoyé.
   function majApercu() {
+    if ($('#apercu-exercices')) {
+      const seance = { blocs: blocsPropres(etat.blocs).map((b) => ({ ...b, exercices: b.exercices.filter((e) => e.nom && e.series) })) };
+      $('#apercu-exercices').innerHTML = listeExercices(seance);
+      const duree = dureeTotaleBlocs(seance.blocs);
+      $('#duree-estimee').textContent = duree ? `Durée estimée, repos compris : ${formaterDureeLongue(duree)}` : 'Ajoute un premier exercice.';
+      return;
+    }
     if (!$('#apercu')) return;
     const blocs = blocsPropres(etat.blocs);
     $('#apercu').textContent = blocs.length ? blocsVersTexte(blocs, etat.sport) : 'Ajoute des blocs.';
@@ -318,11 +389,33 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const cle = parties.pop();
     const cible = parties.reduce((o, p) => o[p], etat);
     const v = el.value.trim();
+    if (Array.isArray(cible.exercices) || parties.includes('exercices')) { // F-160
+      if (cle === 'nom') cible.nom = el.value;
+      else if (cle === 'par_cote') cible.par_cote = el.checked;
+      else if (cle === 'charge_kg') cible.charge_kg = lireCharge(v);
+      else if (['duree_s', 'repos_s', 'repos_tours_s'].includes(cle)) cible[cle] = lireDureeExercice(v);
+      else cible[cle] = v ? (/^\d+$/.test(v) ? Number(v) : NaN) : null;
+      // Un circuit se fait en tours : une série par exercice, tant qu'aucun exercice n'est nommé.
+      if (cle === 'tours' && cible.tours > 1 && !cible.exercices.some((e) => e.nom)) cible.exercices.forEach((e) => { e.series = 1; });
+      return;
+    }
     if (cle === 'duree_s') cible.duree_s = v ? lireDureeEtape(v) : null;
     else if (cle === 'distance_m') cible.distance_m = v && /^\d+$/.test(v) ? Number(v) : null;
     else if (cle === 'zone') cible.zone = v ? Number(v) : null;
     else if (cle === 'repetitions') cible.repetitions = /^\d+$/.test(v) ? Number(v) : null;
     else if (cle === 'cible') cible.cible = v;
+  }
+
+  // F-160 : exercices en renfo, blocs d'endurance ailleurs ; les blocs de l'autre famille sont gardés de côté.
+  const modeleDepart = () => (etat.sport === 'RENFO' ? [blocExercicesVide()] : modeleParDefaut(etat.sport));
+  function changerFamille(ancien) {
+    if ((ancien === 'RENFO') === (etat.sport === 'RENFO') || etat.sport === 'REPOS') return;
+    if (etat.sport !== 'RENFO' && !estSeanceExercices(etat)) return; // blocs d'endurance : valables partout
+    const [quittee, voulue] = etat.sport === 'RENFO' ? ['endurance', 'exercices'] : ['exercices', 'endurance'];
+    autresBlocs[quittee] = etat.blocs;
+    etat.blocs = autresBlocs[voulue];
+    if (etat.sport === 'RENFO' && !etat.description && !etat.duree_s) structuree = true;
+    if (structuree && !etat.blocs.length) etat.blocs = modeleDepart();
   }
 
   // Lit les champs simples (titre, date, durée, distance, description) dans l'état.
@@ -344,7 +437,11 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });
   form.addEventListener('change', (ev) => {
-    if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
+    if (ev.target.dataset.champ) {
+      lireChampBloc(ev.target);
+      if (/^blocs\.\d+\.tours$/.test(ev.target.dataset.champ)) rendreContenu(); // le repos entre les tours apparaît avec 2 tours
+      else majApercu();
+    }
     majDispo(); // date, heure ou durée changée (F-153)
   });
   form.addEventListener('click', async (ev) => {
@@ -358,6 +455,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       lireChampsSimples();
       const ancien = etat.sport;
       etat.sport = d.sport;
+      changerFamille(ancien);
       // La cible par défaut suit le sport tant que les blocs n'ont pas été personnalisés.
       if (cibleParDefaut(ancien) !== cibleParDefaut(etat.sport)) etat.blocs.forEach((bl) => { if (bl.cible === cibleParDefaut(ancien)) bl.cible = cibleParDefaut(etat.sport); });
       if (etat.sport === 'REPOS' && !etat.titre) { etat.titre = 'Repos'; $('#titre').value = 'Repos'; }
@@ -365,10 +463,30 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     } else if (d.structure) {
       lireChampsSimples();
       structuree = d.structure === 'oui';
-      if (structuree && !etat.blocs.length) etat.blocs = modeleParDefaut(etat.sport);
+      if (structuree && !etat.blocs.length) etat.blocs = modeleDepart();
       rendreContenu();
     } else if (d.ajouter) {
-      etat.blocs.push(nouveauBloc(d.ajouter, etat.sport));
+      etat.blocs.push(d.ajouter === 'EXERCICES' ? blocExercicesVide() : nouveauBloc(d.ajouter, etat.sport));
+      rendreContenu();
+    } else if (b.id === 'autres-sports') {
+      form.querySelectorAll('[data-sport]').forEach((x) => x.classList.remove('masque'));
+      b.remove();
+    } else if (d.ajouterExercice) {
+      const { exercices } = etat.blocs[Number(d.ajouterExercice)];
+      const { series, repetitions, repos_s } = exercices.at(-1) ?? exerciceVide();
+      exercices.push({ ...exerciceVide(), series, repetitions: repetitions ?? 10, repos_s }); // mêmes séries et repos que le précédent
+      rendreContenu();
+      form.querySelector(`[data-champ="blocs.${Number(d.ajouterExercice)}.exercices.${exercices.length - 1}.nom"]`)?.focus();
+    } else if (d.retirerExercice || d.monter) {
+      const [i, j] = (d.retirerExercice ?? d.monter).split('.').map(Number);
+      const { exercices } = etat.blocs[i];
+      const [exercice] = exercices.splice(j, 1);
+      if (d.monter) exercices.splice(j - 1, 0, exercice);
+      rendreContenu();
+    } else if (d.modeExercice) {
+      const e = d.modeExercice.split('.').reduce((o, p) => o[p], etat);
+      e.mode = d.valeur;
+      if (d.valeur === 'duree') e.repetitions = null; else e.duree_s = null;
       rendreContenu();
     } else if (d.retirer !== undefined) {
       etat.blocs.splice(Number(d.retirer), 1);
@@ -447,6 +565,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (modeType) delete erreurs.date; // une séance type a un jour, pas de date
     if (etat.duree_s === -1) erreurs.duree = 'Durée attendue en h:mm, par exemple 1:15.';
     if (etat.distance_m === -1) erreurs.distance = 'Distance invalide.';
+    if (estSeanceExercices(seance)) { seance.description = ''; seance.duree_s = null; }
     if (structuree && etat.sport !== 'REPOS' && !seance.blocs.length) erreurs.titre = erreurs.titre ?? 'Ajoute au moins un bloc.';
     afficherErreurs(erreurs);
     if (Object.keys(erreurs).length) { $('#resultat').innerHTML = message('erreur', 'Corrige les champs signalés.'); return; }
@@ -511,7 +630,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       const enregistree = id ? await modifierSeance(id, seance, athleteId) : await creerSeance(seance, athleteId);
       messageEnAttente = message('succes', athleteId
         ? 'Séance enregistrée dans son calendrier. Elle partira sur sa montre.'
-        : 'Séance enregistrée. Elle partira sur ta montre.');
+        : estSeanceExercices(seance) || seance.sport === 'REPOS' ? 'Séance enregistrée dans ton calendrier.' : 'Séance enregistrée. Elle partira sur ta montre.');
       if (id) afficherProgrammer(conteneur, segments, params);
       else location.replace(`#/seance/${encodeURIComponent(enregistree.id)}${suffixeAthlete}`);
     } catch (e) {

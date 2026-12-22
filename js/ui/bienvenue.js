@@ -3,9 +3,9 @@
 export async function afficherBienvenue(conteneur) {
   conteneur.innerHTML = `
     <div class="carte hero">
-      <div class="etiquette-carte">Triathlon</div>
+      <div class="etiquette-carte">Entraînement</div>
       <h1>Bienvenue !</h1>
-      <p class="doux">Cette appli affiche et programme tes entraînements à partir de ton compte Intervals.icu.
+      <p class="doux">Course, vélo, natation, musculation : cette appli affiche et programme tes entraînements à partir de ton compte Intervals.icu.
         Pour commencer, il lui faut ton identifiant athlète et ta clé API.</p>
     </div>
     <div class="carte">
@@ -21,7 +21,7 @@ export async function afficherBienvenue(conteneur) {
     </div>
     <div class="carte">
       <h2>Avant de commencer</h2>
-      <p class="doux">Connecte ta montre Suunto <strong>directement</strong> à Intervals.icu (pas seulement via Strava) :
+      <p class="doux">Connecte ta montre <strong>directement</strong> à Intervals.icu (pas seulement via Strava) :
         les activités venant de Strava ne sont pas transmises à cette appli.</p>
     </div>
     <div class="pile"><a class="bouton principal" href="#/reglages">Aller aux réglages</a></div>`;

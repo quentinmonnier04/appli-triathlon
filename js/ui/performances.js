@@ -9,7 +9,8 @@ import { lireSourceCalculs } from '../api/charge.js';
 import { resumesAJour } from '../api/efforts.js';
 import { agregerRecords } from '../logique/efforts.js';
 import { SPORTS_PERF as SPORTS_P, DUREES_RECORDS, DISTANCES_RECORDS, DUREES_FC } from '../logique/performances.js';
-import { SPORTS_PERF, formaterWkg, resumeEftp, fusionnerRecords } from '../logique/performances.js';
+import { lireMesSports } from '../api/session.js';
+import { SPORTS_PERF as TOUS_SPORTS_PERF, formaterWkg, resumeEftp, fusionnerRecords } from '../logique/performances.js';
 import { graduations } from '../logique/analyse.js';
 import { joursEntre } from '../logique/dates.js';
 import { libelleEffort } from '../logique/analyse.js';
@@ -69,7 +70,11 @@ function carteEftp(serie, sportCode, largeurDispo) {
 }
 
 export async function afficherPerformances(conteneur, segments, params = {}) {
-  const sportCode = SPORTS_PERF.some((s) => s.code === params.sport) ? params.sport : 'VELO';
+  // F-163 : seulement les sports pratiqués (tous si aucun n'a de records) ; un lien direct vers un autre sport reste ouvert.
+  const mesSports = await lireMesSports();
+  const choisis = TOUS_SPORTS_PERF.filter((s) => mesSports.includes(s.code) || s.code === params.sport);
+  const SPORTS_PERF = choisis.length ? choisis : TOUS_SPORTS_PERF;
+  const sportCode = SPORTS_PERF.some((s) => s.code === params.sport) ? params.sport : SPORTS_PERF[0].code;
   conteneur.innerHTML = `
     <div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: '#/profil' })}
       <span class="titre-petit">Performances</span>${boutonIcone('rafraichir', 'Rafraîchir', { id: 'rafraichir' })}</div>

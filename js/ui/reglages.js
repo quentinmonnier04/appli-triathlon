@@ -3,8 +3,10 @@
 
 import {
   lireIdentifiantsAffichables, connecter, seDeconnecter, estConnecte, lireMontre, enregistrerMontre,
-  lireTheme, enregistrerTheme,
+  lireTheme, enregistrerTheme, lireMesSports, enregistrerMesSports,
 } from '../api/session.js';
+import { sport, SPORTS_CHOIX } from '../logique/sports.js';
+import { iconeSport } from './icones.js';
 import { THEMES } from '../logique/theme.js';
 import { appliquerTheme } from './theme.js';
 import { validerIdentifiants } from '../logique/connexion.js';
@@ -18,6 +20,7 @@ export async function afficherReglages(conteneur) {
   const connecte = await estConnecte();
   const montre = await lireMontre();
   const theme = await lireTheme();
+  let mesSports = await lireMesSports();
 
   conteneur.innerHTML = `
     <div class="entete"><h1 class="titre-ecran">Réglages</h1>
@@ -39,9 +42,14 @@ export async function afficherReglages(conteneur) {
       <button type="submit" class="bouton principal" id="tester">Tester la connexion</button>
       <div id="resultat" aria-live="polite"></div>
     </form>
+    ${connecte ? `<div class="carte"><h2 id="titre-sports">Mes sports</h2>
+      <p class="doux">Choisis ce que tu pratiques : l'appli met ces sports en avant dans les séances, le plan et les performances.</p>
+      <div class="choix-sport" role="group" aria-labelledby="titre-sports">
+        ${SPORTS_CHOIX.map((c) => `<button type="button" class="filtre filtre-sport sport-${c}${mesSports.includes(c) ? ' actif' : ''}" data-mon-sport="${c}" aria-pressed="${mesSports.includes(c)}">${iconeSport(c, 18)} ${echapperHtml(sport(c).libelle)}</button>`).join('')}
+      </div><div id="resultat-sports" aria-live="polite"></div></div>` : ''}
     ${connecte ? `<form class="carte" id="form-montre" novalidate><h2>Montre</h2>${boutonCrayon('Modifier la montre')}
       <fieldset class="champs-formulaire"><div class="champ"><label for="montre">Nom affiché sur le profil</label>
-        <input id="montre" maxlength="40" value="${echapperHtml(montre)}"></div></fieldset>
+        <input id="montre" maxlength="40" value="${echapperHtml(montre)}" placeholder="Ex. Garmin Forerunner 265"></div></fieldset>
       <div class="pile"><button type="submit" class="bouton principal" data-enregistrer>Enregistrer les modifications</button>${boutonAnnuler()}</div>
       <div id="resultat-montre" aria-live="polite"></div></form>` : ''}
     ${connecte ? `<a class="carte carte-lien" href="#/controle"><div class="etiquette-carte">Calculs de l'appli</div>${flecheLien()}
@@ -121,6 +129,19 @@ export async function afficherReglages(conteneur) {
       conteneur.querySelector('#resultat-montre').innerHTML = message('succes', 'Montre enregistrée.');
     });
   }
+
+  // F-163 : un appui ajoute ou retire un sport ; il en reste toujours au moins un. Enregistré tout de suite.
+  conteneur.querySelectorAll('[data-mon-sport]').forEach((b) => b.addEventListener('click', async () => {
+    const code = b.dataset.monSport;
+    const suite = mesSports.includes(code) ? mesSports.filter((c) => c !== code) : [...mesSports, code];
+    const zoneSports = conteneur.querySelector('#resultat-sports');
+    if (!suite.length) { zoneSports.innerHTML = message('info', 'Garde au moins un sport.'); return; }
+    mesSports = suite;
+    zoneSports.innerHTML = '';
+    b.classList.toggle('actif', suite.includes(code));
+    b.setAttribute('aria-pressed', String(suite.includes(code)));
+    await enregistrerMesSports(suite);
+  }));
 
   // ENF-16 : thème appliqué tout de suite et enregistré sur l'appareil.
   conteneur.querySelectorAll('[data-theme-choix]').forEach((b) => b.addEventListener('click', async () => {

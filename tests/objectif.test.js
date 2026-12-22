@@ -1,7 +1,7 @@
 // Objectif course A (F-80, ENF-24)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { convertirObjectif, versEvenementObjectif, SPORTS_OBJECTIF } from '../js/api/objectif.js';
+import { convertirObjectif, versEvenementObjectif } from '../js/api/objectif.js';
 import { convertirSeancePrevue, estAffichable } from '../js/api/evenements.js';
 import { joursEntre } from '../js/logique/dates.js';
 import { volumeSemaine } from '../js/logique/totaux.js';
@@ -13,7 +13,6 @@ test('objectif -> événement RACE_A et retour (triathlon = type Transition)', (
   assert.deepEqual(corps, { category: 'RACE_A', start_date_local: '2027-06-14T00:00:00', name: "Triathlon d'Annecy", type: 'Transition', description: '' });
   assert.deepEqual(convertirObjectif({ id: 55, ...corps }), { id: '55', ...o, objectifs: null, descriptionBrute: '' });
   assert.equal(convertirObjectif({ id: 1, start_date_local: '2027-04-04T00:00:00', type: 'Run' }).sport, 'CAP');
-  assert.deepEqual(SPORTS_OBJECTIF, ['ENCHAINEMENT', 'CAP', 'VELO', 'NATATION']);
 });
 
 test('compte à rebours en jours', () => {
@@ -36,5 +35,5 @@ test('validation de l\'objectif', () => {
   assert.deepEqual(validerObjectif(ok, '2026-11-23'), {});
   assert.ok(validerObjectif({ ...ok, nom: ' ' }, '2026-11-23').nom);
   assert.ok(validerObjectif({ ...ok, date: '2026-11-20' }, '2026-11-23').date);
-  assert.ok(validerObjectif({ ...ok, sport: 'RENFO' }, '2026-11-23').sport);
+  assert.ok(validerObjectif({ ...ok, sport: 'REPOS' }, '2026-11-23').sport);
 });

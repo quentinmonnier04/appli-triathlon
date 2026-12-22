@@ -5,6 +5,8 @@
 //   - cibles : Z4 = zone de puissance, Z4 HR = zone de FC, Z4 Pace = zone d'allure ;
 //   - répétition : une ligne de titre finissant par "Nx" suivie des étapes, avec une ligne vide avant et après.
 
+import { estBlocExercices, estSeanceExercices, blocExercicesVersTexte, texteVersBlocExercices, validerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
+
 // Types de bloc (F-41) et leur titre dans le texte.
 export const TYPES_BLOC = [
   { code: 'ECHAUFFEMENT', libelle: 'Échauffement' },
@@ -63,6 +65,7 @@ function etapeTexte(etape, cible, sportCode, libelle = '') {
 // Blocs -> texte de séance Intervals.icu (F-42) ; une ligne vide sépare les blocs.
 export function blocsVersTexte(blocs, sportCode) {
   return blocs.map((b) => {
+    if (estBlocExercices(b)) return blocExercicesVersTexte(b); // F-160
     if (b.type === 'REPETITIONS') {
       const lignes = [`Série ${b.repetitions}x`, etapeTexte(b.effort, b.cible, sportCode)];
       if (b.recup) lignes.push(etapeTexte(b.recup, b.cible, sportCode, 'Récup'));
@@ -99,6 +102,8 @@ export function texteVersBlocs(texte) {
   const blocs = [];
   for (const section of texte.trim().split(/\n\s*\n/)) {
     const [titre, ...lignes] = section.split('\n').map((l) => l.trim());
+    const exercices = texteVersBlocExercices([titre, ...lignes]); // F-160
+    if (exercices) { blocs.push(exercices); continue; }
     const etapes = lignes.map(lireEtape);
     if (!etapes.length || etapes.includes(null)) return null;
     const cibles = [...new Set(etapes.map((e) => e.cible).filter(Boolean))];
@@ -176,7 +181,7 @@ export function modeleParDefaut(sportCode) {
 // Durée totale des étapes en temps (affichage indicatif) ; les étapes en distance ne comptent pas.
 export function dureeTotaleBlocs(blocs) {
   const duree = (e) => (e && !e.distance_m ? e.duree_s ?? 0 : 0);
-  return blocs.reduce((total, b) => total + (b.type === 'REPETITIONS'
+  return blocs.reduce((total, b) => total + (estBlocExercices(b) ? dureeBlocExercices_s(b) : b.type === 'REPETITIONS'
     ? b.repetitions * (duree(b.effort) + duree(b.recup))
     : duree(b.etape)), 0);
 }
@@ -192,7 +197,11 @@ export function validerSeance(s) {
   const etapeValide = (e) => Boolean(e) && ((e.duree_s ?? 0) > 0 || (e.distance_m ?? 0) > 0)
     && (e.zone === null || e.zone === undefined || (Number.isInteger(e.zone) && e.zone >= 1 && e.zone <= 5));
   (s.blocs ?? []).forEach((b, i) => {
-    if (b.type === 'REPETITIONS') {
+    if (estBlocExercices(b)) { // F-160
+      const erreur = s.sport !== 'RENFO' || !estSeanceExercices(s)
+        ? "Les exercices vont dans une séance de renfo, sans bloc d'endurance." : validerBlocExercices(b);
+      if (erreur) erreurs[`blocs.${i}`] = erreur;
+    } else if (b.type === 'REPETITIONS') {
       if (!Number.isInteger(b.repetitions) || b.repetitions < 1 || b.repetitions > 50) erreurs[`blocs.${i}`] = 'Répétitions : entre 1 et 50.';
       else if (!etapeValide(b.effort) || (b.recup && !etapeValide(b.recup))) erreurs[`blocs.${i}`] = 'Indique une durée ou une distance.';
     } else if (!etapeValide(b.etape)) {

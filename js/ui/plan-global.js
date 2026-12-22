@@ -54,11 +54,11 @@ function ligneBloc(b, i, indexBloc) {
 }
 
 // semainesLibres : semaines entre lundi prochain et le début du plan. messageHtml : résultat de la dernière écriture.
-export function sectionPlan({ vue, indexBloc, semainesLibres = 0, aujourdhui, messageHtml = '' }) {
+export function sectionPlan({ vue, indexBloc, semainesLibres = 0, aujourdhui, messageHtml = '', sansCourse = false }) {
   const nb = vue.semaines.length;
   const infos = [];
   if (vue.semaines[0]?.lundi && vue.blocs.length) {
-    infos.push(`${nb} semaine${nb > 1 ? 's' : ''}, du ${jjmm(vue.semaines[0].lundi)} à la course, affûtage compris.`);
+    infos.push(`${nb} semaine${nb > 1 ? 's' : ''}, du ${jjmm(vue.semaines[0].lundi)} ${sansCourse ? 'à la fin du programme' : 'à la course, affûtage compris'}.`);
     if (semainesLibres > 0) infos.push(`Il reste ${semainesLibres} semaine${semainesLibres > 1 ? 's' : ''} libre${semainesLibres > 1 ? 's' : ''} avant : tu peux ajouter un bloc ou en allonger un.`);
   }
   return `<div class="carte" id="carte-plan"><h2>Mon plan</h2>
