@@ -23,7 +23,8 @@ export async function afficherActivites(conteneur) {
 
   conteneur.innerHTML = `<div class="ecran-activites">
     <div class="entete"><h1 class="titre-ecran">Activités</h1>
-      ${boutonIcone('rafraichir', 'Rafraîchir', { id: 'rafraichir' })}</div>
+      <span class="actions-entete">${boutonIcone('plus', 'Ajouter une séance déjà faite', { href: '#/seance/nouvelle?faite=1' })}
+        ${boutonIcone('rafraichir', 'Rafraîchir', { id: 'rafraichir' })}</span></div>
     <div id="tirage" class="tirage" aria-hidden="true">Relâche pour rafraîchir</div>
     <div class="filtres" role="group" aria-label="Filtrer par sport">
       <button type="button" class="filtre" data-sport="">Tous</button>

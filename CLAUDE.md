@@ -304,6 +304,7 @@ But : que l'appli serve aussi à quelqu'un qui ne fait pas de triathlon, par exe
 | F-162 | Renfo dans un plan : semaines plus chargées ou plus légères par le nombre de séries (ou de tours) ; répétitions, charge et repos inchangés | S | LG |
 | F-163 | Mes sports (Réglages) : sports pratiqués, mis en avant dans l'éditeur, le plan, l'objectif et les performances ; tous par défaut | M | LG |
 | F-164 | Programme sans course : l'objectif est une date de fin, sans affûtage ni semaine de course | M | LG |
+| F-165 | Noter une séance déjà faite (renfo avec exercices, ou autre sport avec durée et distance) : date, durée réelle, RPE, commentaire ; bouton « Je l'ai faite » sur une séance prévue, dont on ajuste le contenu ; suppression d'une séance ajoutée ainsi | M | LG |
 
 ---
 
@@ -511,7 +512,7 @@ flowchart LR
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
 | **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-153 | ENF-02, 12, 17, 24 |
-| **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-164 | ENF-05, 07, 24 |
+| **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-165 | ENF-05, 07, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
 
@@ -557,7 +558,7 @@ flowchart LR
 | E-02 | Activités (fil) | `#/activites` | L1 |
 | E-03 | Détail d'une activité | `#/activite/{id}` | L1 |
 | E-04 | Agenda | `#/agenda?vue=mois\|semaine\|30j&date=AAAA-MM-JJ` | L3 |
-| E-05 | Programmer une séance | `#/seance/nouvelle?date=…`, `#/seance/{id}` | L4 |
+| E-05 | Programmer une séance | `#/seance/nouvelle?date=…` (`&faite=1` : séance déjà faite, `&depuis=ID` : séance prévue que je déclare faite), `#/seance/{id}` | L4 |
 | E-06 | Profil | `#/profil` | L5 |
 | E-07 | Réglages | `#/reglages` (icône engrenage sur Profil, ou directe avant L5) | L0 |
 | E-08 | Bilan du jour | `#/bilan?date=…` | L6 |
@@ -647,6 +648,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-65 | 22/12/2026 | F-165, à ma demande : noter une séance faite, pas seulement la programmer. L'éditeur a un choix « À faire / Déjà faite » (d'office « Déjà faite » pour un jour passé). La séance faite est une activité d'Intervals.icu : `POST /athlete/{id}/activities/manual` (corps `Activity`), `DELETE /activity/{id}` ; endpoints lus dans une copie de la spécification OpenAPI (paquet npm `intervals-icu-api` 0.4.0, intervals.icu n'étant pas accessible depuis l'environnement de développement), le premier confirmé par le forum officiel (sujet 24003). Champs envoyés : `start_date_local` (minuit = sans heure), `type`, `name`, `moving_time`, `elapsed_time`, `distance`, `description`, `icu_rpe`, `paired_event_id`, `external_id` ; ceux qui manquent dans la réponse sont renvoyés une fois par `PUT`. Étiquette `faite-...` : seules ces activités peuvent être supprimées dans l'appli, après confirmation ; elle évite aussi un doublon après un envoi resté sans réponse. Exercices et commentaire partagent la description, séparés à la lecture. Une séance prévue rattachée à une activité est affichée « Fait » (agenda, accueil). `schema_version` passe à 9. À vérifier en réel : champs gardés à la création et charge calculée. Nouveau fichier : `logique/seance-faite.js`. |
 | D-64 | 22/12/2026 | F-134 ajouté à L8, à ma demande : entrer directement dans l'appli un plan fait avec Claude. L'appli n'appelle pas Claude (dépôt public, pas de clé possible, ENF-12 et CSP inchangées) : elle fournit une consigne à copier (format JSON, date du jour, objectif actuel), je colle la réponse entière et l'appli y retrouve le plan. Chaque valeur est contrôlée ; une erreur bloque l'import et peut être copiée pour Claude. Le format suit les blocs de D-59 (semaine type, semaines de travail et de coupure, minutes par sport) ; des séances différentes chaque semaine donnent un bloc par semaine. Renforcement : blocs `EXERCICES` de `logique/renforcement.js`. Enregistrement : objectif, puis séances une à une (200 ms de pause, D-49), puis blocs en une écriture ; une séance déjà présente à l'identique est réutilisée, donc un import interrompu se reprend sans doublon. Programme sans course (F-164) : sport AUTRE, l'affûtage enregistré n'est pas touché. Blocs actuels remplacés (après confirmation) ou gardés avec le plan à la suite. L'envoi dans le calendrier reste celui de F-85, après vérification de l'aperçu. Nouveaux fichiers : `logique/import-plan.js`, `ui/import-plan.js`. |
 | D-63 | 22/12/2026 | Lot LG (F-160 à F-164), à ma demande : l'appli devient générale et s'appelle « Mon entraînement » (l'adresse, la base locale `triathlon-app` et le dossier « Mes séances (appli triathlon) » gardent leur nom pour ne rien perdre). Renfo : nouveau type de bloc `EXERCICES` (`logique/renforcement.js`), réservé au sport RENFO et jamais mélangé aux blocs d'endurance. Texte sans ligne en « - » pour qu'Intervals.icu n'y lise pas d'étapes ; la durée estimée (3 s par répétition, 1 min de repos si non précisé) est envoyée dans `moving_time`. À vérifier en réel : durée gardée par Intervals.icu et affichage sur la montre. Mes sports : réglage de l'appareil (`mesSports`). Sans course : objectif de sport AUTRE (ou RENFO), toujours enregistré en `RACE_A` ; dernier jour du programme inclus. La montre par défaut n'est plus la Suunto ; un appareil déjà connecté garde son nom. |
 | D-62 | 21/12/2026 | F-155, à ma demande : voir l'emploi du temps en réglant les séances, avec une alerte. Les alertes utilisent les vraies dates du bloc et la durée de la séance chaque semaine ; elles préviennent, elles n'empêchent rien. Sans objectif (pas de dates), la grille montre la semaine en cours. Nouveau fichier : `ui/emploi-du-temps.js`. |

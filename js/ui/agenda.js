@@ -115,7 +115,7 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
     }
     zoneJour.innerHTML = jourChoisi
       ? `<div class="carte"><h2 class="titre-jour">${echapperHtml(formaterDateHeure(jourChoisi, null))}</h2><p class="doux jour-vide">Rien ce jour-là.</p>
-        <a class="bouton bouton-programmer" href="#/seance/nouvelle?date=${jourChoisi}">${icone('plus', 18)} Programmer ce jour</a></div>`
+        <a class="bouton bouton-programmer" href="#/seance/nouvelle?date=${jourChoisi}">${icone('plus', 18)} ${jourChoisi < aujourdhui ? 'Ajouter une séance faite' : 'Programmer ce jour'}</a></div>`
       : '';
   }
 

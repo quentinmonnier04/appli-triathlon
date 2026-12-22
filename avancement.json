@@ -6,6 +6,8 @@
     {"nom": "Mise en ligne", "etat": "faite"},
     {"nom": "Disponibilités, plan par blocs, pièces partagées, records depuis toujours", "etat": "faite"},
     {"nom": "Import d'un plan fait avec Claude", "etat": "faite"},
+    {"nom": "Tous les sports, renforcement avec exercices", "etat": "faite"},
+    {"nom": "Noter une séance déjà faite", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
     {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},

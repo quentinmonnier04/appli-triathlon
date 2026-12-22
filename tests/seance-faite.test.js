@@ -1,0 +1,62 @@
+// Séance déjà faite, saisie à la main (F-165, D-65). Données inventées.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  separerExercices, assemblerDescription, dureeFaite_s, validerSeanceFaite, versActivite, champsACompleter, marquerFaites, externalIdFaite,
+} from '../js/logique/seance-faite.js';
+import { convertirActivite, versRessenti } from '../js/api/activites.js';
+
+const bloc = {
+  type: 'EXERCICES', nom: 'Jambes', tours: 1, repos_tours_s: null,
+  exercices: [{ nom: 'Squat', series: 4, repetitions: 10, duree_s: null, charge_kg: 60, repos_s: 90, par_cote: false }],
+};
+const seance = { date: '2026-12-20', heure: null, sport: 'RENFO', titre: 'Muscu', blocs: [bloc], rpe: 7, duree_reelle_s: 3600, commentaire: 'Bonnes sensations\n\nÀ refaire' };
+
+test('exercices et commentaire : aller-retour dans la description', () => {
+  const texte = assemblerDescription([bloc, bloc], seance.commentaire);
+  assert.deepEqual(separerExercices(texte), { blocs: [bloc, bloc], commentaire: seance.commentaire });
+  assert.deepEqual(separerExercices('Sortie tranquille'), { blocs: null, commentaire: 'Sortie tranquille' });
+  assert.deepEqual(separerExercices(null), { blocs: null, commentaire: null });
+  assert.deepEqual(separerExercices(assemblerDescription([bloc], '')), { blocs: [bloc], commentaire: null });
+});
+
+test('durée : saisie, sinon estimée pour des exercices', () => {
+  assert.equal(dureeFaite_s(seance), 3600);
+  assert.equal(dureeFaite_s({ ...seance, duree_reelle_s: null }), 480); // 4 x (10 x 3 s + 90 s)
+  assert.equal(dureeFaite_s({ sport: 'CAP', blocs: [], duree_s: 1800 }), 1800);
+});
+
+test('contrôles : pas de futur, durée obligatoire', () => {
+  assert.deepEqual(validerSeanceFaite(seance, '2026-12-20'), {});
+  assert.ok(validerSeanceFaite(seance, '2026-12-19').date);
+  assert.ok(validerSeanceFaite({ date: '2026-12-20', sport: 'VELO', blocs: [], duree_s: null }, '2026-12-20').duree);
+  assert.ok(validerSeanceFaite({ ...seance, rpe: 11 }, '2026-12-20').rpe);
+});
+
+test('corps envoyé et relecture en activité', () => {
+  const externalId = externalIdFaite(seance.date, () => 0.5);
+  const corps = versActivite(seance, { externalId, prevueId: '42' });
+  assert.equal(corps.type, 'WeightTraining');
+  assert.equal(corps.start_date_local, '2026-12-20T00:00:00');
+  assert.equal(corps.moving_time, 3600);
+  assert.equal(corps.paired_event_id, 42);
+  assert.equal(corps.icu_rpe, 7);
+  const a = convertirActivite({ id: 'i5', ...corps });
+  assert.equal(a.heure, null);
+  assert.equal(a.seance_prevue_id, '42');
+  assert.equal(a.saisie_main, true);
+  assert.deepEqual(a.blocs, [bloc]);
+  // Modifier le commentaire garde les exercices (F-61).
+  assert.deepEqual(separerExercices(versRessenti({ rpe: 8, commentaire: 'Dur', blocs: a.blocs }).description), { blocs: [bloc], commentaire: 'Dur' });
+  assert.equal(convertirActivite({ id: 'i6', external_id: 'suunto-1' }).saisie_main, false);
+});
+
+test('champs ignorés à la création : renvoyés par une modification', () => {
+  const corps = { description: 'x', icu_rpe: 7, paired_event_id: 42, name: 'Muscu' };
+  assert.equal(champsACompleter(corps, { ...corps, id: 'i5' }), null);
+  assert.deepEqual(champsACompleter(corps, { id: 'i5', description: 'x' }), { icu_rpe: 7, paired_event_id: 42 });
+});
+
+test('séance prévue marquée faite', () => {
+  assert.deepEqual(marquerFaites([{ id: '42' }, { id: '43' }], [{ seance_prevue_id: '42' }, { seance_prevue_id: null }]), [{ id: '42', faite: true }, { id: '43' }]);
+});

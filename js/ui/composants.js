@@ -77,7 +77,7 @@ export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
   return `<a class="carte carte-prevue sport-${sp.code}" href="${href ?? `#/seance/${encodeURIComponent(s.id)}`}">
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
-        <span class="doux">Prévu${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
+        <span class="doux">${s.faite ? 'Fait' : 'Prévu'}${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
     ${estSeanceExercices(s) ? listeExercices(s) : s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
 }
 

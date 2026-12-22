@@ -10,6 +10,7 @@ import { estPerime } from '../logique/activites.js';
 import { comparaisonMois, sportsParJour, volumeSemaine, totauxSemaine } from '../logique/totaux.js';
 import { phraseForme, positionJauge } from '../logique/forme.js';
 import { activitesSansRpe } from '../logique/ressenti.js';
+import { marquerFaites } from '../logique/seance-faite.js';
 import { cheminCourbe, progression } from '../logique/graphique.js';
 import {
   grilleMois, libelleMois, lundiDe, memeJourMoisPrecedent, joursEntre, jourISO, numeroSemaine, libelleJourCourt, ajouterJours,
@@ -39,8 +40,8 @@ const SEGMENTS_FORME = ['Fatigue', 'En charge', 'Équilibré', 'Frais'];
 
 // F-20 : bloc "Aujourd'hui" (design E) : fond à la couleur du sport, titre en grand et durée à droite,
 // détail de la séance dessous ; "Repos" si rien n'est prévu (ouvre la semaine en cours dans l'Agenda).
-function widgetSeanceDuJour(prevues, jour, allures) {
-  const duJour = prevues.filter((s) => s.date === jour && !s.objectif); // la course du jour a son propre widget (F-80)
+function widgetSeanceDuJour(prevues, activites, jour, allures) {
+  const duJour = marquerFaites(prevues, activites).filter((s) => s.date === jour && !s.objectif); // la course du jour a son propre widget (F-80)
   if (!duJour.length) {
     return `<a class="aujourdhui sport-REPOS" href="#/agenda?vue=semaine&date=${jour}" aria-label="Séance du jour : repos. Ouvrir l'agenda de la semaine">
       <div class="aujourdhui-tete"><span>Aujourd'hui · Repos</span>${iconeSport('REPOS', 18)}</div>
@@ -54,7 +55,7 @@ function widgetSeanceDuJour(prevues, jour, allures) {
       ? graphiqueSeance(s, allures, { compact: true })
       : (s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : '');
     return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/seance/${encodeURIComponent(s.id)}">
-      <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}</span>${iconeSport(sp.code, 18)}</div>
+      <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${s.faite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>
         ${s.duree_s ? `<span class="aujourdhui-duree">${formaterDureeSaisie(s.duree_s)}</span>` : ''}</div>
       ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>`;
@@ -200,7 +201,7 @@ function widgetCalendrier(activites, jour) {
 
 function rendreTableau(t, allures) {
   return `${rappelRpe(t.activites, t.jour)}
-    ${widgetSeanceDuJour(t.prevues, t.jour, allures)}
+    ${widgetSeanceDuJour(t.prevues, t.activites, t.jour, allures)}
     ${widgetDerniereActivite(t.derniere)}
     ${widgetForme(t.forme, t.jour)}
     <div class="tuiles">${widgetDureeMois(t.activites, t.jour)}${widgetSemaine(t.prevues, t.activites, t.jour)}</div>

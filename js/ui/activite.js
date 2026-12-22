@@ -6,7 +6,7 @@
 
 import {
   lireDetailEnCache, rafraichirDetail, enregistrerRessenti, lireFlux, fluxADemander, lireMeilleursEfforts, lireCourbeAllure,
-  lireCourbePuissance, lireHistogramme, lireMemeParcours,
+  lireCourbePuissance, lireHistogramme, lireMemeParcours, supprimerSeanceFaite,
 } from '../api/activites.js';
 import { lireCourbePeriode } from '../api/performances.js';
 import { lireMateriel, choisirMaterielSeance } from '../api/materiel.js';
@@ -26,7 +26,7 @@ import { sport } from '../logique/sports.js';
 import { ECHELLE_RPE, RESSENTIS, libelleEchelle, validerRessenti } from '../logique/ressenti.js';
 import {
   bandeauHorsLigne, messageErreurApi, stat, squelette, message, groupeChoix, brancherChoix, surveillerReseau, boutonIcone,
-  boutonCrayon, boutonAnnuler, brancherEdition,
+  boutonCrayon, boutonAnnuler, brancherEdition, listeExercices,
 } from './composants.js';
 
 // Un ressenti déjà noté s'ouvre en lecture, avec le crayon (D-27).
@@ -86,7 +86,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
   const demande = params.onglet === 'top' ? 'courbe' : params.onglet; // ancienne adresse de l'onglet Top (D-37)
   let onglet = ONGLETS.some((o) => o.code === demande) ? demande : 'resume';
   conteneur.innerHTML = `${enteteRetour}<div id="etat"></div><div id="detail"></div><div id="onglets"></div>
-    <div class="panneau" data-panneau="resume"><div id="resume"></div><div id="parcours"></div><div id="ressenti"></div><div id="materiel-seance"></div><div id="meme-parcours"></div></div>
+    <div class="panneau" data-panneau="resume"><div id="resume"></div><div id="exercices-faits"></div><div id="parcours"></div><div id="ressenti"></div><div id="materiel-seance"></div><div id="meme-parcours"></div><div id="supprimer-seance"></div></div>
     <div class="panneau" data-panneau="graphiques" hidden></div>
     <div class="panneau" data-panneau="zones" hidden></div>
     <div class="panneau" data-panneau="intervalles" hidden></div>
@@ -101,7 +101,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
   let modifiee = false;
 
   function afficherRessenti(a, resultatHtml = '') {
-    saisie = { rpe: a.rpe, ressenti: a.ressenti, commentaire: a.commentaire ?? '' };
+    saisie = { rpe: a.rpe, ressenti: a.ressenti, commentaire: a.commentaire ?? '', blocs: a.blocs };
     modifiee = false;
     const zoneRessenti = conteneur.querySelector('#ressenti');
     zoneRessenti.innerHTML = rendreRessenti(saisie);
@@ -404,7 +404,30 @@ export async function afficherActivite(conteneur, segments, params = {}) {
     }
   }
 
+  // F-165 : exercices d'une séance de renfo, et suppression d'une séance ajoutée depuis l'appli.
+  function afficherSeanceFaite(a) {
+    conteneur.querySelector('#exercices-faits').innerHTML = a.blocs
+      ? `<div class="carte"><h2>Exercices</h2>${listeExercices(a)}</div>` : '';
+    const z = conteneur.querySelector('#supprimer-seance');
+    z.innerHTML = a.saisie_main ? '<div id="resultat-suppression" aria-live="polite"></div><div class="pile"><button type="button" class="bouton danger">Supprimer cette séance</button></div>' : '';
+    const bouton = z.querySelector('button');
+    if (!bouton) return;
+    surveillerReseau(z, z.querySelector('#resultat-suppression'), [bouton]); // ENF-07
+    bouton.addEventListener('click', async () => {
+      if (!confirm('Supprimer cette séance faite ? Elle sera effacée de tes activités.')) return;
+      bouton.disabled = true;
+      try {
+        await supprimerSeanceFaite(id);
+        location.replace('#/activites');
+      } catch (e) {
+        z.querySelector('#resultat-suppression').innerHTML = messageErreurApi(e);
+        bouton.disabled = !navigator.onLine;
+      }
+    });
+  }
+
   function afficherDetail(d) {
+    afficherSeanceFaite(d.activite);
     detail = d;
     zone().innerHTML = rendreHaut(d);
     conteneur.querySelector('#resume').innerHTML = rendreResume(d.activite);
@@ -422,6 +445,12 @@ export async function afficherActivite(conteneur, segments, params = {}) {
       changerOnglet(b.dataset.onglet);
     }));
     changerOnglet(onglet);
+  }
+
+  // F-165 : retour de l'éditeur après l'ajout d'une séance faite (valeurs contrôlées).
+  if (params.ajoutee === '1') conteneur.querySelector('#etat').innerHTML = message('succes', 'Séance ajoutée à tes activités.');
+  if (params.ajoutee === 'partiel') {
+    conteneur.querySelector('#etat').innerHTML = message('info', "Séance ajoutée, mais une partie n'a pas été gardée. Vérifie les exercices et le ressenti ci-dessous.");
   }
 
   // 5.5 : cache d'abord, puis Intervals.icu si le cache a plus de 5 min.

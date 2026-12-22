@@ -1,5 +1,6 @@
 // Logique de l'agenda (F-30 à F-35, ENF-20 : semaine du lundi au dimanche). Fonctions pures.
 
+import { marquerFaites } from './seance-faite.js'; // F-165
 import { ajouterJours, lundiDe, debutMois, joursDansMois, libelleMois } from './dates.js';
 
 // Vues de l'agenda (9.1) : mois (F-30), semaine (F-31), 30 jours glissants (F-35).
@@ -42,7 +43,7 @@ export function libellePeriode(vue, debut, fin) {
 export function elementsParJour(activites, prevues) {
   const parJour = {};
   const jour = (d) => (parJour[d] ??= { prevues: [], activites: [] });
-  for (const p of prevues) jour(p.date).prevues.push(p);
+  for (const p of marquerFaites(prevues, activites)) jour(p.date).prevues.push(p);
   for (const a of activites) jour(a.date).activites.push(a);
   for (const j of Object.values(parJour)) j.activites.sort((x, y) => ((x.heure ?? '') < (y.heure ?? '') ? -1 : 1));
   return parJour;

@@ -4,9 +4,14 @@
 // Routes : #/seance/nouvelle?date=...&depuis=...  et  #/seance/{id}
 // L8 : le même éditeur sert aux séances de la semaine type (F-81) : #/seance-type/nouvelle?jour=N&heure=hh:mm et #/seance-type/{id}.
 // Heure facultative pour toutes les séances (F-40, F-81).
+// F-165, D-65 : une nouvelle séance est "à faire" ou "déjà faite" (#/seance/nouvelle?faite=1, &depuis=ID pour une séance prévue) ;
+// une séance faite devient une activité.
 // LCO (F-144, D-52) : ?athlete=ID (vérifié) écrit dans le calendrier d'un athlète que je coache ; retour à l'écran Coach.
 
 import { lireSeance, creerSeance, modifierSeance, deplacerSeance, supprimerSeance } from '../api/evenements.js';
+import { creerSeanceFaite, activiteDeLaSeance } from '../api/activites.js';
+import { validerSeanceFaite, externalIdFaite } from '../logique/seance-faite.js';
+import { ECHELLE_RPE, libelleEchelle } from '../logique/ressenti.js';
 import { listerModeles } from '../api/bibliotheque.js';
 import {
   lirePreparation, modifierPreparation, lireSeanceBibliotheque, enregistrerSeanceBibliotheque, supprimerSeanceBibliotheque,
@@ -23,11 +28,12 @@ import {
 } from '../logique/renforcement.js';
 import { lireMesSports } from '../api/session.js';
 import { sport, SPORTS_CHOIX } from '../logique/sports.js';
-import { jourISO, dateParametre } from '../logique/dates.js';
+import { jourISO, dateParametre, ajouterJours } from '../logique/dates.js';
 import { MESSAGES } from '../logique/messages.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
 import {
   message, messageErreurApi, squelette, graphiqueSeance, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition, listeExercices,
+  groupeChoix, brancherChoix,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { lireAlluresSeuil } from '../api/profil.js';
@@ -170,6 +176,16 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     ? { bloc: Number(params.bloc), jour: Math.min(7, Math.max(1, Number(params.jour) || 1)), heure: heureValide(params.heure) ? params.heure : null }
     : null;
   etat.heure = !modeType && heureValide(params.heure) ? params.heure : null;
+  // F-165 : séance déjà faite, pour une nouvelle séance de mon calendrier. Un jour passé la propose d'office,
+  // tant que l'utilisateur n'a pas choisi lui-même.
+  const aujourdhui = jourISO();
+  const peutEtreFaite = !modeType && !id && !athleteId;
+  let modeChoisi = params.faite === '1';
+  let faite = peutEtreFaite && (modeChoisi || etat.date < aujourdhui);
+  let prevueId = null; // séance prévue que l'on déclare faite
+  const externalId = externalIdFaite(etat.date);
+  let dejaTente = false;
+  etat = { ...etat, rpe: null, duree_reelle_s: null, commentaire: '' };
   let utilisations = 0;
   let structuree = false;
   const mesSports = athleteId ? SPORTS_CHOIX : await lireMesSports(); // F-163
@@ -201,6 +217,12 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       }
       etat = { ...etat, ...s, date: id ? s.date : etat.date, blocs: s.blocs ?? [], description: s.blocs ? '' : (s.description ?? '') };
       structuree = Boolean(s.blocs?.length);
+      if (s.sport === 'REPOS') faite = false;
+      if (faite && modeChoisi && s.sport !== 'REPOS' && /^\d+$/.test(source)) {
+        prevueId = source;
+        etat.date = s.date < aujourdhui ? s.date : aujourdhui;
+        etat.heure = s.date <= aujourdhui ? s.heure : null;
+      }
     }
   } catch (e) {
     conteneur.querySelector('.carte')?.remove();
@@ -220,6 +242,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     <div id="hors-ligne"></div>${messageEnAttente}
     <form id="formulaire" novalidate>
       <fieldset class="champs-formulaire">
+      ${peutEtreFaite && !prevueId ? `<div class="bascule large" role="group" aria-label="Séance à faire ou déjà faite">
+        <button type="button" data-faite="non">À faire</button><button type="button" data-faite="oui">Déjà faite</button></div>` : ''}
       <div class="carte">
         <div class="champ"><span class="etiquette-champ">Sport</span>
           <div class="choix-sport" role="group" aria-label="Sport">
@@ -235,11 +259,13 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         <div id="zone-bibliotheque"></div>
       </div>
       <div id="zone-contenu"></div>
+      <div id="zone-faite"></div>
       </fieldset>
       <div id="resultat" aria-live="polite"></div>
       <div class="pile">
         <button type="submit" class="bouton principal" id="enregistrer" data-enregistrer>${libelleEnregistrer()}</button>
         ${modeType && id && !etat.retiree ? '<button type="button" class="bouton danger action-edition" id="supprimer">Supprimer de Mes séances</button>' : ''}
+        ${id && !modeType && !athleteId && etat.sport !== 'REPOS' && etat.date <= aujourdhui ? `<a class="bouton principal seulement-lecture" id="faite" href="#/seance/nouvelle?depuis=${encodeURIComponent(id)}&faite=1">Je l'ai faite</a>` : ''}
         ${id && !modeType ? `<button type="button" class="bouton action-edition" id="deplacer">Déplacer vers...</button>
           <div id="zone-deplacer" class="carte masque action-edition"><div class="champ"><label for="nouvelle-date">Nouvelle date</label>
             <input type="date" id="nouvelle-date" value="${echapperHtml(etat.date)}"></div>
@@ -257,7 +283,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   function libelleEnregistrer() {
     if (id) return 'Enregistrer les modifications';
     if (modeType) return placement ? 'Enregistrer et placer dans le bloc' : 'Enregistrer dans Mes séances';
-    return 'Enregistrer';
+    return faite ? 'Enregistrer la séance faite' : 'Enregistrer';
   }
   conteneur.querySelector('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
 
@@ -283,7 +309,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const zone = $('#zone-dispo');
     const date = $('#date')?.value;
     if (!zone || !disponibilites) return;
-    if (!date || etat.sport === 'REPOS' || !aDesDisponibilites(disponibilites)) { zone.innerHTML = ''; return; }
+    if (faite || !date || etat.sport === 'REPOS' || !aDesDisponibilites(disponibilites)) { zone.innerHTML = ''; return; }
     const occupations = occupationsDuJour(disponibilites, date);
     const duree = structuree ? volumeSeance_s({ sport: etat.sport, blocs: blocsPropres(etat.blocs) }, allures)
       : $('#duree') ? lireDureeSaisie($('#duree').value) : etat.duree_s;
@@ -320,10 +346,65 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     });
   }
 
+  // F-165 : ce qui change entre une séance à faire et une séance faite.
+  function majMode() {
+    if (!peutEtreFaite) return;
+    conteneur.querySelector('.titre-petit').textContent = faite ? 'Séance faite' : 'Programmer';
+    form.querySelectorAll('[data-faite]').forEach((b) => {
+      const actif = (b.dataset.faite === 'oui') === faite;
+      b.classList.toggle('actif', actif);
+      b.setAttribute('aria-pressed', String(actif));
+    });
+    const repos = form.querySelector('[data-sport="REPOS"]');
+    if (repos) repos.hidden = faite;
+    $('#enregistrer').textContent = libelleEnregistrer();
+  }
+
+  // Une séance d'endurance faite se note en durée et distance ; son contenu prévu devient le commentaire.
+  function resumerBlocs() {
+    if (!faite || !structuree || estSeanceExercices(etat)) return;
+    const blocs = blocsPropres(etat.blocs);
+    if (blocs.length && !Object.keys(validerSeance({ ...etat, titre: 'x', blocs })).length) {
+      etat.duree_s = etat.duree_s || Math.round(volumeSeance_s({ sport: etat.sport, blocs }, allures) / 60) * 60 || null;
+      etat.description = etat.description || blocsVersTexte(blocs, etat.sport);
+    }
+    structuree = false;
+  }
+
+  function changerMode(versFaite) {
+    if (faite === versFaite) return;
+    lireChampsSimples();
+    faite = versFaite;
+    if (faite && etat.sport === 'REPOS') {
+      etat.sport = mesSports[0];
+      if (etat.titre === 'Repos') { etat.titre = ''; $('#titre').value = ''; }
+    }
+    resumerBlocs();
+    rendreContenu();
+  }
+
+  function rendreFaite() {
+    majMode();
+    const zone = $('#zone-faite');
+    if (!faite) { zone.innerHTML = ''; return; }
+    const exercices = structuree && estSeanceExercices(etat);
+    zone.innerHTML = `<div class="carte"><div class="etiquette-carte">Comment ça s'est passé</div>
+      ${exercices ? `<div class="champ"><label for="duree-reelle">Durée réelle (h:mm, facultatif)</label>
+        <input type="time" id="duree-reelle" step="60" value="${formaterDureeChamp(etat.duree_reelle_s)}">
+        <div class="aide">Sans durée, celle estimée avec tes exercices est gardée.</div></div>` : ''}
+      ${groupeChoix('rpe', 'Effort perçu (RPE, facultatif)', ECHELLE_RPE, etat.rpe, { court: true })}
+      ${exercices ? `<div class="champ"><label for="commentaire">Commentaire (facultatif)</label>
+        <textarea id="commentaire" rows="3" maxlength="2000">${echapperHtml(etat.commentaire)}</textarea></div>` : ''}</div>`;
+    const aide = () => { zone.querySelector('#aide-rpe').textContent = libelleEchelle(ECHELLE_RPE, etat.rpe) ?? ''; };
+    aide();
+    brancherChoix(zone, (champ, valeur) => { etat.rpe = valeur; aide(); });
+  }
+
   // Contenu selon le sport et le mode : repos (F-46), séance simple (F-40) ou structurée (F-41).
   function rendreContenu() {
     form.querySelectorAll('[data-sport]').forEach((b) => b.classList.toggle('actif', b.dataset.sport === etat.sport));
     rendreType();
+    rendreFaite(); // F-165
     queueMicrotask(majDispo); // après le dessin des champs de durée (F-153)
     const zone = $('#zone-contenu');
     $('#zone-bibliotheque').innerHTML = etat.sport === 'REPOS' ? ''
@@ -333,7 +414,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         <div class="champ"><label for="description">Note (facultatif)</label><textarea id="description" rows="3">${echapperHtml(etat.description)}</textarea></div></div>`;
       return;
     }
-    const bascule = `<div class="bascule large seulement-edition" role="group" aria-label="Type de séance">
+    const bascule = faite && etat.sport !== 'RENFO' ? '' : `<div class="bascule large seulement-edition" role="group" aria-label="Type de séance">
       <button type="button" class="${structuree ? '' : 'actif'}" data-structure="non">Simple</button>
       <button type="button" class="${structuree ? 'actif' : ''}" data-structure="oui">${etat.sport === 'RENFO' ? 'Exercices' : 'Structurée'}</button></div>`;
     if (!structuree) {
@@ -343,8 +424,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
           <div class="champ"><label for="distance">Distance (${etat.sport === 'NATATION' ? 'm' : 'km'})</label>
             <input id="distance" inputmode="decimal" value="${etat.distance_m ? (etat.sport === 'NATATION' ? etat.distance_m : String(etat.distance_m / 1000).replace('.', ',')) : ''}"></div>
         </div>
-        <div class="champ"><label for="description">Description</label><textarea id="description" rows="5" placeholder="Contenu de la séance">${echapperHtml(etat.description)}</textarea>
-          <div class="aide">Un texte en lignes du type "- 10m Z2" part aussi structuré sur la montre.</div></div>
+        <div class="champ"><label for="description">${faite ? 'Commentaire (facultatif)' : 'Description'}</label><textarea id="description" rows="5" placeholder="Contenu de la séance">${echapperHtml(etat.description)}</textarea>
+          ${faite ? '' : '<div class="aide">Un texte en lignes du type "- 10m Z2" part aussi structuré sur la montre.</div>'}</div>
       </div>`;
       return;
     }
@@ -425,6 +506,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if ($('#date')) etat.date = $('#date').value;
     etat.heure = $('#heure')?.value || null;
     if ($('#description')) etat.description = $('#description').value;
+    if ($('#duree-reelle')) etat.duree_reelle_s = lireDureeSaisie($('#duree-reelle').value) || null;
+    if ($('#commentaire')) etat.commentaire = $('#commentaire').value;
     if ($('#duree')) etat.duree_s = $('#duree').value.trim() ? lireDureeSaisie($('#duree').value) ?? -1 : null;
     if ($('#distance')) {
       const t = $('#distance').value.trim().replace(',', '.');
@@ -434,6 +517,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
 
   form.addEventListener('input', (ev) => {
     if (ev.target.id === 'type-seance') majChoixType();
+    if (['commentaire', 'duree-reelle'].includes(ev.target.id)) lireChampsSimples(); // gardés quand l'écran se redessine
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });
   form.addEventListener('change', (ev) => {
@@ -442,6 +526,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (/^blocs\.\d+\.tours$/.test(ev.target.dataset.champ)) rendreContenu(); // le repos entre les tours apparaît avec 2 tours
       else majApercu();
     }
+    // F-165 : un jour passé propose "Déjà faite", tant que l'utilisateur n'a pas choisi.
+    if (ev.target.id === 'date' && peutEtreFaite && !modeChoisi && ev.target.value) changerMode(ev.target.value < aujourdhui);
     majDispo(); // date, heure ou durée changée (F-153)
   });
   form.addEventListener('click', async (ev) => {
@@ -451,11 +537,15 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (d.creneau) {
       $('#heure').value = d.creneau;
       majDispo();
+    } else if (d.faite) {
+      modeChoisi = true;
+      changerMode(d.faite === 'oui');
     } else if (d.sport) {
       lireChampsSimples();
       const ancien = etat.sport;
       etat.sport = d.sport;
       changerFamille(ancien);
+      if (faite && etat.sport !== 'RENFO') structuree = false; // F-165
       // La cible par défaut suit le sport tant que les blocs n'ont pas été personnalisés.
       if (cibleParDefaut(ancien) !== cibleParDefaut(etat.sport)) etat.blocs.forEach((bl) => { if (bl.cible === cibleParDefaut(ancien)) bl.cible = cibleParDefaut(etat.sport); });
       if (etat.sport === 'REPOS' && !etat.titre) { etat.titre = 'Repos'; $('#titre').value = 'Repos'; }
@@ -537,6 +627,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       description: m.blocs ? '' : (m.description ?? ''), blocs: m.blocs ?? [] };
     structuree = Boolean(m.blocs?.length);
     $('#titre').value = etat.titre;
+    resumerBlocs();
     rendreContenu();
   }
 
@@ -561,7 +652,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     ev.preventDefault();
     lireChampsSimples();
     const seance = { ...etat, blocs: structuree && etat.sport !== 'REPOS' ? blocsPropres(etat.blocs) : [] };
-    const erreurs = validerSeance(seance);
+    if (faite && !seance.titre) seance.titre = sport(seance.sport).libelle;
+    const erreurs = { ...validerSeance(seance), ...(faite ? validerSeanceFaite(seance, jourISO()) : {}) };
     if (modeType) delete erreurs.date; // une séance type a un jour, pas de date
     if (etat.duree_s === -1) erreurs.duree = 'Durée attendue en h:mm, par exemple 1:15.';
     if (etat.distance_m === -1) erreurs.distance = 'Distance invalide.';
@@ -599,6 +691,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const bouton = $('#enregistrer');
     bouton.disabled = true;
     bouton.textContent = 'Enregistrement...'; // ENF-10
+    if (faite) { await enregistrerFaite(seance); return; }
     const suffixe = params.retour === 'seances' ? '?retour=seances' : '';
     try {
       if (modeType) {
@@ -640,6 +733,30 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
   }
 
+  // F-165 : la séance faite devient une activité, puis son détail s'ouvre.
+  async function enregistrerFaite(seance) {
+    try {
+      const r = await creerSeanceFaite(seance, { externalId, prevueId, dejaTente });
+      location.replace(`#/activite/${encodeURIComponent(r.id)}?ajoutee=${r.complete ? '1' : 'partiel'}`);
+    } catch (e) {
+      dejaTente = true;
+      if (!form.isConnected) return;
+      $('#resultat').innerHTML = messageErreurApi(e);
+      $('#enregistrer').disabled = !navigator.onLine;
+      $('#enregistrer').textContent = libelleEnregistrer();
+    }
+  }
+
+  // Séance prévue déjà rattachée à une activité (saisie ou venue de la montre) : le bouton ouvre cette activité.
+  if ($('#faite')) {
+    const limite = ajouterJours(etat.date, 14);
+    activiteDeLaSeance(id, etat.date, limite < aujourdhui ? limite : aujourdhui).then((a) => {
+      if (!a || !$('#faite')) return;
+      $('#faite').href = `#/activite/${encodeURIComponent(a.id)}`;
+      $('#faite').textContent = 'Séance faite : voir le détail';
+    }).catch(() => {});
+  }
+
   if (id && modeType) {
     // F-88, D-27 : supprimer une séance de Mes séances ; si des blocs l'utilisent, elle y reste (et dans le plan).
     $('#supprimer')?.addEventListener('click', async () => {
@@ -677,6 +794,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     });
   }
 
+  resumerBlocs();
   rendreContenu();
   majReseau();
   // D-27 : lecture pour une séance enregistrée ; Annuler recharge la séance telle qu'elle est enregistrée.

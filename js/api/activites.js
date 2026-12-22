@@ -4,6 +4,8 @@
 //   GET /api/v1/activity/{id}                                                     -> Activity
 //   GET /api/v1/activity/{id}/intervals                                           -> IntervalsDTO (icu_intervals)
 //   PUT /api/v1/activity/{id}   (corps Activity, champs icu_rpe, feel, description)  -> Activity  (L6)
+//   POST /api/v1/athlete/{id}/activities/manual (corps Activity)                   -> Activity  (F-165)
+//   DELETE /api/v1/activity/{id}                                                  -> ActivityId  (F-165)
 //   GET /api/v1/activity/{id}/map                                                 -> MapData (latlngs, bounds)  (L7)
 // Une activité a un tracé GPS si son champ stream_types contient "latlng" (L7).
 // L'identifiant athlète "0" désigne le propriétaire de la clé (5.4).
@@ -15,15 +17,17 @@ import { fusionnerActivites, estPerime as estPerimeLocal } from '../logique/acti
 import { effortsAChercher, barresHistogramme } from '../logique/analyse.js';
 import { courbeDeLActivite } from '../logique/performances.js';
 import { decouperSegments, alleger } from '../logique/carte.js';
+import { separerExercices, assemblerDescription, versActivite, champsACompleter, PREFIXE_FAITE } from '../logique/seance-faite.js';
 
 // Nombre d'activités par page du fil (F-10).
 export const TAILLE_PAGE = 20;
 
 // Champs demandés pour le fil : uniquement ceux des cartes (ENF-11), plus le RPE pour le rappel (F-63)
-// et la liste des flux de données pour savoir si l'activité a un tracé GPS (F-71).
+// la liste des flux de données pour savoir si l'activité a un tracé GPS (F-71) et la séance prévue faite (F-165).
 export const CHAMPS_FIL = [
   'id', 'start_date_local', 'type', 'name', 'moving_time', 'elapsed_time', 'distance', 'icu_distance',
   'total_elevation_gain', 'icu_training_load', 'icu_rpe', 'stream_types',
+  'paired_event_id',
 ];
 
 // Nombre de points gardés : carte du détail (F-70) et aperçu du fil (F-71).
@@ -38,10 +42,11 @@ const ou = (v) => (v === undefined ? null : v);
 export function convertirActivite(brut) {
   const debut = brut.start_date_local ?? '';
   const code = sportDepuisType(brut.type);
+  const { blocs, commentaire } = separerExercices(brut.description); // F-165
   return {
     id: brut.id,
     date: debut.slice(0, 10),
-    heure: debut.slice(11, 16) || null,
+    heure: debut.slice(11, 19) === '00:00:00' ? null : debut.slice(11, 16) || null, // minuit pile = sans heure (F-165)
     sport: code,
     titre: brut.name || sport(code).libelle,
     duree_s: ou(brut.moving_time ?? brut.elapsed_time),
@@ -53,7 +58,10 @@ export function convertirActivite(brut) {
     charge: ou(brut.icu_training_load),
     rpe: ou(brut.icu_rpe),
     ressenti: ou(brut.feel),
-    commentaire: brut.description || null,
+    commentaire,
+    blocs, // exercices de renfo écrits dans la description, ou null (F-165)
+    seance_prevue_id: brut.paired_event_id ? String(brut.paired_event_id) : null,
+    saisie_main: String(brut.external_id ?? '').startsWith(PREFIXE_FAITE), // ajoutée depuis l'appli : supprimable
     a_gps: Array.isArray(brut.stream_types) && brut.stream_types.includes('latlng'),
     zones_fc: ou(brut.icu_hr_zone_times),
     zones_puissance: ou(brut.icu_zone_times),
@@ -169,9 +177,10 @@ export async function rafraichirDetail(id) {
   return { ...donnees, charge_le: (await lireCache(`activite:${id}`)).charge_le };
 }
 
-// Saisie du ressenti -> corps Activity (F-60, F-61) : RPE (icu_rpe), ressenti (feel), commentaire (description).
+// Saisie du ressenti -> corps Activity (F-60, F-61) : RPE (icu_rpe), ressenti (feel), commentaire (description,
+// à la suite des exercices de la séance s'il y en a, F-165).
 export function versRessenti(s) {
-  return { icu_rpe: s.rpe ?? null, feel: s.ressenti ?? null, description: s.commentaire ?? '' };
+  return { icu_rpe: s.rpe ?? null, feel: s.ressenti ?? null, description: assemblerDescription(s.blocs, s.commentaire) };
 }
 
 // Enregistre le RPE, le ressenti et le commentaire dans Intervals.icu (F-60, F-61) ; renvoie l'activité à jour.
@@ -181,10 +190,49 @@ export async function enregistrerRessenti(id, saisie) {
   const activite = convertirActivite(brut);
   const cache = await lireCache(`activite:${id}`);
   if (cache) await ecrireCache(`activite:${id}`, { ...cache.donnees, activite }, cache.charge_le);
-  await supprimerCachePrefixe('fil');
-  await supprimerCachePrefixe('tableau');
-  await supprimerCachePrefixe('agenda:');
+  await invaliderListes();
   return activite;
+}
+
+async function invaliderListes() {
+  for (const p of ['fil', 'tableau', 'agenda:', 'entraineur']) await supprimerCachePrefixe(p);
+}
+
+// --- Séance déjà faite, saisie à la main (F-165, D-65) ---
+
+// Crée l'activité. externalId : étiquette gardée par le formulaire ; dejaTente : un envoi précédent est resté sans
+// réponse, on vérifie d'abord qu'il n'a pas abouti, pour ne pas créer deux fois la séance (ENF-07).
+// Renvoie { id, complete } ; complete = false si le commentaire, le RPE ou le lien avec la séance prévue manque.
+export async function creerSeanceFaite(s, { externalId, prevueId = null, dejaTente = false }) {
+  const corps = versActivite(s, { externalId, prevueId });
+  let brut = null;
+  if (dejaTente) {
+    const jour = await requeteAuthentifiee('/athlete/0/activities', { oldest: s.date, newest: `${s.date}T23:59:59` });
+    brut = (jour ?? []).find((a) => a.external_id === externalId) ?? null;
+  }
+  brut ??= await requeteAuthentifiee('/athlete/0/activities/manual', null, { methode: 'POST', corps });
+  let manquants = champsACompleter(corps, brut);
+  if (manquants) {
+    // La séance existe déjà : un échec ici ne doit pas faire croire qu'elle n'est pas enregistrée.
+    try {
+      const complete = await requeteAuthentifiee(`/activity/${encodeURIComponent(brut.id)}`, null, { methode: 'PUT', corps: manquants });
+      manquants = champsACompleter(corps, complete);
+    } catch { /* signalé par complete = false */ }
+  }
+  await invaliderListes();
+  return { id: brut.id, complete: !manquants };
+}
+
+// Supprime une activité ajoutée depuis l'appli (après confirmation, 0.3), et ce qui en est gardé sur l'appareil.
+export async function supprimerSeanceFaite(id) {
+  await requeteAuthentifiee(`/activity/${encodeURIComponent(id)}`, null, { methode: 'DELETE' });
+  for (const p of ['activite:', 'charge:', 'resume:']) await supprimerCachePrefixe(`${p}${id}`);
+  await invaliderListes();
+}
+
+// Activité rattachée à une séance prévue, cherchée du jour prévu à aujourd'hui (14 jours au plus) ; null sinon.
+export async function activiteDeLaSeance(prevueId, debut, fin) {
+  return (await chargerActivitesEntre(debut, fin)).find((a) => a.seance_prevue_id === String(prevueId)) ?? null;
 }
 
 // MapData (Intervals.icu) -> tracé interne : segments de points [lat, lng], allégés pour la carte (F-70).

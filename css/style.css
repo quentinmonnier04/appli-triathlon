@@ -1033,6 +1033,8 @@ form.carte.en-lecture > h2, form.carte.en-lecture > .titre-icone { padding-right
   appearance: none;
   -webkit-appearance: none;
 }
+.filtre[hidden] { display: none; }
+form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 */
 .en-lecture .champ-vide, .en-lecture .aide:not([id]) { display: none; }
 .en-lecture ::placeholder { color: transparent; -webkit-text-fill-color: transparent; }
 /* En lecture, seuls les choix retenus restent visibles */

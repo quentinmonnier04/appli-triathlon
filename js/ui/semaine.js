@@ -50,7 +50,7 @@ export function grilleSemaine({ lundi, parJour, disponibilites, allures = {}, au
             <span class="grille-bloc-heure">${echapperHtml(b.seance.heure)}</span><span class="grille-bloc-titre">${echapperHtml(b.seance.titre)}</span></span></a>`).join('')}</div>`).join('')}
       </div></div>
       <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span><span class="legende-occupe">Occupé</span></div>
-      <p class="doux">Touche une heure pour y programmer une séance.</p></div>
+      <p class="doux">Touche une heure pour y programmer une séance, ou en ajouter une déjà faite si le jour est passé.</p></div>
     ${alertes.length ? message('info', `${alertes.join('. ')}.`) : ''}
     <a class="carte carte-lien" href="#/disponibilites"><div class="etiquette-carte">Mes disponibilités</div>${flecheLien()}
       <p class="doux">Travail, cours et calendriers importés.</p></a>`;
