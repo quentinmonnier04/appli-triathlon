@@ -10,7 +10,7 @@
 //   GET  /api/v1/athlete/{id}/workouts                -> Workout[]  (id, name, type, description, moving_time, distance, folder_id, tags)
 //   GET, PUT, DELETE /api/v1/athlete/{id}/workouts/{workoutId} ; POST /api/v1/athlete/{id}/workouts (WorkoutEx)
 
-import { requeteAuthentifiee } from './client.js';
+import { requeteAuthentifiee, pauseEntreRequetes } from './client.js';
 import { lireCache, ecrireCache, supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
 import { blocsVersTexte, texteVersBlocs, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
@@ -19,6 +19,7 @@ import { REGLAGES_ANCIENS_PAR_DEFAUT, REGLAGES_PAR_DEFAUT } from '../logique/pla
 import { estPerime } from '../logique/activites.js';
 import { utilisationsSeance, retireesInutilisees, remplacerSeance, verifierPosition, titreVariante } from '../logique/blocs.js';
 import { BLOC_PAR_DEFAUT, ORDRE_SPORTS, PROGRESSIONS } from '../logique/progression.js';
+import { preparerSeances, blocsAvecIdentifiants } from '../logique/import-plan.js';
 import { typeVersEtiquette, typeDepuisEtiquettes } from '../logique/types-seance.js';
 
 export const NOM_DOSSIER = 'Mes séances (appli triathlon)';
@@ -312,4 +313,37 @@ export async function importerSeance(fichier) {
   });
   await invaliderCaches();
   return convertirSeanceBibliotheque(brut ?? {});
+}
+
+// F-134 : enregistre un plan préparé avec Claude (sortie de lirePlanClaude, logique/import-plan.js) : les séances une à une
+// dans Mes séances (petite pause entre deux envois, D-49), puis les blocs en une écriture. Une séance déjà présente à
+// l'identique est réutilisée : un import interrompu peut être repris sans doublon, et les blocs ne changent qu'à la fin.
+// ajouter : blocs mis à la suite des blocs actuels au lieu de les remplacer (l'affûtage actuel est alors gardé).
+export async function importerPreparation(plan, { ajouter = false } = {}, surProgression = () => {}) {
+  const folderId = await dossierId(true);
+  const relue = await lirePreparation({ forcer: true });
+  if (relue.illisible) throw new ErreurPreparation();
+  const aFaire = preparerSeances(plan.seances, relue.seances, (s) => versSeanceBibliotheque(s, folderId));
+  const total = aFaire.filter((x) => !x.id).length;
+  const ids = [];
+  let fait = 0;
+  surProgression(0, total);
+  try {
+    for (const { seance, id } of aFaire) {
+      if (id) { ids.push(id); continue; }
+      if (fait) await pauseEntreRequetes();
+      const brut = await requeteAuthentifiee('/athlete/0/workouts', null, { methode: 'POST', corps: versSeanceBibliotheque(seance, folderId) });
+      ids.push(String(brut.id));
+      fait += 1;
+      surProgression(fait, total);
+    }
+  } finally {
+    await invaliderCaches();
+  }
+  const blocs = blocsAvecIdentifiants(plan.blocs, ids);
+  await modifierPreparation((p) => ({
+    reglages: !ajouter && plan.affutage ? { ...p.reglages, affutage: plan.affutage } : p.reglages,
+    blocs: ajouter ? [...(p.blocs ?? []), ...blocs] : blocs,
+  }));
+  return { creees: total, reprises: aFaire.length - total };
 }

@@ -157,7 +157,7 @@ function sectionReglages(r, sansCourse) {
 function sectionApercu(plan, apartirDe, avertissements, allures) {
   const max = Math.max(...plan.map((s) => s.pct), 1);
   const aEnvoyer = plan.flatMap((s) => s.seances).filter((s) => s.date >= apartirDe).length;
-  return `<div class="carte"><h2>Aperçu du plan</h2>
+  return `<div class="carte" id="carte-apercu"><h2>Aperçu du plan</h2>
     ${avertissements.map((a) => message('info', a)).join('')}
     <div class="liste-semaines">${plan.map((s, i) => `<details class="semaine-plan type-${s.type.toLowerCase()}${i && plan[i - 1].nomBloc !== s.nomBloc ? ' debut-bloc' : ''}${s.lundi < apartirDe && ajouterJours(s.lundi, 6) < apartirDe ? ' passee' : ''}">
       <summary><span class="semaine-num">S${s.numero}</span>
@@ -297,7 +297,7 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     brancherBlocs(zone, { preparation: complete, allures, vue, indexBloc, recharger, echec, emploi, mesSports: sportsDuPlan });
   }
   // Bloc choisi dans Mon plan, ou retour du placement d'une séance : descendre à la bonne carte, après le routeur (qui remonte).
-  const cible = { bloc: '#carte-bloc', semaine: '#carte-semaine' }[params.voir];
+  const cible = { bloc: '#carte-bloc', semaine: '#carte-semaine', apercu: '#carte-apercu' }[params.voir];
   if (cible) setTimeout(() => $(cible)?.scrollIntoView({ block: 'start' }), 0);
 
   // F-80 : objectif.

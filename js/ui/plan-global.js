@@ -66,7 +66,8 @@ export function sectionPlan({ vue, indexBloc, semainesLibres = 0, aujourdhui, me
     <ul class="liste-blocs">${vue.blocs.map((b, i) => ligneBloc(b, i, indexBloc)).join('')}</ul>`
     : '<p class="doux">Un bloc, c\'est par exemple 3 semaines de travail puis 1 semaine de coupure. Ajoute le premier.</p>'}
     <div id="resultat-plan" aria-live="polite">${messageHtml}</div>
-    <button type="button" class="bouton ecriture bouton-ajout" id="ajouter-bloc">${icone('plus', 18)} Ajouter un bloc</button></div>`;
+    <button type="button" class="bouton ecriture bouton-ajout" id="ajouter-bloc">${icone('plus', 18)} Ajouter un bloc</button>
+    <a class="bouton bouton-ajout" href="#/importer-plan">Importer un plan fait avec Claude</a></div>`;
 }
 
 // recharger(texte, indexBloc, zone du message) réaffiche l'écran ; echec(cible, e) affiche l'erreur.

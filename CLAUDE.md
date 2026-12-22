@@ -212,6 +212,7 @@ flowchart LR
 | F-87 | Suppression des séances à venir du plan | S | L8 |
 | F-88 | Bibliothèque « Mes séances » et blocs à contenu propre : chaque bloc a un nom, une durée et sa grille de la semaine ; une séance peut être placée dans plusieurs blocs ; le volume continue de monter de bloc en bloc ; migration de l'ancienne semaine type sans changer le plan en cours (ajouté le 24/11/2026, D-22) | M | L8 |
 | F-89 | Objectifs de course par discipline et transitions (temps ou allure, T1, T2), temps total visé affiché sur l'écran Objectif et l'accueil (ajouté le 24/11/2026, D-22) | S | L8 |
+| F-134 | Importer un plan préparé avec Claude : l'appli donne la consigne à copier, je colle la réponse (ou je choisis un fichier), je vois l'aperçu, puis l'appli crée les séances, les blocs et l'objectif ; renforcement avec exercices compris (ajouté le 22/12/2026) | M | L8 |
 
 ### J. Analyse d'une activité (ajouté le 26/11/2026, D-31)
 
@@ -561,6 +562,7 @@ flowchart LR
 | E-07 | Réglages | `#/reglages` (icône engrenage sur Profil, ou directe avant L5) | L0 |
 | E-08 | Bilan du jour | `#/bilan?date=…` | L6 |
 | E-09 | Objectif et plan | `#/objectif?bloc=N` (`&voir=bloc` ou `&voir=semaine` pour y descendre) ; Mes séances : `#/seance-type/nouvelle` (`?bloc=N&jour=J&heure=hh:mm` pour la placer), `#/seance-type/{id}` ; placement : `#/placer?bloc=N&jour=J&heure=hh:mm`, `#/emplacement?bloc=N&n=K` | L8 |
+| E-18 | Importer un plan fait avec Claude (ouvert depuis Objectif et plan) | `#/importer-plan` | L8 |
 | E-13 | Matériel (ouvert depuis le Profil) ; détail d'un matériel | `#/materiel`, `#/materiel/{id}` | LC2 |
 | E-14 | Contrôle des calculs (ouvert depuis Réglages, pendant la transition) | `#/controle` | LC1 |
 | E-12 | Performances (ouvert depuis le Profil) | `#/performances?sport=VELO\|CAP\|NATATION` (records de tous les temps, D-35) | LP |
@@ -645,6 +647,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-64 | 22/12/2026 | F-134 ajouté à L8, à ma demande : entrer directement dans l'appli un plan fait avec Claude. L'appli n'appelle pas Claude (dépôt public, pas de clé possible, ENF-12 et CSP inchangées) : elle fournit une consigne à copier (format JSON, date du jour, objectif actuel), je colle la réponse entière et l'appli y retrouve le plan. Chaque valeur est contrôlée ; une erreur bloque l'import et peut être copiée pour Claude. Le format suit les blocs de D-59 (semaine type, semaines de travail et de coupure, minutes par sport) ; des séances différentes chaque semaine donnent un bloc par semaine. Renforcement : blocs `EXERCICES` de `logique/renforcement.js`. Enregistrement : objectif, puis séances une à une (200 ms de pause, D-49), puis blocs en une écriture ; une séance déjà présente à l'identique est réutilisée, donc un import interrompu se reprend sans doublon. Programme sans course (F-164) : sport AUTRE, l'affûtage enregistré n'est pas touché. Blocs actuels remplacés (après confirmation) ou gardés avec le plan à la suite. L'envoi dans le calendrier reste celui de F-85, après vérification de l'aperçu. Nouveaux fichiers : `logique/import-plan.js`, `ui/import-plan.js`. |
 | D-63 | 22/12/2026 | Lot LG (F-160 à F-164), à ma demande : l'appli devient générale et s'appelle « Mon entraînement » (l'adresse, la base locale `triathlon-app` et le dossier « Mes séances (appli triathlon) » gardent leur nom pour ne rien perdre). Renfo : nouveau type de bloc `EXERCICES` (`logique/renforcement.js`), réservé au sport RENFO et jamais mélangé aux blocs d'endurance. Texte sans ligne en « - » pour qu'Intervals.icu n'y lise pas d'étapes ; la durée estimée (3 s par répétition, 1 min de repos si non précisé) est envoyée dans `moving_time`. À vérifier en réel : durée gardée par Intervals.icu et affichage sur la montre. Mes sports : réglage de l'appareil (`mesSports`). Sans course : objectif de sport AUTRE (ou RENFO), toujours enregistré en `RACE_A` ; dernier jour du programme inclus. La montre par défaut n'est plus la Suunto ; un appareil déjà connecté garde son nom. |
 | D-62 | 21/12/2026 | F-155, à ma demande : voir l'emploi du temps en réglant les séances, avec une alerte. Les alertes utilisent les vraies dates du bloc et la durée de la séance chaque semaine ; elles préviennent, elles n'empêchent rien. Sans objectif (pas de dates), la grille montre la semaine en cours. Nouveau fichier : `ui/emploi-du-temps.js`. |
 | D-61 | 21/12/2026 | Comparaison d'une séance (F-105), à ma demande : plus de comparaison aux 42 derniers jours (modifie D-57), seulement les records depuis toujours, nommés « All time » dans l'appli (onglet Courbe et écran Performances). |
