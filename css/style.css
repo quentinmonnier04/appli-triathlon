@@ -642,6 +642,8 @@ a.aujourdhui:active { transform: scale(0.99); }
 .retour-aujourdhui .bouton { min-height: var(--tactile); }
 .totaux-agenda { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
 .totaux-agenda .stat-valeur { font-size: 17px; white-space: normal; }
+.totaux-sports { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--filet); }
+.totaux-sports .ligne-semaine:last-child { margin-bottom: 0; }
 
 /* Grille du mois (F-30) : cases d'au moins 44 px (ENF-17) */
 .grille-agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin: 4px 0 8px; }

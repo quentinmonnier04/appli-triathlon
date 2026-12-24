@@ -6,6 +6,7 @@ import {
   zonesPuissance, zonesFc, zonesAllure, zonesDuSport,
 } from '../js/logique/profil.js';
 import { convertirReglagesSport } from '../js/api/profil.js';
+import { totauxPeriode } from '../js/logique/totaux.js';
 import { formaterKm } from '../js/logique/format.js';
 
 const a = (date, sport, duree_s, distance_m) => ({ id: date + sport + duree_s, date, sport, duree_s, distance_m });
@@ -22,10 +23,24 @@ test('totaux depuis le début de l\'année : activités, distance, durée, jours
 test('totaux par sport, triés par durée, avec la part de la durée totale (F-52)', () => {
   const t = totauxParSport(activites);
   assert.deepEqual(t.map((l) => l.sport), ['VELO', 'CAP', 'NATATION', 'RENFO']);
-  assert.deepEqual(t[1], { sport: 'CAP', nombre: 2, duree_s: 5400, distance_m: 15000, pct: 35 });
+  assert.deepEqual(t[1], { sport: 'CAP', nombre: 2, duree_s: 5400, distance_m: 15000, denivele_m: 0, pct: 35 });
   assert.equal(t[0].pct, 47);
   assert.equal(t[3].pct, 0);
   assert.deepEqual(totauxParSport([]), []);
+});
+
+test('totaux par sport de l\'agenda : mêmes mesures que le total, seulement les sports pratiqués (F-33)', () => {
+  const mois = [
+    { sport: 'VELO', duree_s: 7200, distance_m: 60000, denivele_m: 450 }, { sport: 'VELO', duree_s: 3600, distance_m: 30000, denivele_m: null },
+    { sport: 'RENFO', duree_s: 2700, distance_m: null, denivele_m: null },
+  ];
+  const lignes = totauxParSport(mois);
+  assert.deepEqual(lignes.map((l) => l.sport), ['VELO', 'RENFO']);
+  assert.equal(lignes[0].denivele_m, 450);
+  const total = totauxPeriode(mois);
+  for (const champ of ['duree_s', 'distance_m', 'denivele_m', 'nombre']) {
+    assert.equal(lignes.reduce((s, l) => s + l[champ], 0), total[champ], champ);
+  }
 });
 
 test('distance totale en km entiers', () => {

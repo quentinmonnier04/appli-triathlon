@@ -1,5 +1,5 @@
 {
-  "majLe": "2026-12-22",
+  "majLe": "2026-12-24",
   "etapes": [
     {"nom": "Base de l'appli (L0 à L7)", "etat": "faite"},
     {"nom": "Lots LC1 à LC3", "etat": "faite"},
@@ -8,6 +8,7 @@
     {"nom": "Import d'un plan fait avec Claude", "etat": "faite"},
     {"nom": "Tous les sports, renforcement avec exercices", "etat": "faite"},
     {"nom": "Noter une séance déjà faite", "etat": "faite"},
+    {"nom": "Récap par sport dans l'Agenda", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
     {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},

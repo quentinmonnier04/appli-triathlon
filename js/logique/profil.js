@@ -16,15 +16,16 @@ export function totauxAnnee(activites) {
   };
 }
 
-// Totaux par sport (F-52), du plus pratiqué au moins pratiqué (en durée), avec la part de la durée totale en %.
+// Totaux par sport (F-52, F-33), du plus pratiqué au moins pratiqué (en durée), avec la part de la durée totale en %.
 export function totauxParSport(activites) {
   const total = activites.reduce((s, a) => s + (a.duree_s ?? 0), 0);
   const parSport = new Map();
   for (const a of activites) {
-    const t = parSport.get(a.sport) ?? { sport: a.sport, nombre: 0, duree_s: 0, distance_m: 0 };
+    const t = parSport.get(a.sport) ?? { sport: a.sport, nombre: 0, duree_s: 0, distance_m: 0, denivele_m: 0 };
     t.nombre += 1;
     t.duree_s += a.duree_s ?? 0;
     t.distance_m += a.distance_m ?? 0;
+    t.denivele_m += a.denivele_m ?? 0;
     parSport.set(a.sport, t);
   }
   return [...parSport.values()]

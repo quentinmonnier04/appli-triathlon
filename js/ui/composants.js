@@ -1,7 +1,7 @@
 // Composants d'affichage partagés (ENF-22). Produisent du HTML ; aucun calcul métier.
 
 import {
-  echapperHtml, formaterDuree, formaterDistance, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
+  echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
 } from '../logique/format.js';
 import { formaterDureeSaisie } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
@@ -66,6 +66,23 @@ function chiffre(libelle, texte, classe = 'chiffre') {
 export function stat(etiquette, valeur) {
   if (valeur === null || valeur === undefined) return '';
   return `<div class="stat"><span class="stat-valeur">${echapperHtml(valeur)}</span><span class="stat-etiquette">${echapperHtml(etiquette)}</span></div>`;
+}
+
+// Ligne d'un sport (F-52, F-33) : part de la durée totale en barre, durée, nombre d'activités, distance et, au choix,
+// dénivelé ; une valeur nulle ne s'affiche pas. l : ligne de totauxParSport. L'appelant règle la largeur des barres.
+export function ligneSport(l, { denivele = false } = {}) {
+  const details = [
+    `${formaterEntier(l.nombre)} activité${l.nombre > 1 ? 's' : ''}`,
+    formaterDistance(l.distance_m, l.sport),
+    denivele && l.denivele_m > 0 ? `${formaterEntier(l.denivele_m)} m D+` : null,
+  ].filter(Boolean).join(' · ');
+  return `<div class="ligne-semaine">${pastilleSport(l.sport)}
+    <div class="ligne-semaine-corps">
+      <div class="ligne-semaine-texte"><span>${echapperHtml(sport(l.sport).libelle)} <span class="doux">${l.pct} %</span></span>
+        <span><strong>${formaterDureeLongue(l.duree_s)}</strong></span></div>
+      <span class="barre-progression sport-${l.sport}"><span class="barre-remplie" data-pct="${l.pct}"></span></span>
+      <div class="doux petit-texte">${echapperHtml(details)}</div>
+    </div></div>`;
 }
 
 // Carte d'une séance prévue, dessinée en contour pour la distinguer du réalisé (F-32) ; elle ouvre la modification (F-43).
