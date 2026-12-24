@@ -12,7 +12,7 @@ import {
   echapperHtml, formaterDateHeure, formaterDistance, formaterDureeLongue, formaterEntier,
 } from '../logique/format.js';
 import {
-  bandeauHorsLigne, carteActivite, carteSeancePrevue, messageErreurApi, squelette, stat, boutonIcone, ligneSport,
+  bandeauHorsLigne, carteActivite, carteSeancePrevue, messageErreurApi, squelette, stat, boutonIcone, anneauSport,
 } from './composants.js';
 import { icone } from './icones.js';
 import { grilleSemaine, brancherGrilleSemaine } from './semaine.js';
@@ -22,7 +22,7 @@ import { lireAlluresSeuil } from '../api/profil.js';
 // date = période affichée ; jour = jour choisi dans la vue mois (F-34), facultatif.
 const lien = (vue, date, jour = null) => `#/agenda?vue=${vue}&date=${date}${jour ? `&jour=${jour}` : ''}`;
 
-// F-33, D-66 : totaux du réalisé sur la période affichée, puis une ligne par sport pratiqué.
+// F-33, D-66 : totaux du réalisé sur la période affichée, puis une bande avec un anneau par sport pratiqué.
 function blocTotaux(activites) {
   const t = totauxPeriode(activites);
   const parSport = totauxParSport(activites);
@@ -32,7 +32,7 @@ function blocTotaux(activites) {
     ${stat('Dénivelé +', `${formaterEntier(t.denivele_m)} m`)}
     ${stat('Activités', String(t.nombre))}
   </div>
-  ${parSport.length ? `<div class="totaux-sports">${parSport.map((l) => ligneSport(l, { denivele: true })).join('')}</div>` : ''}</div>`;
+  ${parSport.length ? `<ul class="totaux-sports" aria-label="Par sport">${parSport.map(anneauSport).join('')}</ul>` : ''}</div>`;
 }
 
 // Prévu puis réalisé d'un jour (F-31, F-34) ; activités cliquables vers leur détail.
@@ -125,7 +125,6 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
   function afficher() {
     const parJour = elementsParJour(donnees.activites, donnees.prevues);
     $('#totaux').innerHTML = blocTotaux(donnees.activites);
-    $('#totaux').querySelectorAll('.barre-remplie').forEach((b) => { b.style.width = `${b.dataset.pct}%`; });
     contenu.innerHTML = vue === 'mois'
       ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
       : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;

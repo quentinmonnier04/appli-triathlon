@@ -68,21 +68,15 @@ export function stat(etiquette, valeur) {
   return `<div class="stat"><span class="stat-valeur">${echapperHtml(valeur)}</span><span class="stat-etiquette">${echapperHtml(etiquette)}</span></div>`;
 }
 
-// Ligne d'un sport (F-52, F-33) : part de la durée totale en barre, durée, nombre d'activités, distance et, au choix,
-// dénivelé ; une valeur nulle ne s'affiche pas. l : ligne de totauxParSport. L'appelant règle la largeur des barres.
-export function ligneSport(l, { denivele = false } = {}) {
-  const details = [
-    `${formaterEntier(l.nombre)} activité${l.nombre > 1 ? 's' : ''}`,
-    formaterDistance(l.distance_m, l.sport),
-    denivele && l.denivele_m > 0 ? `${formaterEntier(l.denivele_m)} m D+` : null,
-  ].filter(Boolean).join(' · ');
-  return `<div class="ligne-semaine">${pastilleSport(l.sport)}
-    <div class="ligne-semaine-corps">
-      <div class="ligne-semaine-texte"><span>${echapperHtml(sport(l.sport).libelle)} <span class="doux">${l.pct} %</span></span>
-        <span><strong>${formaterDureeLongue(l.duree_s)}</strong></span></div>
-      <span class="barre-progression sport-${l.sport}"><span class="barre-remplie" data-pct="${l.pct}"></span></span>
-      <div class="doux petit-texte">${echapperHtml(details)}</div>
-    </div></div>`;
+// Sport dans la bande de l'Agenda (F-33, D-66) : icône entourée d'un anneau (part du temps total), durée et nom.
+// l : ligne de totauxParSport. L'anneau utilise des attributs SVG (pas de style en ligne, CSP).
+export function anneauSport(l) {
+  const libelle = echapperHtml(sport(l.sport).libelle);
+  const duree = formaterDureeLongue(l.duree_s);
+  const arc = l.pct > 0 ? `<circle class="anneau-part" cx="22" cy="22" r="19.5" pathLength="100" stroke-dasharray="${l.pct} ${100 - l.pct}" transform="rotate(-90 22 22)"/>` : '';
+  return `<li class="anneau-sport sport-${l.sport}" aria-label="${libelle} : ${duree}, ${l.pct} % du temps">
+    <span class="anneau" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="anneau-fond" cx="22" cy="22" r="19.5"/>${arc}</svg>${iconeSport(l.sport)}</span>
+    <strong>${duree}</strong><span class="doux">${libelle}</span></li>`;
 }
 
 // Carte d'une séance prévue, dessinée en contour pour la distinguer du réalisé (F-32) ; elle ouvre la modification (F-43).

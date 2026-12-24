@@ -8,10 +8,10 @@ import { carteEntraineurProfil } from './entraineur.js';
 import { estPerime } from '../logique/activites.js';
 import { totauxAnnee, totauxParSport, seuilsAffichables, champsSeuils, lireSeuilsSaisis } from '../logique/profil.js';
 import { sport } from '../logique/sports.js';
-import { echapperHtml, formaterDureeLongue, formaterEntier, formaterKm } from '../logique/format.js';
+import { echapperHtml, formaterDistance, formaterDureeLongue, formaterEntier, formaterKm } from '../logique/format.js';
 import {
   bandeauHorsLigne, messageErreurApi, pastilleSport, squelette, stat, boutonIcone, flecheLien, message,
-  boutonCrayon, boutonAnnuler, brancherEdition, surveillerReseau, ligneSport,
+  boutonCrayon, boutonAnnuler, brancherEdition, surveillerReseau,
 } from './composants.js';
 import { icone } from './icones.js';
 
@@ -72,7 +72,16 @@ function carteParSport(activites) {
     return '<div class="carte"><div class="etiquette-carte">Par sport</div><p class="doux">Aucune activité cette année.</p></div>';
   }
   return `<div class="carte"><div class="etiquette-carte">Par sport</div>
-    ${lignes.map((l) => ligneSport(l)).join('')}</div>`;
+    ${lignes.map((l) => {
+    const distance = formaterDistance(l.distance_m, l.sport);
+    return `<div class="ligne-semaine">${pastilleSport(l.sport)}
+      <div class="ligne-semaine-corps">
+        <div class="ligne-semaine-texte"><span>${echapperHtml(sport(l.sport).libelle)} <span class="doux">${l.pct} %</span></span>
+          <span><strong>${formaterDureeLongue(l.duree_s)}</strong></span></div>
+        <span class="barre-progression sport-${l.sport}"><span class="barre-remplie" data-pct="${l.pct}"></span></span>
+        <div class="doux petit-texte">${l.nombre} activité${l.nombre > 1 ? 's' : ''}${distance ? ' · ' + echapperHtml(distance) : ''}</div>
+      </div></div>`;
+  }).join('')}</div>`;
 }
 
 // F-53 : seuils par sport.

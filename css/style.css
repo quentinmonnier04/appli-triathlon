@@ -642,8 +642,15 @@ a.aujourdhui:active { transform: scale(0.99); }
 .retour-aujourdhui .bouton { min-height: var(--tactile); }
 .totaux-agenda { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 0; }
 .totaux-agenda .stat-valeur { font-size: 17px; white-space: normal; }
-.totaux-sports { margin-top: 14px; padding-top: 2px; border-top: 1px solid var(--filet); }
-.totaux-sports .ligne-semaine:last-child { margin-bottom: 0; }
+.totaux-sports { display: flex; overflow-x: auto; gap: 4px; list-style: none; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--filet); }
+.anneau-sport { flex: 1 0 47px; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: 11px; line-height: 1.3; text-align: center; }
+.anneau-sport strong { margin-top: 4px; font-size: 13px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.anneau-sport .doux { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anneau { position: relative; display: grid; place-items: center; width: 44px; height: 44px; color: var(--couleur-sport); }
+.anneau > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke-width: 4; }
+.anneau .icone { width: 20px; height: 20px; }
+.anneau-fond { stroke: var(--carte-2); }
+.anneau-part { stroke: var(--couleur-sport); stroke-linecap: round; }
 
 /* Grille du mois (F-30) : cases d'au moins 44 px (ENF-17) */
 .grille-agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin: 4px 0 8px; }
