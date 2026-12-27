@@ -44,7 +44,6 @@ export async function afficherBilan(conteneur, segments, params = {}) {
     <div id="etat"></div>
     <div id="bilan">${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
-  $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   const zone = $('#bilan');
 
   // La saisie en cours n'est pas écrasée par un rechargement.

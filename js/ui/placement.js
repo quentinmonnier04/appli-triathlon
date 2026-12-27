@@ -12,6 +12,7 @@ import {
   message, messageErreurApi, squelette, pastilleSport, surveillerReseau, boutonIcone, graphiqueSeance, boutonCrayon, boutonAnnuler, brancherEdition,
 } from './composants.js';
 import { JOURS } from './blocs.js';
+import { terminerVers } from './navigation.js';
 
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const entier = (v, min, max) => (/^\d+$/.test(String(v ?? '')) && Number(v) >= min && Number(v) <= max ? Number(v) : null);
@@ -31,7 +32,7 @@ async function chargerBloc(conteneur, titre, params) {
   }
   const indexBloc = entier(params.bloc, 0, (preparation.blocs?.length ?? 0) - 1);
   if (indexBloc === null) {
-    location.hash = '#/objectif';
+    terminerVers('#/objectif', zone);
     return null;
   }
   return { zone, preparation, allures, indexBloc, bloc: preparation.blocs[indexBloc] };
@@ -40,7 +41,7 @@ async function chargerBloc(conteneur, titre, params) {
 async function ecrire(zone, transformer, indexBloc) {
   try {
     await modifierPreparation((p) => ({ reglages: p.reglages, blocs: transformer(p.blocs ?? []) }));
-    location.hash = `#/objectif?bloc=${indexBloc}&voir=semaine`;
+    terminerVers(`#/objectif?bloc=${indexBloc}&voir=semaine`, zone);
   } catch (e) {
     zone.querySelector('#resultat').innerHTML = messageErreurApi(e);
   }
@@ -83,7 +84,7 @@ export async function afficherEmplacement(conteneur, segments, params = {}) {
   if (!charge || !conteneur.isConnected) return;
   const { zone, preparation, allures, indexBloc, bloc } = charge;
   const n = entier(params.n, 0, bloc.emplacements.length - 1);
-  if (n === null) { location.hash = `#/objectif?bloc=${indexBloc}&voir=semaine`; return; }
+  if (n === null) { terminerVers(`#/objectif?bloc=${indexBloc}&voir=semaine`, conteneur); return; }
   conteneur.querySelector('.entete-retour a')?.setAttribute('href', `#/objectif?bloc=${indexBloc}&voir=semaine`);
   const e = bloc.emplacements[n];
   const seance = preparation.seances.find((s) => String(s.id) === String(e.seanceId));

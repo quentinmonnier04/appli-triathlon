@@ -20,6 +20,7 @@ import { brancherBalayage, entrerParLeCote } from './balayage.js';
 import { creerDeplaceur, brancherDeplacementSemaine, brancherDeplacementMois, fermerBandeau } from './deplacement.js';
 import { lireDisponibilites, actualiserCalendriers } from '../api/disponibilites.js';
 import { lireAlluresSeuil } from '../api/profil.js';
+import { noterAdresse, ouvrir } from './navigation.js';
 
 // date = période affichée ; jour = jour choisi dans la vue mois (F-34), facultatif.
 const lien = (vue, date, jour = null) => `#/agenda?vue=${vue}&date=${date}${jour ? `&jour=${jour}` : ''}`;
@@ -118,7 +119,7 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
   function changerPeriode(sens) {
     const { top: haut, height: hauteur } = contenu.getBoundingClientRect();
     const cible = deplacerPeriode(vue, date, sens);
-    history.pushState(null, '', lien(vue, cible));
+    noterAdresse(lien(vue, cible));
     afficherAgenda(conteneur, segments, { vue, date: cible }, { sens, haut, hauteur });
   }
   brancherBalayage($('#balayage'), $('#periode-visee'), {
@@ -178,7 +179,7 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     if (vue === 'semaine') {
       brancherDeplacementSemaine(contenu, {
         lundi: debut, prevues: Object.values(parJour).flatMap((j) => j.prevues), disponibilites, allures, bulle, voisines: $('#semaines-voisines'), deplaceur,
-        ouvrirSemaine: changerPeriode, revenir: () => { location.hash = lien(vue, date); }, surFin: finGlissement,
+        ouvrirSemaine: changerPeriode, revenir: () => { ouvrir(lien(vue, date)); }, surFin: finGlissement,
       });
     } else if (vue === 'mois') brancherDeplacementMois(contenu, { parJour, bulle, deplaceur, surFin: finGlissement });
     contenu.style.minHeight = '';
@@ -216,7 +217,7 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     const caseJour = ev.target.closest('[data-jour]');
     if (!caseJour) return;
     jourChoisi = caseJour.dataset.jour;
-    history.replaceState(null, '', lien('mois', date, jourChoisi));
+    noterAdresse(lien('mois', date, jourChoisi));
     contenu.querySelectorAll('.case-agenda.choisi').forEach((c) => { c.classList.remove('choisi'); c.setAttribute('aria-pressed', 'false'); });
     caseJour.classList.add('choisi');
     caseJour.setAttribute('aria-pressed', 'true');

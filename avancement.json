@@ -16,6 +16,7 @@
     {"nom": "Glisser d'une semaine à l'autre dans l'agenda", "etat": "faite"},
     {"nom": "Copier mes disponibilités en texte", "etat": "faite"},
     {"nom": "Déplacer les séances au doigt dans l'agenda", "etat": "faite"},
+    {"nom": "Bouton retour sans boucle", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
     {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},

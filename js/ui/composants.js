@@ -46,7 +46,8 @@ export function pastilleSport(code) {
 // Bouton ou lien rond d'action de l'en-tête (retour, rafraîchir, réglages...) avec une icône SVG.
 export function boutonIcone(nom, libelle, { href = null, id = null, classe = '' } = {}) {
   const attributs = `class="icone-bouton${classe ? ' ' + classe : ''}"${id ? ` id="${id}"` : ''} aria-label="${echapperHtml(libelle)}"`;
-  return href ? `<a ${attributs} href="${href}">${icone(nom, 22)}</a>` : `<button type="button" ${attributs}>${icone(nom, 22)}</button>`;
+  const estRetour = nom === 'retour' || nom === 'fermer' ? ' data-retour' : ''; // D-76 : écran précédent, href = écran parent en secours
+  return href ? `<a ${attributs}${estRetour} href="${href}">${icone(nom, 22)}</a>` : `<button type="button" ${attributs}>${icone(nom, 22)}</button>`;
 }
 
 // Petite flèche des cartes cliquables.

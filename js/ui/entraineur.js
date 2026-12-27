@@ -30,7 +30,6 @@ export async function afficherEntraineur(conteneur) {
     <div id="etat"></div>
     <div id="entraineur">${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
-  $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   const zone = $('#entraineur');
   let donnees = null;
 

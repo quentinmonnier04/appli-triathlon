@@ -44,6 +44,7 @@ import { lireDisponibilites } from '../api/disponibilites.js';
 import { occupationsDuJour, creneauxLibres, conflits, aDesDisponibilites } from '../logique/disponibilites.js';
 import { volumeSeance_s, dureeOccupee_s } from '../logique/plan.js';
 import { bandeJour, placerBande } from './emploi-du-temps.js';
+import { terminerVers } from './navigation.js';
 
 // Message affiché après un enregistrement, quand l'écran se réaffiche en lecture (D-27).
 let messageEnAttente = '';
@@ -164,7 +165,6 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     : athleteId ? (id ? 'Séance de mon athlète' : 'Pour mon athlète') : (id ? 'Séance' : 'Programmer');
   conteneur.innerHTML = `<div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: retour })}
     <span class="titre-petit">${titreEcran}</span><span class="espace-bouton"></span></div>${squelette()}`;
-  conteneur.querySelector('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
 
   // État du formulaire : nouvelle séance, copie (F-45) ou séance existante (F-43).
   // La date de l'adresse est contrôlée avant d'être insérée dans la page (D-21).
@@ -285,7 +285,6 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (modeType) return placement ? 'Enregistrer et placer dans le bloc' : 'Enregistrer dans Mes séances';
     return faite ? 'Enregistrer la séance faite' : 'Enregistrer';
   }
-  conteneur.querySelector('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
 
   // ENF-07 : sans réseau, les boutons d'écriture sont désactivés avec le message M-04.
   function majReseau() {
@@ -709,7 +708,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
           });
           const ou = portee === 'case' ? 'dans cette case' : 'dans tout le bloc';
           messageEnAttente = message('succes', 'Variante "' + variante.titre + '" enregistrée dans Mes séances et placée ' + ou + '.'); // message() échappe
-          location.replace(`#/seance-type/${encodeURIComponent(variante.id)}?bloc=${caseBloc.index}&n=${caseBloc.n}`);
+          terminerVers(`#/seance-type/${encodeURIComponent(variante.id)}?bloc=${caseBloc.index}&n=${caseBloc.n}`, conteneur);
           return;
         }
         const enregistree = await enregistrerSeanceBibliotheque({ ...seance, id });
@@ -720,12 +719,12 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
               ? ajouterEmplacement(p.blocs, placement.bloc, { seanceId: enregistree.id, jour: placement.jour, heure: placement.heure })
               : p.blocs ?? [],
           }));
-          location.hash = `#/objectif?bloc=${placement.bloc}&voir=semaine`;
+          terminerVers(`#/objectif?bloc=${placement.bloc}&voir=semaine`, conteneur);
           return;
         }
         messageEnAttente = message('succes', 'Séance enregistrée dans Mes séances.');
         if (id) afficherProgrammer(conteneur, segments, params);
-        else location.replace(`#/seance-type/${encodeURIComponent(enregistree.id)}${suffixe}`);
+        else terminerVers(`#/seance-type/${encodeURIComponent(enregistree.id)}${suffixe}`, conteneur);
         return;
       }
       const enregistree = id ? await modifierSeance(id, seance, athleteId) : await creerSeance(seance, athleteId);
@@ -733,7 +732,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         ? 'Séance enregistrée dans son calendrier. Elle partira sur sa montre.'
         : estSeanceExercices(seance) || seance.sport === 'REPOS' ? 'Séance enregistrée dans ton calendrier.' : 'Séance enregistrée. Elle partira sur ta montre.');
       if (id) afficherProgrammer(conteneur, segments, params);
-      else location.replace(`#/seance/${encodeURIComponent(enregistree.id)}${suffixeAthlete}`);
+      else terminerVers(`#/seance/${encodeURIComponent(enregistree.id)}${suffixeAthlete}`, conteneur);
     } catch (e) {
       $('#resultat').innerHTML = messageErreurApi(e);
       bouton.disabled = !navigator.onLine;
@@ -745,7 +744,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   async function enregistrerFaite(seance) {
     try {
       const r = await creerSeanceFaite(seance, { externalId, prevueId, dejaTente });
-      location.replace(`#/activite/${encodeURIComponent(r.id)}?ajoutee=${r.complete ? '1' : 'partiel'}`);
+      terminerVers(`#/activite/${encodeURIComponent(r.id)}?ajoutee=${r.complete ? '1' : 'partiel'}`, conteneur);
     } catch (e) {
       dejaTente = true;
       if (!form.isConnected) return;
@@ -772,7 +771,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (!confirm(`Supprimer cette séance de Mes séances ?${blocs}`)) return;
       try {
         await supprimerSeanceBibliotheque(id);
-        location.hash = ecranType;
+        terminerVers(ecranType, conteneur);
       } catch (e) {
         $('#resultat').innerHTML = messageErreurApi(e);
       }
@@ -785,7 +784,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (!date) return;
       try {
         await deplacerSeance(id, date, etat.heure, athleteId); // F-44 : même heure
-        location.hash = athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${date}`;
+        terminerVers(athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${date}`, conteneur);
       } catch (e) {
         $('#resultat').innerHTML = messageErreurApi(e);
       }
@@ -795,7 +794,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (!confirm(athleteId ? 'Supprimer cette séance de son calendrier ?' : MESSAGES['M-05'])) return;
       try {
         await supprimerSeance(id, athleteId);
-        location.hash = athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${etat.date}`;
+        terminerVers(athleteId ? ecranCoach : `#/agenda?vue=semaine&date=${encodeURIComponent(etat.date)}`, conteneur);
       } catch (e) {
         $('#resultat').innerHTML = messageErreurApi(e);
       }

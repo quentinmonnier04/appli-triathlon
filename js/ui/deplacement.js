@@ -39,7 +39,7 @@ function afficherBandeau(texte, actions = [], { duree_ms = 7000, erreur = false 
   document.body.append(bandeau);
   if (duree_ms) minuterie = setTimeout(fermerBandeau, duree_ms);
 }
-window.addEventListener('hashchange', fermerBandeau); // un autre écran s'ouvre
+document.addEventListener('ecran-change', fermerBandeau); // un autre écran s'ouvre
 
 // --- Envoi ---
 

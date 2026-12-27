@@ -114,7 +114,6 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
       <p class="doux petit-texte">Un fichier est lu sur ton appareil et n'est envoyé nulle part. Il ne se met pas à jour tout seul : réimporte-le quand ton emploi du temps change.</p></div>`;
 
   const $ = (sel) => conteneur.querySelector(sel);
-  $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   
 
   // F-150, F-158 : horaires.

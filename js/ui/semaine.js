@@ -9,6 +9,7 @@ import { ajouterJours, libelleJourCourt } from '../logique/dates.js';
 import { echapperHtml } from '../logique/format.js';
 import { message, flecheLien } from './composants.js';
 import { icone, iconeSport } from './icones.js';
+import { ouvrir } from './navigation.js';
 
 function lienElement(x) {
   if (x.objectif) return '#/objectif';
@@ -77,6 +78,6 @@ export function brancherGrilleSemaine(zone) {
   corps.querySelectorAll('.grille-jour').forEach((colonne) => colonne.addEventListener('click', (ev) => {
     if (ev.target !== colonne) return; // une séance a été touchée (les créneaux occupés laissent passer le toucher)
     const y = ev.clientY - colonne.getBoundingClientRect().top;
-    location.hash = `#/seance/nouvelle?date=${colonne.dataset.date}&heure=${heureDepuisPosition(y)}`;
+    ouvrir(`#/seance/nouvelle?date=${encodeURIComponent(colonne.dataset.date)}&heure=${heureDepuisPosition(y)}`);
   }));
 }

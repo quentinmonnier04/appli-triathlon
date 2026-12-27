@@ -14,6 +14,7 @@ import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { echapperHtml } from '../logique/format.js';
 import { VERSION_APP } from '../version.js';
 import { message, messageErreurApi, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition, flecheLien } from './composants.js';
+import { terminerVers } from './navigation.js';
 
 export async function afficherReglages(conteneur) {
   const { athleteId, cleEnregistree } = await lireIdentifiantsAffichables();
@@ -161,6 +162,6 @@ export async function afficherReglages(conteneur) {
     await seDeconnecter();
     appliquerTheme('auto'); // les réglages de l'appareil sont effacés, thème compris
     document.dispatchEvent(new CustomEvent('connexion-changee'));
-    location.hash = '#/bienvenue';
+    terminerVers('#/bienvenue');
   });
 }

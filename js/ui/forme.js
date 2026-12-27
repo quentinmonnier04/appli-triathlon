@@ -90,7 +90,6 @@ export async function afficherForme(conteneur, segments, params = {}) {
     <div id="etat"></div>
     <div id="forme">${squelette()}${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
-  $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   const zone = $('#forme');
   let donnees = null;
 

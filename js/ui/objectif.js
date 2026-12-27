@@ -28,6 +28,7 @@ import { semainesReelles } from './emploi-du-temps.js';
 import { lireDisponibilites } from '../api/disponibilites.js';
 import { sectionPlan, brancherPlan } from './plan-global.js';
 import { repartition, bilanRepartition } from '../logique/repartition.js';
+import { noterAdresse } from './navigation.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const libelleSport = (code) => ({ ENCHAINEMENT: 'Triathlon', AUTRE: 'Sans course' })[code] ?? sport(code).libelle;
@@ -193,7 +194,6 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     <span class="titre-petit">Objectif et plan</span><span class="espace-bouton"></span></div>
     <div id="ecran-objectif">${squelette()}${squelette()}</div>`;
   const zone = conteneur.querySelector('#ecran-objectif');
-  // D-28 : le retour mène toujours à l'accueil (l'historique peut contenir l'éditeur et les écrans du bloc).
 
   let objectif;
   let lue;
@@ -286,7 +286,7 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   const recharger = async (texte, bloc = indexBloc, ou = 'haut') => {
     messageEnAttente = { ou, html: message('succes', texte) };
     const defilement = window.scrollY;
-    history.replaceState(null, '', `#/objectif?bloc=${bloc}`);
+    noterAdresse(`#/objectif?bloc=${bloc}`);
     await afficherObjectif(conteneur, segments, { bloc: String(bloc) });
     if (ou === 'haut') window.scrollTo(0, 0);
     else if (ou === 'bloc' && bloc !== indexBloc) conteneur.querySelector('#carte-bloc')?.scrollIntoView({ block: 'start' });

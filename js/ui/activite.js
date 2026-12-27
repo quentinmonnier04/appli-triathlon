@@ -37,6 +37,7 @@ import {
   ONGLETS, rendreOnglets, rendreResume, famillesZones, rendreZones, rendreIntervalles, rendreTop, afficherChronologie,
   rendreCourbe, rendreHistogramme, rendreMemeParcours,
 } from './analyse.js';
+import { noterAdresse, terminerVers } from './navigation.js';
 
 const enteteRetour = `<div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: '#/activites' })}
   <span class="titre-petit">Activité</span><span class="espace-bouton"></span></div>`;
@@ -91,10 +92,6 @@ export async function afficherActivite(conteneur, segments, params = {}) {
     <div class="panneau" data-panneau="zones" hidden></div>
     <div class="panneau" data-panneau="intervalles" hidden></div>
     <div class="panneau" data-panneau="courbe" hidden></div>`;
-  // Retour à l'écran précédent (fil, agenda ou accueil) ; sans historique, retour au fil.
-  conteneur.querySelector('.entete a').addEventListener('click', (ev) => {
-    if (history.length > 1) { ev.preventDefault(); history.back(); }
-  });
 
   // Saisie du ressenti (F-60, F-61) : elle n'est pas écrasée par un rechargement si l'utilisateur l'a modifiée.
   let saisie = null;
@@ -192,7 +189,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
 
   function changerOnglet(code) {
     onglet = code;
-    history.replaceState(null, '', `#/activite/${encodeURIComponent(id)}${code === 'resume' ? '' : `?onglet=${code}`}`);
+    noterAdresse(`#/activite/${encodeURIComponent(id)}${code === 'resume' ? '' : `?onglet=${code}`}`);
     conteneur.querySelectorAll('.onglets-activite [data-onglet]').forEach((b) => {
       const actif = b.dataset.onglet === code;
       b.classList.toggle('actif', actif);
@@ -418,7 +415,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
       bouton.disabled = true;
       try {
         await supprimerSeanceFaite(id);
-        location.replace('#/activites');
+        terminerVers('#/activites', conteneur);
       } catch (e) {
         z.querySelector('#resultat-suppression').innerHTML = messageErreurApi(e);
         bouton.disabled = !navigator.onLine;

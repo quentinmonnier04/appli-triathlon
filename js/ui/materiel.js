@@ -15,6 +15,7 @@ import {
   message, messageErreurApi, squelette, boutonIcone, bandeauHorsLigne, surveillerReseau, boutonCrayon, boutonAnnuler, brancherEdition,
 } from './composants.js';
 import { iconeSport } from './icones.js';
+import { terminerVers } from './navigation.js';
 
 const sportDuType = (type) => TYPES_PRINCIPAUX.find((t) => t.type === type)?.sport ?? 'AUTRE';
 
@@ -182,7 +183,7 @@ async function afficherUnMateriel(conteneur, id) {
     zone.innerHTML = messageErreurApi(e);
     return;
   }
-  if (!m) { location.hash = '#/materiel'; return; }
+  if (!m) { terminerVers('#/materiel', conteneur); return; }
   const limite = m.usure.limite_km ?? '';
   const parents = m.parents?.map((v) => v.id) ?? null; // null : matériel principal
   const choixVelos = parents && velos.length > 1; // F-133
@@ -231,7 +232,7 @@ async function afficherUnMateriel(conteneur, id) {
     if (!confirm(`Retirer « ${m.nom || libelleType(m.type)} » ? Il n'apparaîtra plus dans la liste ; ses séances restent.`)) return; // texte, pas du HTML
     try {
       await modifierMateriel(m.id, { retirer: true });
-      location.hash = '#/materiel';
+      terminerVers('#/materiel', conteneur);
     } catch (e) { form.querySelector('.erreurs').innerHTML = messageErreurApi(e); }
   });
 }

@@ -97,7 +97,6 @@ export async function afficherCoach(conteneur, segments, params = {}) {
     <div id="etat"></div>
     <div id="coach">${squelette()}${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
-  $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   const zone = $('#coach');
   let athletes = null;
   let athlete = null;

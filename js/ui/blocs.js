@@ -19,6 +19,7 @@ import { message, pastilleSport, groupeChoix, brancherChoix, brancherEdition } f
 import { icone, iconeSport } from './icones.js';
 import { brancherSeanceGlissee } from './seance-glissee.js';
 import { sectionEmploiDuTemps, brancherEmploiDuTemps } from './emploi-du-temps.js';
+import { ouvrir } from './navigation.js';
 
 export const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
@@ -207,7 +208,7 @@ export function brancherGrille(zone) {
     colonne.addEventListener('click', (ev) => {
       if (ev.target !== colonne) return; // une séance a été touchée
       const y = ev.clientY - colonne.getBoundingClientRect().top;
-      location.hash = `#/placer?bloc=${corps.dataset.bloc}&jour=${colonne.dataset.jour}&heure=${heureDepuisPosition(y)}`;
+      ouvrir(`#/placer?bloc=${corps.dataset.bloc}&jour=${colonne.dataset.jour}&heure=${heureDepuisPosition(y)}`);
     });
   });
 }
