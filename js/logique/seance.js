@@ -157,6 +157,26 @@ export function lireDureeSaisie(texte) {
   return null;
 }
 
+// Distance saisie -> mètres ; null si vide, NaN si illisible. Natation en mètres, autres sports en km ; "1 500", "1500 m",
+// "1,5 km" acceptés ; en natation, un nombre à virgule est en km (personne ne nage 1,5 m).
+export function lireDistanceSaisie(texte, sportCode) {
+  const t = String(texte ?? '').replace(/\s+/g, '').replace(',', '.').toLowerCase();
+  if (!t) return null;
+  const m = t.match(/^(\d+(?:\.\d+)?)(km|m)?$/);
+  if (!m) return NaN;
+  const unite = m[2] ?? (sportCode === 'NATATION' && !m[1].includes('.') ? 'm' : 'km');
+  return Math.round(Number(m[1]) * (unite === 'km' ? 1000 : 1));
+}
+
+// F-43, D-77 : ce que j'ai changé dans une séance simple et qu'Intervals.icu n'a pas repris ('distance', 'duree'). Quand la description contient
+// des étapes ("- 1000mtr Z2"), il recalcule les totaux avec elles et ignore les champs.
+export function totauxRecalcules(voulue, enregistree, origine = {}) {
+  if (voulue.blocs?.length || voulue.sport === 'REPOS') return [];
+  const perdu = (champ, tolerance) => [enregistree, origine]
+    .every((autre) => Math.abs((voulue[champ] || 0) - (autre[champ] || 0)) > tolerance);
+  return [perdu('distance_m', 1) && 'distance', perdu('duree_s', 59) && 'duree'].filter(Boolean);
+}
+
 // Durée d'une étape saisie en m:ss ou minutes seules -> secondes, ou null.
 export function lireDureeEtape(texte) {
   const t = String(texte ?? '').replace(/\s+/g, '');

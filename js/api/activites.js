@@ -3,7 +3,7 @@
 //   GET /api/v1/athlete/{id}/activities  (oldest obligatoire, newest, limit, fields) -> Activity[] du plus récent au plus ancien
 //   GET /api/v1/activity/{id}                                                     -> Activity
 //   GET /api/v1/activity/{id}/intervals                                           -> IntervalsDTO (icu_intervals)
-//   PUT /api/v1/activity/{id}   (corps Activity, champs icu_rpe, feel, description)  -> Activity  (L6)
+//   PUT /api/v1/activity/{id}   (corps Activity, champs icu_rpe, feel, description)  -> Activity  (L6 ; séance faite, F-165)
 //   POST /api/v1/athlete/{id}/activities/manual (corps Activity)                   -> Activity  (F-165)
 //   DELETE /api/v1/activity/{id}                                                  -> ActivityId  (F-165)
 //   GET /api/v1/activity/{id}/map                                                 -> MapData (latlngs, bounds)  (L7)
@@ -17,7 +17,7 @@ import { fusionnerActivites, estPerime as estPerimeLocal } from '../logique/acti
 import { effortsAChercher, barresHistogramme } from '../logique/analyse.js';
 import { courbeDeLActivite } from '../logique/performances.js';
 import { decouperSegments, alleger } from '../logique/carte.js';
-import { separerExercices, assemblerDescription, versActivite, champsACompleter, PREFIXE_FAITE } from '../logique/seance-faite.js';
+import { separerExercices, assemblerDescription, versActivite, champsACompleter, versModification, champsNonGardes, PREFIXE_FAITE } from '../logique/seance-faite.js';
 
 // Nombre d'activités par page du fil (F-10).
 export const TAILLE_PAGE = 20;
@@ -27,7 +27,7 @@ export const TAILLE_PAGE = 20;
 export const CHAMPS_FIL = [
   'id', 'start_date_local', 'type', 'name', 'moving_time', 'elapsed_time', 'distance', 'icu_distance',
   'total_elevation_gain', 'icu_training_load', 'icu_rpe', 'stream_types',
-  'paired_event_id',
+  'paired_event_id', 'source', 'external_id', // séance saisie à la main (D-77)
 ];
 
 // Nombre de points gardés : carte du détail (F-70) et aperçu du fil (F-71).
@@ -62,6 +62,7 @@ export function convertirActivite(brut) {
     blocs, // exercices de renfo écrits dans la description, ou null (F-165)
     seance_prevue_id: brut.paired_event_id ? String(brut.paired_event_id) : null,
     saisie_main: String(brut.external_id ?? '').startsWith(PREFIXE_FAITE), // ajoutée depuis l'appli : supprimable
+    modifiable: brut.source === 'MANUAL' || String(brut.external_id ?? '').startsWith(PREFIXE_FAITE), // saisie à la main (D-77)
     a_gps: Array.isArray(brut.stream_types) && brut.stream_types.includes('latlng'),
     zones_fc: ou(brut.icu_hr_zone_times),
     zones_puissance: ou(brut.icu_zone_times),
@@ -223,11 +224,26 @@ export async function creerSeanceFaite(s, { externalId, prevueId = null, dejaTen
   return { id: brut.id, complete: !manquants };
 }
 
+// Modifie une séance faite saisie à la main (F-165, D-77). activite : telle qu'elle était à l'ouverture de l'éditeur.
+// Renvoie les noms des champs qu'Intervals.icu n'a pas gardés ([] si tout est enregistré).
+export async function modifierSeanceFaite(activite, s) {
+  const corps = versModification(s, activite);
+  if (!Object.keys(corps).length) return [];
+  const brut = await requeteAuthentifiee(`/activity/${encodeURIComponent(activite.id)}`, null, { methode: 'PUT', corps });
+  await oublierActivite(activite.id);
+  return champsNonGardes(corps, brut);
+}
+
+// Activité modifiée ou supprimée : ce qui en est gardé sur l'appareil est à recharger.
+async function oublierActivite(id) {
+  for (const p of ['activite:', 'charge:', 'resume:']) await supprimerCachePrefixe(`${p}${id}`);
+  await invaliderListes();
+}
+
 // Supprime une activité ajoutée depuis l'appli (après confirmation, 0.3), et ce qui en est gardé sur l'appareil.
 export async function supprimerSeanceFaite(id) {
   await requeteAuthentifiee(`/activity/${encodeURIComponent(id)}`, null, { methode: 'DELETE' });
-  for (const p of ['activite:', 'charge:', 'resume:']) await supprimerCachePrefixe(`${p}${id}`);
-  await invaliderListes();
+  await oublierActivite(id);
 }
 
 // Activité rattachée à une séance prévue, cherchée du jour prévu à aujourd'hui (14 jours au plus) ; null sinon.

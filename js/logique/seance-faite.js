@@ -3,7 +3,7 @@
 // le commentaire libre (F-61). Les deux sont séparés à la lecture : modifier le commentaire garde les exercices.
 
 import { blocExercicesVersTexte, texteVersBlocExercices, estSeanceExercices } from './renforcement.js';
-import { dureeTotaleBlocs, sportVersType } from './seance.js';
+import { dureeTotaleBlocs, sportVersType, formaterDureeChamp } from './seance.js';
 import { ECHELLE_RPE } from './ressenti.js';
 
 // Étiquette (external_id) des activités créées par l'appli : les seules que l'appli propose de supprimer.
@@ -65,9 +65,49 @@ export function versActivite(s, { externalId, prevueId = null }) {
 
 // Champs envoyés mais absents de l'activité créée : à renvoyer par une modification. null si tout est là.
 export function champsACompleter(corps, brut) {
-  const manquants = ['description', 'icu_rpe', 'paired_event_id']
+  const manquants = ['description', 'icu_rpe', 'paired_event_id', 'distance']
     .filter((c) => corps[c] && String(brut?.[c] ?? '').trim() !== String(corps[c]).trim());
   return manquants.length ? Object.fromEntries(manquants.map((c) => [c, corps[c]])) : null;
+}
+
+// --- Modifier une séance faite (F-165, D-77) ---
+
+// Activite -> état de l'éditeur. Exercices : la durée est la durée réelle et le commentaire a son propre champ.
+export function versEditeur(a) {
+  const exercices = Boolean(a.blocs?.length);
+  return {
+    date: a.date, heure: a.heure, sport: a.sport, titre: a.titre, blocs: a.blocs ?? [], rpe: a.rpe,
+    duree_s: exercices ? null : a.duree_s, duree_reelle_s: exercices ? a.duree_s : null,
+    distance_m: exercices ? null : a.distance_m,
+    description: exercices ? '' : a.commentaire ?? '', commentaire: exercices ? a.commentaire ?? '' : '',
+  };
+}
+
+// Seulement les champs changés, au format Activity ; un champ vidé part à null. {} si rien n'a changé. La durée se saisit
+// à la minute : une durée affichée pareil garde ses secondes.
+export function versModification(s, activite) {
+  const avant = versActivite(versEditeur(activite), {});
+  const apres = versActivite(s, {});
+  const corps = {};
+  for (const c of ['start_date_local', 'type', 'name', 'description']) if (apres[c] !== avant[c]) corps[c] = apres[c];
+  if (formaterDureeChamp(apres.moving_time) !== formaterDureeChamp(avant.moving_time)) {
+    corps.moving_time = apres.moving_time;
+    corps.elapsed_time = apres.moving_time;
+  }
+  if (Math.round(apres.distance ?? 0) !== Math.round(avant.distance ?? 0)) corps.distance = apres.distance ?? null;
+  if ((apres.icu_rpe ?? null) !== (avant.icu_rpe ?? null)) corps.icu_rpe = apres.icu_rpe ?? null;
+  return corps;
+}
+
+// Noms des champs envoyés que la réponse d'Intervals.icu ne contient pas : l'écran le dit au lieu d'annoncer un succès.
+const LIBELLES = {
+  start_date_local: "la date ou l'heure", type: 'le sport', name: 'le titre', description: 'le commentaire ou les exercices',
+  moving_time: 'la durée', distance: 'la distance', icu_rpe: "l'effort",
+};
+export function champsNonGardes(corps, brut) {
+  const nombre = (v) => Math.round(Number(v ?? 0));
+  return Object.keys(LIBELLES).filter((c) => c in corps && (typeof corps[c] === 'string'
+    ? String(brut?.[c] ?? '').trim() !== corps[c].trim() : nombre(brut?.[c]) !== nombre(corps[c]))).map((c) => LIBELLES[c]);
 }
 
 // Séances prévues, avec faite = true pour celles auxquelles une activité est rattachée.

@@ -76,6 +76,13 @@ export function versEvenement(s) {
   return corps;
 }
 
+// Corps d'une modification (F-43) : une durée ou une distance effacée part à null, sinon Intervals.icu garderait l'ancienne.
+export function corpsModification(s) {
+  const corps = versEvenement(s);
+  if (s.sport === 'REPOS' || s.blocs?.length) return corps;
+  return { ...corps, moving_time: s.duree_s || null, distance: s.distance_m || null };
+}
+
 // Début du chemin : mon calendrier ("0" = propriétaire de la clé) ou celui d'un athlète que je coache (F-144, D-52).
 // athleteId est vérifié par l'écran (idAthleteValide) et encodé ici.
 export function cheminAthlete(athleteId = null) {
@@ -121,7 +128,7 @@ export async function creerSeance(s, athleteId = null) {
 
 // Modification (F-43).
 export async function modifierSeance(id, s, athleteId = null) {
-  const brut = await requeteAuthentifiee(chemin(id, athleteId), null, { methode: 'PUT', corps: versEvenement(s) });
+  const brut = await requeteAuthentifiee(chemin(id, athleteId), null, { methode: 'PUT', corps: corpsModification(s) });
   await invaliderCaches();
   return convertirSeancePrevue(brut);
 }

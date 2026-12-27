@@ -279,6 +279,8 @@ export async function lireSeanceBibliotheque(id) {
 // Création ou modification d'une séance de la bibliothèque ; renvoie la séance enregistrée.
 export async function enregistrerSeanceBibliotheque(s) {
   const corps = versSeanceBibliotheque(s, await dossierId(Boolean(s.id)));
+  // Une durée ou une distance effacée part à null, sinon Intervals.icu garderait l'ancienne (D-77).
+  if (s.id && s.sport !== 'REPOS' && !s.blocs?.length) Object.assign(corps, { moving_time: s.duree_s || null, distance: s.distance_m || null });
   const brut = s.id
     ? await requeteAuthentifiee(`/athlete/0/workouts/${encodeURIComponent(s.id)}`, null, { methode: 'PUT', corps })
     : await requeteAuthentifiee('/athlete/0/workouts', null, { methode: 'POST', corps });

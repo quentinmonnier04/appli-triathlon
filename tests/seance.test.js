@@ -152,3 +152,21 @@ test('F-137 : consignes gardées avec les étapes, sans créer d\'étape ni de r
   assert.deepEqual(texteVersContenu('Warmup\n- 20m 60%\n\nConsignes : x'), { blocs: null, description: 'Warmup\n- 20m 60%\n\nConsignes : x' });
   assert.deepEqual(texteVersContenu(''), { blocs: null, description: null });
 });
+
+test('distance saisie : mètres en natation, km ailleurs, unité acceptée (D-77)', async () => {
+  const { lireDistanceSaisie } = await import('../js/logique/seance.js');
+  for (const t of ['1500', '1 500', '1500 m', '1,5', '1.5km']) assert.equal(lireDistanceSaisie(t, 'NATATION'), 1500, t);
+  assert.equal(lireDistanceSaisie('8,25', 'CAP'), 8250);
+  assert.equal(lireDistanceSaisie('400 m', 'CAP'), 400);
+  assert.equal(lireDistanceSaisie(' ', 'CAP'), null);
+  assert.ok(Number.isNaN(lireDistanceSaisie('abc', 'CAP')));
+});
+
+test('totaux recalculés avec les étapes de la description : signalés seulement si je les ai changés (D-77)', async () => {
+  const { totauxRecalcules } = await import('../js/logique/seance.js');
+  const avant = { distance_m: 1000, duree_s: 1200 };
+  assert.deepEqual(totauxRecalcules({ distance_m: 1800, duree_s: 1200 }, avant, avant), ['distance']);
+  assert.deepEqual(totauxRecalcules({ distance_m: 1800, duree_s: 1200 }, { distance_m: 1800, duree_s: 1200 }, avant), []);
+  assert.deepEqual(totauxRecalcules(avant, { distance_m: 1800, duree_s: 2000 }, avant), []);
+  assert.deepEqual(totauxRecalcules({ distance_m: null, duree_s: null }, avant), []);
+});

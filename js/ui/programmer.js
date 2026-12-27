@@ -5,12 +5,12 @@
 // L8 : le même éditeur sert aux séances de la semaine type (F-81) : #/seance-type/nouvelle?jour=N&heure=hh:mm et #/seance-type/{id}.
 // Heure facultative pour toutes les séances (F-40, F-81).
 // F-165, D-65 : une nouvelle séance est "à faire" ou "déjà faite" (#/seance/nouvelle?faite=1, &depuis=ID pour une séance prévue) ;
-// une séance faite devient une activité.
+// une séance faite devient une activité. D-77 : #/seance/nouvelle?activite=ID (vérifié) modifie une séance faite saisie à la main.
 // LCO (F-144, D-52) : ?athlete=ID (vérifié) écrit dans le calendrier d'un athlète que je coache ; retour à l'écran Coach.
 
 import { lireSeance, creerSeance, modifierSeance, deplacerSeance, supprimerSeance } from '../api/evenements.js';
-import { creerSeanceFaite, activiteDeLaSeance } from '../api/activites.js';
-import { validerSeanceFaite, externalIdFaite } from '../logique/seance-faite.js';
+import { creerSeanceFaite, modifierSeanceFaite, rafraichirDetail, activiteDeLaSeance } from '../api/activites.js';
+import { validerSeanceFaite, externalIdFaite, versEditeur } from '../logique/seance-faite.js';
 import { ECHELLE_RPE, libelleEchelle } from '../logique/ressenti.js';
 import { listerModeles } from '../api/bibliotheque.js';
 import {
@@ -20,7 +20,7 @@ import {
 import { ajouterEmplacement, utilisationsSeance } from '../logique/blocs.js';
 import {
   TYPES_BLOC, CIBLES, cibleParDefaut, contenuVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
-  lireDureeSaisie, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp, DUREE_CHAMP_VIDE,
+  lireDureeSaisie, lireDistanceSaisie, totauxRecalcules, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp, DUREE_CHAMP_VIDE,
 } from '../logique/seance.js';
 import {
   EXERCICES_COURANTS, estSeanceExercices, exerciceVide, blocExercicesVide, estBlocExercices, normaliserBloc, lireDureeExercice, lireCharge,
@@ -30,7 +30,7 @@ import { lireMesSports } from '../api/session.js';
 import { sport, SPORTS_CHOIX } from '../logique/sports.js';
 import { jourISO, dateParametre, ajouterJours } from '../logique/dates.js';
 import { MESSAGES } from '../logique/messages.js';
-import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
+import { echapperHtml, formaterDureeLongue, formaterDistance } from '../logique/format.js';
 import {
   message, messageErreurApi, squelette, graphiqueSeance, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition, listeExercices,
   groupeChoix, brancherChoix,
@@ -160,7 +160,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   const athleteId = modeType ? null : idAthleteValide(params.athlete); // F-144
   const suffixeAthlete = athleteId ? `?athlete=${encodeURIComponent(athleteId)}` : '';
   const ecranCoach = `#/coach${suffixeAthlete}`;
-  const retour = modeType ? ecranType : (athleteId ? ecranCoach : '#/agenda');
+  const activiteId = !modeType && !id && !athleteId && /^i?\d+$/.test(params.activite ?? '') ? params.activite : null; // D-77
+  const retour = modeType ? ecranType : activiteId ? `#/activite/${activiteId}` : (athleteId ? ecranCoach : '#/agenda');
   const titreEcran = modeType ? (id ? 'Mes séances' : 'Nouvelle séance')
     : athleteId ? (id ? 'Séance de mon athlète' : 'Pour mon athlète') : (id ? 'Séance' : 'Programmer');
   conteneur.innerHTML = `<div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: retour })}
@@ -180,8 +181,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   // tant que l'utilisateur n'a pas choisi lui-même.
   const aujourdhui = jourISO();
   const peutEtreFaite = !modeType && !id && !athleteId;
-  let modeChoisi = params.faite === '1';
+  let modeChoisi = params.faite === '1' || Boolean(activiteId);
   let faite = peutEtreFaite && (modeChoisi || etat.date < aujourdhui);
+  let activiteFaite = null; // séance faite en cours de modification (D-77)
   let prevueId = null; // séance prévue que l'on déclare faite
   const externalId = externalIdFaite(etat.date);
   let dejaTente = false;
@@ -198,7 +200,12 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   try {
     const preparation = modeType ? await lirePreparation() : null;
     if (modeType) banque = (preparation.seances ?? []).filter((x) => !x.retiree);
-    const source = id ?? (modeType ? null : params.depuis);
+    if (activiteId) {
+      activiteFaite = (await rafraichirDetail(activiteId)).activite;
+      etat = { ...etat, ...versEditeur(activiteFaite) };
+      structuree = etat.blocs.length > 0;
+    }
+    const source = activiteId ? null : id ?? (modeType ? null : params.depuis);
     if (source) {
       const s = modeType ? await lireSeanceBibliotheque(source) : await lireSeance(source, athleteId);
       if (modeType) {
@@ -231,18 +238,19 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   }
   if (!conteneur.isConnected) return;
 
+  const origine = { distance_m: etat.distance_m, duree_s: etat.duree_s }; // avant modification (D-77)
   const sportAffiche = (c) => c === 'REPOS' || c === etat.sport || mesSports.includes(c); // F-163
   // Une séance de renfo neuve commence par ses exercices (F-160).
-  if (!id && etat.sport === 'RENFO' && !etat.blocs.length && !etat.description) { structuree = true; etat.blocs = [blocExercicesVide()]; }
+  if (!id && !activiteId && etat.sport === 'RENFO' && !etat.blocs.length && !etat.description) { structuree = true; etat.blocs = [blocExercicesVide()]; }
 
   // D-27 : une séance déjà enregistrée s'ouvre en lecture ; le crayon (en-tête) ouvre la modification.
   conteneur.innerHTML = `
     <div class="entete entete-retour">${boutonIcone('retour', 'Retour', { href: retour })}
       <span class="titre-petit">${titreEcran}</span><span class="espace-bouton">${id ? boutonCrayon('Modifier la séance') : ''}</span></div>
-    <div id="hors-ligne"></div>${messageEnAttente}
+    <div id="hors-ligne"></div>${messageEnAttente}<div id="info-faite"></div>
     <form id="formulaire" novalidate>
       <fieldset class="champs-formulaire">
-      ${peutEtreFaite && !prevueId ? `<div class="bascule large" role="group" aria-label="Séance à faire ou déjà faite">
+      ${peutEtreFaite && !prevueId && !activiteId ? `<div class="bascule large" role="group" aria-label="Séance à faire ou déjà faite">
         <button type="button" data-faite="non">À faire</button><button type="button" data-faite="oui">Déjà faite</button></div>` : ''}
       <div class="carte">
         <div class="champ"><span class="etiquette-champ">Sport</span>
@@ -281,7 +289,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   const form = $('#formulaire');
   const allures = await lireAlluresSeuil(); // étapes en distance du graphique (F-41)
   function libelleEnregistrer() {
-    if (id) return 'Enregistrer les modifications';
+    if (id || activiteId) return 'Enregistrer les modifications';
     if (modeType) return placement ? 'Enregistrer et placer dans le bloc' : 'Enregistrer dans Mes séances';
     return faite ? 'Enregistrer la séance faite' : 'Enregistrer';
   }
@@ -348,7 +356,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   // F-165 : ce qui change entre une séance à faire et une séance faite.
   function majMode() {
     if (!peutEtreFaite) return;
-    conteneur.querySelector('.titre-petit').textContent = faite ? 'Séance faite' : 'Programmer';
+    conteneur.querySelector('.titre-petit').textContent = activiteId ? 'Modifier la séance' : faite ? 'Séance faite' : 'Programmer';
     form.querySelectorAll('[data-faite]').forEach((b) => {
       const actif = (b.dataset.faite === 'oui') === faite;
       b.classList.toggle('actif', actif);
@@ -515,8 +523,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if ($('#commentaire')) etat.commentaire = $('#commentaire').value;
     if ($('#duree')) etat.duree_s = $('#duree').value.trim() ? (lireDureeSaisie($('#duree').value) ?? -1) || null : null;
     if ($('#distance')) {
-      const t = $('#distance').value.trim().replace(',', '.');
-      etat.distance_m = !t ? null : /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t) * (etat.sport === 'NATATION' ? 1 : 1000)) : -1;
+      const metres = lireDistanceSaisie($('#distance').value, etat.sport);
+      etat.distance_m = Number.isNaN(metres) ? -1 : metres;
     }
   }
 
@@ -722,13 +730,13 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
           terminerVers(`#/objectif?bloc=${placement.bloc}&voir=semaine`, conteneur);
           return;
         }
-        messageEnAttente = message('succes', 'Séance enregistrée dans Mes séances.');
+        messageEnAttente = messageRecalcul(seance, enregistree) || message('succes', 'Séance enregistrée dans Mes séances.');
         if (id) afficherProgrammer(conteneur, segments, params);
         else terminerVers(`#/seance-type/${encodeURIComponent(enregistree.id)}${suffixe}`, conteneur);
         return;
       }
       const enregistree = id ? await modifierSeance(id, seance, athleteId) : await creerSeance(seance, athleteId);
-      messageEnAttente = message('succes', athleteId
+      messageEnAttente = messageRecalcul(seance, enregistree) || message('succes', athleteId
         ? 'Séance enregistrée dans son calendrier. Elle partira sur sa montre.'
         : estSeanceExercices(seance) || seance.sport === 'REPOS' ? 'Séance enregistrée dans ton calendrier.' : 'Séance enregistrée. Elle partira sur ta montre.');
       if (id) afficherProgrammer(conteneur, segments, params);
@@ -740,9 +748,29 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
   }
 
+  // F-43, D-77 : distance ou durée recalculée avec les étapes de la description : le dire au lieu d'annoncer un succès.
+  function messageRecalcul(voulue, enregistree) {
+    const champs = totauxRecalcules(voulue, enregistree, origine);
+    if (!champs.length) return '';
+    const reste = champs.map((c) => (c === 'distance'
+      ? `la distance reste à ${formaterDistance(enregistree.distance_m, voulue.sport) || '0'}`
+      : `la durée reste à ${formaterDureeLongue(enregistree.duree_s ?? 0)}`)).join(' et ');
+    return message('info', `Séance enregistrée, mais ${reste}. Si la description contient des étapes (lignes qui commencent par "-"), change-les : le total est calculé avec elles.`);
+  }
+
   // F-165 : la séance faite devient une activité, puis son détail s'ouvre.
   async function enregistrerFaite(seance) {
     try {
+      if (activiteFaite) { // D-77
+        const perdus = await modifierSeanceFaite(activiteFaite, seance);
+        if (!perdus.length) { terminerVers(`#/activite/${encodeURIComponent(activiteId)}?modifiee=1`, conteneur); return; }
+        activiteFaite = (await rafraichirDetail(activiteId)).activite; // le prochain envoi part de ce qui est enregistré
+        if (!form.isConnected) return;
+        $('#resultat').innerHTML = message('erreur', `Ces changements n'ont pas été gardés : ${perdus.join(', ')}. Le reste est enregistré.`);
+        $('#enregistrer').disabled = !navigator.onLine;
+        $('#enregistrer').textContent = libelleEnregistrer();
+        return;
+      }
       const r = await creerSeanceFaite(seance, { externalId, prevueId, dejaTente });
       terminerVers(`#/activite/${encodeURIComponent(r.id)}?ajoutee=${r.complete ? '1' : 'partiel'}`, conteneur);
     } catch (e) {
@@ -761,6 +789,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (!a || !$('#faite')) return;
       $('#faite').href = `#/activite/${encodeURIComponent(a.id)}`;
       $('#faite').textContent = 'Séance faite : voir le détail';
+      // D-77 : ici on ne change que le prévu ; ce qui a été fait se corrige sur la séance faite.
+      $('#info-faite').innerHTML = `${message('info', 'Cette séance est déjà faite. Ici, tu changes seulement ce qui était prévu.')}
+        ${a.modifiable ? `<div class="pile"><a class="bouton principal" href="#/seance/nouvelle?activite=${encodeURIComponent(a.id)}">Modifier ce que j'ai fait</a></div>` : ''}`;
     }).catch(() => {});
   }
 

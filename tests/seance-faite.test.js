@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   separerExercices, assemblerDescription, dureeFaite_s, validerSeanceFaite, versActivite, champsACompleter, marquerFaites, externalIdFaite,
+  versModification, versEditeur, champsNonGardes,
 } from '../js/logique/seance-faite.js';
 import { convertirActivite, versRessenti } from '../js/api/activites.js';
 
@@ -59,4 +60,24 @@ test('champs ignorés à la création : renvoyés par une modification', () => {
 
 test('séance prévue marquée faite', () => {
   assert.deepEqual(marquerFaites([{ id: '42' }, { id: '43' }], [{ seance_prevue_id: '42' }, { seance_prevue_id: null }]), [{ id: '42', faite: true }, { id: '43' }]);
+});
+
+test('modifier une séance faite : seuls les champs changés partent (D-77)', () => {
+  const a = convertirActivite({
+    id: 'i7', start_date_local: '2026-12-20T12:00:30', type: 'OpenWaterSwim', name: 'Natation', moving_time: 2712, distance: 1500.4,
+    description: 'Bien', icu_rpe: 5, source: 'MANUAL',
+  });
+  assert.equal(a.modifiable, true);
+  const s = versEditeur(a);
+  assert.deepEqual(versModification(s, a), {});
+  assert.deepEqual(versModification({ ...s, distance_m: 1800 }, a), { distance: 1800 });
+  assert.deepEqual(versModification({ ...s, distance_m: null, rpe: null, duree_s: 3000 }, a), { moving_time: 3000, elapsed_time: 3000, distance: null, icu_rpe: null });
+  const muscu = convertirActivite({ id: 'i8', ...versActivite(seance, { externalId: 'faite-x' }) });
+  assert.deepEqual(versModification(versEditeur(muscu), muscu), {});
+  assert.equal(convertirActivite({ id: 'i9', source: 'SUUNTO' }).modifiable, false);
+});
+
+test('champs non gardés par le serveur : nommés', () => {
+  assert.deepEqual(champsNonGardes({ distance: 1800, name: 'A' }, { distance: 1800.2, name: 'A' }), []);
+  assert.deepEqual(champsNonGardes({ distance: 1800, icu_rpe: null }, { distance: 1500 }), ['la distance']);
 });

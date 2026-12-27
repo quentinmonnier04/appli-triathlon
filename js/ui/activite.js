@@ -31,7 +31,7 @@ import {
 
 // Un ressenti déjà noté s'ouvre en lecture, avec le crayon (D-27).
 const estNote = (s) => s.rpe !== null && s.rpe !== undefined || (s.ressenti !== null && s.ressenti !== undefined) || Boolean(s.commentaire);
-import { iconeSport } from './icones.js';
+import { icone, iconeSport } from './icones.js';
 import { afficherCarteParcours } from './carte.js';
 import {
   ONGLETS, rendreOnglets, rendreResume, famillesZones, rendreZones, rendreIntervalles, rendreTop, afficherChronologie,
@@ -87,7 +87,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
   const demande = params.onglet === 'top' ? 'courbe' : params.onglet; // ancienne adresse de l'onglet Top (D-37)
   let onglet = ONGLETS.some((o) => o.code === demande) ? demande : 'resume';
   conteneur.innerHTML = `${enteteRetour}<div id="etat"></div><div id="detail"></div><div id="onglets"></div>
-    <div class="panneau" data-panneau="resume"><div id="resume"></div><div id="exercices-faits"></div><div id="parcours"></div><div id="ressenti"></div><div id="materiel-seance"></div><div id="meme-parcours"></div><div id="supprimer-seance"></div></div>
+    <div class="panneau" data-panneau="resume"><div id="resume"></div><div id="exercices-faits"></div><div id="modifier-seance"></div><div id="parcours"></div><div id="ressenti"></div><div id="materiel-seance"></div><div id="meme-parcours"></div><div id="supprimer-seance"></div></div>
     <div class="panneau" data-panneau="graphiques" hidden></div>
     <div class="panneau" data-panneau="zones" hidden></div>
     <div class="panneau" data-panneau="intervalles" hidden></div>
@@ -405,6 +405,9 @@ export async function afficherActivite(conteneur, segments, params = {}) {
   function afficherSeanceFaite(a) {
     conteneur.querySelector('#exercices-faits').innerHTML = a.blocs
       ? `<div class="carte"><h2>Exercices</h2>${listeExercices(a)}</div>` : '';
+    // D-77 : durée, distance, date, exercices... d'une séance saisie à la main.
+    conteneur.querySelector('#modifier-seance').innerHTML = a.modifiable || a.saisie_main
+      ? `<div class="pile"><a class="bouton" href="#/seance/nouvelle?activite=${encodeURIComponent(id)}">${icone('crayon', 18)} Modifier la séance</a></div>` : '';
     const z = conteneur.querySelector('#supprimer-seance');
     z.innerHTML = a.saisie_main ? '<div id="resultat-suppression" aria-live="polite"></div><div class="pile"><button type="button" class="bouton danger">Supprimer cette séance</button></div>' : '';
     const bouton = z.querySelector('button');
@@ -446,6 +449,7 @@ export async function afficherActivite(conteneur, segments, params = {}) {
 
   // F-165 : retour de l'éditeur après l'ajout d'une séance faite (valeurs contrôlées).
   if (params.ajoutee === '1') conteneur.querySelector('#etat').innerHTML = message('succes', 'Séance ajoutée à tes activités.');
+  if (params.modifiee === '1') conteneur.querySelector('#etat').innerHTML = message('succes', 'Séance modifiée.');
   if (params.ajoutee === 'partiel') {
     conteneur.querySelector('#etat').innerHTML = message('info', "Séance ajoutée, mais une partie n'a pas été gardée. Vérifie les exercices et le ressenti ci-dessous.");
   }

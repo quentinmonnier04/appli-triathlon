@@ -1509,3 +1509,6 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .edition-repartition .filtre:disabled { opacity: 0.4; cursor: default; }
 .tete-repartition .semaine-texte > :last-child { flex: none; white-space: nowrap; }
 #replacer { margin: 12px 0; }
+
+/* D-77 : bouton placé entre deux cartes (modifier une séance faite) */
+#modifier-seance .pile, #info-faite .pile { margin-bottom: 16px; }
