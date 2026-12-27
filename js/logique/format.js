@@ -48,6 +48,13 @@ export function formaterKm(m) {
   return `${formaterEntier((m ?? 0) / 1000)} km`;
 }
 
+// Distance courte en km pour tous les sports (bulles de l'Agenda, F-33, D-67) : "27,4 km", "107 km" ; null sans distance.
+export function formaterKmCourt(m) {
+  if (!(m >= 50)) return null;
+  const dixiemes = Math.round(m / 100);
+  return dixiemes >= 1000 ? formaterKm(m) : `${String(dixiemes / 10).replace('.', ',')} km`;
+}
+
 // Allure m:ss à partir d'un nombre de secondes.
 function allure(secondes) {
   const total = Math.round(secondes);

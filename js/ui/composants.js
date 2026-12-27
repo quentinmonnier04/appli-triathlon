@@ -1,7 +1,7 @@
 // Composants d'affichage partagés (ENF-22). Produisent du HTML ; aucun calcul métier.
 
 import {
-  echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
+  echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterKmCourt, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
 } from '../logique/format.js';
 import { formaterDureeSaisie } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
@@ -68,15 +68,17 @@ export function stat(etiquette, valeur) {
   return `<div class="stat"><span class="stat-valeur">${echapperHtml(valeur)}</span><span class="stat-etiquette">${echapperHtml(etiquette)}</span></div>`;
 }
 
-// Sport dans la bande de l'Agenda (F-33, D-66) : icône entourée d'un anneau (part du temps total), durée et nom.
+// Sport dans la bande de l'Agenda (F-33, D-66) : icône entourée d'un anneau (part du temps total), kilomètres et nom ;
+// un sport sans distance (renfo) garde sa durée (D-67).
 // l : ligne de totauxParSport. L'anneau utilise des attributs SVG (pas de style en ligne, CSP).
 export function anneauSport(l) {
   const libelle = echapperHtml(sport(l.sport).libelle);
   const duree = formaterDureeLongue(l.duree_s);
+  const km = formaterKmCourt(l.distance_m);
   const arc = l.pct > 0 ? `<circle class="anneau-part" cx="22" cy="22" r="19.5" pathLength="100" stroke-dasharray="${l.pct} ${100 - l.pct}" transform="rotate(-90 22 22)"/>` : '';
-  return `<li class="anneau-sport sport-${l.sport}" aria-label="${libelle} : ${duree}, ${l.pct} % du temps">
+  return `<li class="anneau-sport sport-${l.sport}" aria-label="${libelle} : ${km ? `${km}, ` : ''}${duree}, ${l.pct} % du temps">
     <span class="anneau" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="anneau-fond" cx="22" cy="22" r="19.5"/>${arc}</svg>${iconeSport(l.sport)}</span>
-    <strong>${duree}</strong><span class="doux">${libelle}</span></li>`;
+    <strong>${km ?? duree}</strong><span class="doux">${libelle}</span></li>`;
 }
 
 // Carte d'une séance prévue, dessinée en contour pour la distinguer du réalisé (F-32) ; elle ouvre la modification (F-43).

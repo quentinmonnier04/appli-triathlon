@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   echapperHtml, formaterDuree, formaterDistance, formaterVitesse, formaterDateHeure, formaterHorodatage, formaterEntier,
-  formaterDureeLongue,
+  formaterDureeLongue, formaterKmCourt,
 } from '../js/logique/format.js';
 
 test('durée totale lisible pour les widgets : "12 h 34", "45 min"', () => {
@@ -68,4 +68,13 @@ test('date jj/mm/aaaa et jj/mm depuis AAAA-MM-JJ ; texte vide si le format est i
   assert.equal(formaterJourMois('2026-11-24T08:00:00'), '24/11');
   assert.equal(formaterDate('<b>x</b>'), '');
   assert.equal(formaterJourMois(null), '');
+});
+
+test('distance courte en km pour les bulles par sport (F-33, D-67)', () => {
+  assert.equal(formaterKmCourt(27400), '27,4 km');
+  assert.equal(formaterKmCourt(1900), '1,9 km');
+  assert.equal(formaterKmCourt(10000), '10 km');
+  assert.equal(formaterKmCourt(99960), '100 km');
+  assert.equal(formaterKmCourt(107200), '107 km');
+  for (const vide of [0, null, undefined, 20]) assert.equal(formaterKmCourt(vide), null);
 });
