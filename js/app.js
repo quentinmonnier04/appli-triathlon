@@ -17,6 +17,7 @@ import { afficherControle } from './ui/controle.js';
 import { afficherMateriel } from './ui/materiel.js';
 import { afficherObjectif } from './ui/objectif.js';
 import { afficherImportPlan } from './ui/import-plan.js';
+import { afficherRepartition } from './ui/repartition.js';
 import { afficherSeances } from './ui/seances.js';
 import { afficherPlacer, afficherEmplacement } from './ui/placement.js';
 import { afficherCoach } from './ui/coach.js';
@@ -44,6 +45,7 @@ const ROUTES = {
   forme: afficherForme, // historique de la forme, ouvert depuis le widget Forme (F-26)
   objectif: afficherObjectif,
   'importer-plan': afficherImportPlan, // E-18, ouvert depuis Objectif et plan (F-134)
+  repartition: afficherRepartition, // E-20, ouvert depuis l'aperçu du plan (F-136)
   seances: afficherSeances, // Mes séances depuis le Profil (D-24)
   'seance-type': afficherProgrammer,
   placer: afficherPlacer, // F-88
@@ -77,7 +79,7 @@ async function afficherRoute() {
 
   navigation.classList.toggle('masque', !connecte);
   // Le détail dépend de l'onglet Activités ; les Réglages s'ouvrent depuis le Profil (9.1) ; le bilan depuis l'Accueil.
-  const onglet = { disponibilites: 'agenda', 'importer-captures': 'agenda', activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'importer-plan': 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
+  const onglet = { disponibilites: 'agenda', 'importer-captures': 'agenda', activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'importer-plan': 'accueil', repartition: 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
   navigation.querySelectorAll('a').forEach((a) => a.classList.toggle('actif', a.dataset.onglet === onglet));
   const adresse = location.hash;
   await ROUTES[route](conteneur, segments, parametresCourants());

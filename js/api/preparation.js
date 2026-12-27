@@ -63,14 +63,22 @@ export function texteVersReglages(texte) {
 
 // { reglages, blocs } -> en-tête + JSON compact (emplacements en triplets [séance, jour, heure]).
 // Version 3 dès qu'un bloc est réglé à la main (D-59 : coupures, coupure_pct, progression, t = temps par sport) : une
-// ancienne version de l'appli la refuse au lieu d'effacer ces réglages en la réécrivant.
+// ancienne version de l'appli la refuse au lieu d'effacer ces réglages en la réécrivant. Version 4, pour la même raison,
+// dès qu'une séance a un horaire propre à une semaine (F-136) : 4e valeur { lundi: [jour, heure] }, ou 0 si elle en est retirée.
+const aDesSemaines = (b) => b.emplacements.some((e) => e.semaines);
+const semainesVersTexte = (semaines) => Object.fromEntries(Object.entries(semaines).map(([l, x]) => [l, x.retiree ? 0 : [x.jour, x.heure ?? null]]));
+function texteVersSemaines(d) {
+  const semaines = Object.fromEntries(Object.entries(d ?? {}).filter(([l]) => /^\d{4}-\d{2}-\d{2}$/.test(l))
+    .map(([l, x]) => [l, x === 0 ? { retiree: true } : { jour: x[0], heure: x[1] ?? null }]));
+  return Object.keys(semaines).length ? { semaines } : {};
+}
 export function preparationVersTexte({ reglages, blocs }) {
   const { hausse, coupure, affutage, plafond_h } = reglages;
   return `${ENTETE_PREPARATION}\n${JSON.stringify({
-    v: blocs.some((b) => b.temps) ? 3 : 2,
+    v: blocs.some(aDesSemaines) ? 4 : blocs.some((b) => b.temps) ? 3 : 2,
     reglages: { hausse, coupure, affutage, plafond_h },
     blocs: blocs.map(({ nom, semaines, coupure: c, coupures, coupure_pct, progression, temps, emplacements }) => ({
-      nom, semaines, coupure: c, ...(temps ? { coupures, coupure_pct, progression, t: temps } : {}), p: emplacements.map((e) => [e.seanceId, e.jour, e.heure ?? null]),
+      nom, semaines, coupure: c, ...(temps ? { coupures, coupure_pct, progression, t: temps } : {}), p: emplacements.map((e) => [e.seanceId, e.jour, e.heure ?? null, ...(e.semaines ? [semainesVersTexte(e.semaines)] : [])]),
     })),
   })}`;
 }
@@ -83,12 +91,12 @@ export function texteVersPreparation(texte) {
   if (i === -1) return { ancien: texteVersReglages(t) };
   try {
     const d = JSON.parse(t.slice(i + ENTETE_PREPARATION.length));
-    if (![2, 3].includes(d.v) || !Array.isArray(d.blocs)) return { illisible: true };
+    if (![2, 3, 4].includes(d.v) || !Array.isArray(d.blocs)) return { illisible: true };
     const blocs = d.blocs.map((b) => {
       const bloc = {
         nom: String(b.nom ?? ''),
         semaines: b.semaines,
-        emplacements: (b.p ?? []).map(([seanceId, jour, heure]) => ({ seanceId: String(seanceId), jour, heure: heure ?? null })),
+        emplacements: (b.p ?? []).map(([seanceId, jour, heure, semaines]) => ({ seanceId: String(seanceId), jour, heure: heure ?? null, ...texteVersSemaines(semaines) })),
       };
       if (typeof b.coupure === 'boolean') bloc.coupure = b.coupure;
       if (b.t && typeof b.t === 'object') { // D-59

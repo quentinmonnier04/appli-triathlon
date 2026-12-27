@@ -27,6 +27,7 @@ import { sectionBlocs, brancherGrille, brancherBlocs } from './blocs.js';
 import { semainesReelles } from './emploi-du-temps.js';
 import { lireDisponibilites } from '../api/disponibilites.js';
 import { sectionPlan, brancherPlan } from './plan-global.js';
+import { repartition, bilanRepartition } from '../logique/repartition.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const libelleSport = (code) => ({ ENCHAINEMENT: 'Triathlon', AUTRE: 'Sans course' })[code] ?? sport(code).libelle;
@@ -154,17 +155,19 @@ function sectionReglages(r, sansCourse) {
     <div class="pile"><button type="submit" class="bouton principal" data-enregistrer>Enregistrer les modifications</button>${boutonAnnuler()}</div></form>`;
 }
 
-function sectionApercu(plan, apartirDe, avertissements, allures) {
+function sectionApercu(plan, apartirDe, avertissements, allures, genees) {
   const max = Math.max(...plan.map((s) => s.pct), 1);
   const aEnvoyer = plan.flatMap((s) => s.seances).filter((s) => s.date >= apartirDe).length;
   return `<div class="carte" id="carte-apercu"><h2>Aperçu du plan</h2>
     ${avertissements.map((a) => message('info', a)).join('')}
+    ${genees ? message('erreur', `${genees} séance${genees > 1 ? 's' : ''} sur un créneau occupé.`) : ''}
+    <a class="bouton" href="#/repartition">Revoir la répartition des semaines</a>
     <div class="liste-semaines">${plan.map((s, i) => `<details class="semaine-plan type-${s.type.toLowerCase()}${i && plan[i - 1].nomBloc !== s.nomBloc ? ' debut-bloc' : ''}${s.lundi < apartirDe && ajouterJours(s.lundi, 6) < apartirDe ? ' passee' : ''}">
       <summary><span class="semaine-num">S${s.numero}</span>
         <span class="semaine-corps"><span class="semaine-texte"><span>${jjmm(s.lundi)} au ${jjmm(ajouterJours(s.lundi, 6))} · ${echapperHtml(s.nomBloc)}${s.type === 'COUPURE' ? ' · Coupure' : ''}</span>
           <span><strong>${s.pct} %</strong> <span class="doux">${formaterDureeLongue(s.volume_s)}</span></span></span>
           <span class="barre-progression"><span class="barre-remplie barre-plan" data-pct="${Math.round((s.pct / max) * 100)}"></span></span></span></summary>
-      <ul class="seances-semaine">${s.seances.length ? s.seances.map((x) => `<li>${pastilleSport(x.sport)}<span>${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][(new Date(`${x.date}T12:00:00`).getDay() + 6) % 7]} ${jjmm(x.date)}</span>
+      <ul class="seances-semaine">${s.seances.length ? s.seances.map((x) => `<li>${pastilleSport(x.sport)}<span>${['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'][(new Date(`${x.date}T12:00:00`).getDay() + 6) % 7]} ${jjmm(x.date)}${x.heure ? ` ${echapperHtml(x.heure)}` : ''}</span>
         <span class="seance-type-titre">${echapperHtml(x.titre)}</span><span class="doux">${x.sport === 'REPOS' ? '' : formaterDureeLongue(volumeSeance_s(x, allures))}</span>
         ${graphiqueSeance(x, allures, { compact: true })}</li>`).join('')
     : '<li class="doux">Aucune séance</li>'}</ul></details>`).join('')}</div>
@@ -248,7 +251,8 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
     const avertissements = [];
     if (debut > lundiProchain) avertissements.push(`Le plan commence le ${jjmm(debut)}.`);
     if (distanceSansAllure(grilles.flat(), allures)) avertissements.push("Certaines étapes en distance n'ont pas d'allure seuil sur ton profil : elles ne comptent pas dans le temps de la semaine.");
-    apercu = sectionApercu(plan, bornes.creation, avertissements, allures);
+    const { genees } = bilanRepartition(repartition({ seances: preparation.seances, blocs, reglages: reglagesPlan, dateCourse: objectif.date, allures, disponibilites, aujourdhui })); // F-136
+    apercu = sectionApercu(plan, bornes.creation, avertissements, allures, genees);
   }
 
   // D-59 : vue du plan entier, même sans objectif ou avec un bloc encore vide.

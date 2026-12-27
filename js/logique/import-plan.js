@@ -11,6 +11,7 @@ import { titreVariante, validerBlocs, vueDuPlan } from './blocs.js';
 import { lundiSuivant, estSansCourse, reglagesPourObjectif } from './plan.js';
 import { joursEntre } from './dates.js';
 import { normaliserBloc, validerBlocExercices } from './renforcement.js';
+import { resumeOccupations, semainesJusqua } from './repartition.js';
 
 export const TEXTE_MAX = 300000; // caractères ; un plan d'un an tient largement dedans
 export const SEANCES_MAX = 100;
@@ -372,14 +373,19 @@ const MODELE = {
 };
 
 // Texte à coller dans une conversation Claude. objectif : celui de l'appli, ou null.
-export function consigneClaude({ aujourdhui, objectif = null }) {
+// disponibilites : créneaux occupés de Mes disponibilités (F-135), donnés sans leur nom.
+export function consigneClaude({ aujourdhui, objectif = null, disponibilites = null }) {
   const lundi = lundiSuivant(aujourdhui);
   const semaines = objectif ? Math.max(1, Math.floor(joursEntre(lundi, objectif.date) / 7) + 1) : null;
+  const occupe = resumeOccupations(disponibilites, lundi, Math.min(30, objectif ? semainesJusqua(lundi, objectif.date) : 16));
   const types = SPORTS_IMPORT.filter((c) => TYPES_PAR_SPORT[c]).map((c) => `${c} (${TYPES_PAR_SPORT[c].map(([, l]) => l).join(', ')})`).join(' ; ');
   return `Je veux entrer mon plan d'entraînement dans mon application. Si nous avons déjà construit un plan dans cette conversation, convertis-le fidèlement. Sinon, pose-moi d'abord les questions utiles (objectif, niveau, sports, jours et heures disponibles, volume par semaine), puis construis-le.
 
 Aujourd'hui : ${aujourdhui}. Le plan peut commencer le lundi ${lundi}.${objectif ? `
-${estSansCourse(objectif) ? `Mon programme dans l'appli : "${objectif.nom}", sans course, jusqu'au ${objectif.date} (sport AUTRE).` : `Mon objectif dans l'appli : "${objectif.nom}", le ${objectif.date}, sport ${objectif.sport === 'ENCHAINEMENT' ? 'TRIATHLON' : objectif.sport}.`} Du ${lundi} à cette semaine-là comprise, il y a ${semaines} semaine${semaines > 1 ? 's' : ''}.` : ''}
+${estSansCourse(objectif) ? `Mon programme dans l'appli : "${objectif.nom}", sans course, jusqu'au ${objectif.date} (sport AUTRE).` : `Mon objectif dans l'appli : "${objectif.nom}", le ${objectif.date}, sport ${objectif.sport === 'ENCHAINEMENT' ? 'TRIATHLON' : objectif.sport}.`} Du ${lundi} à cette semaine-là comprise, il y a ${semaines} semaine${semaines > 1 ? 's' : ''}.` : ''}${occupe ? `
+
+Mes créneaux déjà pris (cours, travail). Ne place aucune séance dessus et donne une heure à chaque séance. L'appli décale d'elle-même une séance gênée une semaine donnée : garde une semaine type simple, sans faire un bloc par semaine pour cette raison.
+${occupe}` : ''}
 
 Quand le plan est prêt, réponds avec un seul bloc de code JSON, complet et valide, sans commentaire dedans, exactement dans ce format (les valeurs sont un exemple) :
 

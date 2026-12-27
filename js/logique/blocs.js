@@ -16,7 +16,13 @@ export function grilleDuBloc(bloc, seances) {
   return (bloc.emplacements ?? [])
     .map((e, emplacement) => ({ e, emplacement }))
     .filter(({ e }) => parId.has(String(e.seanceId)))
-    .map(({ e, emplacement }) => ({ ...parId.get(String(e.seanceId)), jour: e.jour, heure: e.heure ?? null, emplacement }));
+    .map(({ e, emplacement }) => ({ ...parId.get(String(e.seanceId)), jour: e.jour, heure: e.heure ?? null, emplacement, ...(e.semaines ? { semaines: e.semaines } : {}) }));
+}
+
+// Grille d'une semaine réelle (F-136) : une séance peut y avoir son propre jour et sa propre heure (emplacement.semaines,
+// { lundi: { jour, heure } }), ou en être retirée ({ retiree: true }). Les autres semaines gardent la semaine type.
+export function grilleDeLaSemaine(grille, lundi) {
+  return grille.map((s) => (s.semaines?.[lundi] ? { ...s, ...s.semaines[lundi] } : s)).filter((s) => !s.retiree);
 }
 
 // Index des blocs dont la grille n'a aucun volume (vide, repos seuls, séances sans durée) : le plan ne peut
@@ -90,14 +96,13 @@ export function debutDesBlocs(dateCourse, nbSemaines) {
 
 const NOMS_AFFUTAGE = { AFFUTAGE: 'Affûtage', COURSE: 'Course' };
 
-// Plan complet : [{ numero, type, pct, bloc, nomBloc, lundi, seances, volume_s }], calé à rebours depuis la
-// course (conception 5.4). Les blocs doivent avoir un volume (voir blocsVides).
-export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures = {}, objectifId }) {
+// Semaines du plan avec leur grille adaptée au temps voulu, avant de placer les séances dans la semaine réelle :
+// [{ numero, type, pct, bloc, nomBloc, lundi, grille, pctGrille }] ; pctGrille : pourcentage encore à appliquer.
+export function grillesDuPlan({ seances, blocs, reglages, dateCourse, allures = {} }) {
   const grilles = blocs.map((b) => grilleDuBloc(b, seances));
   const volumes = grilles.map((g) => volumeSemaine_s(g, allures));
   const coefficients = coefficientsBlocs(blocs, volumes, reglages, grilles.map((g) => volumesParSport(g, allures)));
   const debut = debutDesBlocs(dateCourse, coefficients.length);
-  const limite = reglages.sansCourse ? ajouterJours(dateCourse, 1) : dateCourse; // F-164 : dernier jour inclus
   let travail = []; // séances de la dernière semaine de travail (coupure et affûtage d'un bloc réglé à la main)
   return coefficients.map(({ pctSeances, niveau, cibles, ...c }, i) => {
     const lundi = ajouterJours(debut, 7 * i);
@@ -107,9 +112,21 @@ export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures
       grille = ajusterGrille(grille, cibles, blocs[c.bloc].progression, allures);
       travail = grille;
     }
-    const liste = seancesDeLaSemaine(grille, lundi, pctSeances ?? 100, c.numero, limite, objectifId);
     const nomBloc = c.type === 'HAUSSE' || c.type === 'COUPURE' ? blocs[c.bloc].nom : NOMS_AFFUTAGE[c.type];
-    return { ...c, nomBloc, lundi, seances: liste, volume_s: volumeSemaine_s(liste, allures) };
+    return { ...c, nomBloc, lundi, grille, pctGrille: pctSeances ?? 100 };
+  });
+}
+
+// Premier jour sans séance du plan : le jour de la course, ou le lendemain de la fin d'un programme (F-164).
+export const limiteDuPlan = (reglages, dateCourse) => (reglages.sansCourse ? ajouterJours(dateCourse, 1) : dateCourse);
+
+// Plan complet : [{ numero, type, pct, bloc, nomBloc, lundi, seances, volume_s }], calé à rebours depuis la
+// course (conception 5.4). Les blocs doivent avoir un volume (voir blocsVides).
+export function genererPlanBlocs({ seances, blocs, reglages, dateCourse, allures = {}, objectifId }) {
+  const limite = limiteDuPlan(reglages, dateCourse);
+  return grillesDuPlan({ seances, blocs, reglages, dateCourse, allures }).map(({ grille, pctGrille, ...c }) => {
+    const liste = seancesDeLaSemaine(grilleDeLaSemaine(grille, c.lundi), c.lundi, pctGrille, c.numero, limite, objectifId);
+    return { ...c, seances: liste, volume_s: volumeSemaine_s(liste, allures) };
   });
 }
 
@@ -157,7 +174,8 @@ export function ajouterBloc(blocs, nom) {
 export function dupliquerBloc(blocs, index) {
   const resultat = copier(blocs);
   const { coupure, ...modele } = structuredClone(blocs[index]);
-  resultat.splice(index + 1, 0, { ...modele, nom: `${modele.nom} (copie)` });
+  const emplacements = (modele.emplacements ?? []).map(({ semaines, ...e }) => e); // semaines réelles du bloc d'origine (F-136)
+  resultat.splice(index + 1, 0, { ...modele, nom: `${modele.nom} (copie)`, emplacements });
   return resultat;
 }
 
@@ -195,9 +213,24 @@ export function ajouterEmplacement(blocs, index, emplacement) {
   return resultat;
 }
 
+// Vaut pour toutes les semaines du bloc : les horaires propres à une semaine sont oubliés (F-136).
 export function modifierEmplacement(blocs, index, n, { jour, heure }) {
   const resultat = copier(blocs);
-  resultat[index].emplacements[n] = { ...resultat[index].emplacements[n], jour, heure: heure ?? null };
+  const { semaines, ...e } = resultat[index].emplacements[n];
+  resultat[index].emplacements[n] = { ...e, jour, heure: heure ?? null };
+  return resultat;
+}
+
+// Une seule semaine (F-136) : place = { jour, heure }, { retiree: true }, ou null pour revenir à la semaine type.
+export function modifierSemaine(blocs, index, n, lundi, place) {
+  const resultat = copier(blocs);
+  const e = resultat[index].emplacements[n];
+  const semaines = { ...e.semaines };
+  const commeLeType = !place || (!place.retiree && place.jour === e.jour && (place.heure ?? null) === (e.heure ?? null));
+  if (commeLeType) delete semaines[lundi];
+  else semaines[lundi] = place.retiree ? { retiree: true } : { jour: place.jour, heure: place.heure ?? null };
+  if (Object.keys(semaines).length) e.semaines = semaines;
+  else delete e.semaines;
   return resultat;
 }
 

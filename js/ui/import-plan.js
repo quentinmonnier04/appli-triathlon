@@ -1,17 +1,20 @@
 // Écran E-18 "Importer un plan" (F-134) : la consigne à donner à Claude, la zone où coller sa réponse, l'aperçu du plan,
-// puis l'enregistrement dans Mes séances et dans les blocs. Rien n'est envoyé à Claude par l'appli (ENF-12) : c'est
+// sa répartition dans les semaines réelles selon Mes disponibilités (F-135, F-136), puis l'enregistrement dans Mes séances et dans les blocs. Rien n'est envoyé à Claude par l'appli (ENF-12) : c'est
 // l'utilisateur qui copie et colle. Écriture en ligne seulement (ENF-07).
 
 import { lireObjectif, enregistrerObjectif } from '../api/objectif.js';
 import { lirePreparation, importerPreparation } from '../api/preparation.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import { lirePlanClaude, apercuImport, consigneClaude, TEXTE_MAX } from '../logique/import-plan.js';
-import { REGLAGES_PAR_DEFAUT, volumeSeance_s, estSansCourse } from '../logique/plan.js';
+import { REGLAGES_PAR_DEFAUT, volumeSeance_s, estSansCourse, reglagesPourObjectif } from '../logique/plan.js';
+import { placerSurCreneauxLibres } from '../logique/repartition.js';
+import { aDesDisponibilites } from '../logique/disponibilites.js';
 import { formaterTemps } from '../logique/progression.js';
 import { jourISO } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDate } from '../logique/format.js';
 import { message, messageErreurApi, squelette, boutonIcone, groupeChoix, brancherChoix, pastilleSport, surveillerReseau, graphiqueSeance } from './composants.js';
+import { monterRepartition, disponibilitesAJour } from './repartition.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
@@ -36,27 +39,30 @@ function apercuBloc(bloc, resume, plan, allures) {
     <ul class="seances-semaine">${lignes}</ul></details>`;
 }
 
-function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, changeObjectif }) {
+// Aperçu en trois cartes : le plan et les choix, la répartition des semaines (F-136, remplie par ui/repartition.js), l'import.
+function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, changeObjectif, choix }) {
   const { vue, debut, passees, libres } = apercu;
   const nb = vue.semaines.length;
   const infos = [];
   if (passees) infos.push(`Le plan est trop long de ${pluriel(passees, 'semaine')} : le début serait déjà passé et ne sera pas envoyé. Demande à Claude de le raccourcir, ou importe-le comme ça.`);
   if (libres) infos.push(`Le plan commencera le ${jjmm(debut)}, dans ${pluriel(libres, 'semaine')}.`);
-  if (!plan.objectif && !objectif) infos.push("Le plan ne donne pas de date de fin : après l'import, définis ton objectif pour placer les semaines dans le calendrier.");
+  if (!plan.objectif && !objectif) infos.push("Le plan ne donne pas de date de fin : après l'import, définis ton objectif pour placer les semaines dans le calendrier et éviter tes créneaux occupés.");
   const sports = [...new Set(plan.seances.map((s) => s.sport))].map((c) => sport(c).libelle).join(', ');
   return `<div class="carte" id="apercu-import"><h2>Ton plan</h2>
-    <p>${pluriel(nb, 'semaine')} ${nb > plan.blocs.reduce((t, b) => t + b.semaines, 0) ? ' (affûtage compris)' : ''}, ${pluriel(plan.blocs.length, 'bloc')}, ${pluriel(plan.seances.length, 'séance')} différente${plan.seances.length > 1 ? 's' : ''} : ${echapperHtml(sports)}.</p>
+    <p>${pluriel(nb, 'semaine')}${nb > plan.blocs.reduce((t, b) => t + b.semaines, 0) ? ' (affûtage compris)' : ''}, ${pluriel(plan.blocs.length, 'bloc')}, ${pluriel(plan.seances.length, 'séance')} différente${plan.seances.length > 1 ? 's' : ''} : ${echapperHtml(sports)}.</p>
     ${plan.objectif ? `<p class="doux">${estSansCourse(plan.objectif) ? 'Programme' : 'Objectif'} : ${echapperHtml(plan.objectif.nom)}, ${estSansCourse(plan.objectif) ? "jusqu'au" : 'le'} ${echapperHtml(formaterDate(plan.objectif.date))}.</p>` : ''}
     ${infos.map((t) => message('info', t)).join('')}
-    <div class="liste-semaines">${plan.blocs.map((b, i) => apercuBloc(b, vue.blocs[i], plan, allures)).join('')}</div>
     ${changeObjectif ? groupeChoix('objectif-import', 'Objectif', [
     { valeur: 'PLAN', libelle: `Prendre celui du plan (${jjmm(plan.objectif.date)})` }, // texte, pas du HTML : groupeChoix échappe
     { valeur: 'GARDER', libelle: `Garder ${objectif.nom} (${jjmm(objectif.date)})` }, // texte, pas du HTML : groupeChoix échappe
-  ], 'PLAN') : ''}
+  ], choix.prendreObjectif ? 'PLAN' : 'GARDER') : ''}
     ${blocsActuels ? groupeChoix('mode-import', `Tu as déjà ${pluriel(blocsActuels, 'bloc')}`, [
     { valeur: 'REMPLACER', libelle: 'Les remplacer' }, { valeur: 'AJOUTER', libelle: 'Ajouter à la suite' },
-  ], 'REMPLACER') : ''}
-    <div id="resultat-enregistrement" aria-live="polite"></div>
+  ], choix.ajouter ? 'AJOUTER' : 'REMPLACER') : ''}
+    <h3 class="sous-titre">Contenu des blocs</h3>
+    <div class="liste-semaines">${plan.blocs.map((b, i) => apercuBloc(b, vue.blocs[i], plan, allures)).join('')}</div></div>
+    ${debut ? '<div class="carte"><h2>Répartition des semaines</h2><div id="repartition-import"></div></div>' : ''}
+    <div class="carte"><div id="resultat-enregistrement" aria-live="polite"></div>
     <div class="pile"><button type="button" class="bouton principal ecriture" id="enregistrer-plan">Importer ce plan</button></div></div>`;
 }
 
@@ -69,8 +75,9 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
   let objectif;
   let preparation;
   let allures;
+  let disponibilites;
   try {
-    [objectif, preparation, allures] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil()]);
+    [objectif, preparation, allures, disponibilites] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), disponibilitesAJour()]);
   } catch (e) {
     if (!zone.isConnected) return;
     zone.innerHTML = `${messageErreurApi(e)}<div class="pile"><button type="button" class="bouton" id="reessayer">Réessayer</button></div>`;
@@ -81,7 +88,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
 
   zone.innerHTML = `<div id="hors-ligne-import"></div>
     <div class="carte"><h2>1. Donne la consigne à Claude</h2>
-      <p class="doux">Copie-la, puis colle-la dans ta conversation avec Claude, celle où tu as fait ton plan ou une nouvelle. Claude te répondra au format de l'appli.</p>
+      <p class="doux">Copie-la, puis colle-la dans ta conversation avec Claude, celle où tu as fait ton plan ou une nouvelle. Claude te répondra au format de l'appli.${aDesDisponibilites(disponibilites) ? ' Elle contient tes heures occupées, sans le nom de tes cours ni de ton travail.' : ''}</p>
       <div class="pile"><button type="button" class="bouton principal" id="copier-consigne">Copier la consigne</button></div>
       <div id="resultat-copie" aria-live="polite"></div>
       <details class="aide-dispo"><summary>Voir la consigne</summary><div class="champ"><textarea id="consigne" rows="10" readonly aria-label="Consigne pour Claude"></textarea></div></details></div>
@@ -93,7 +100,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
         <input type="file" id="fichier-plan" class="lecteur" accept=".json,.txt,.md,application/json,text/plain"></div></div>
     <div id="zone-apercu"></div>`;
   const $ = (sel) => zone.querySelector(sel);
-  $('#consigne').value = consigneClaude({ aujourdhui, objectif });
+  $('#consigne').value = consigneClaude({ aujourdhui, objectif, disponibilites });
   $('#texte-plan').value = brouillon;
   $('#texte-plan').addEventListener('input', (ev) => { brouillon = ev.target.value; $('#zone-apercu').innerHTML = ''; });
 
@@ -140,41 +147,55 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
     montrer(plan);
   }
 
-  function montrer(plan) {
-    const changeObjectif = Boolean(plan.objectif && objectif && (plan.objectif.date !== objectif.date || plan.objectif.sport !== objectif.sport || plan.objectif.nom !== objectif.nom));
+  function montrer(lu) {
+    const changeObjectif = Boolean(lu.objectif && objectif && (lu.objectif.date !== objectif.date || lu.objectif.sport !== objectif.sport || lu.objectif.nom !== objectif.nom));
+    const choix = { prendreObjectif: Boolean(lu.objectif) && (!objectif || changeObjectif), ajouter: false };
+    dessinerApercu(lu, changeObjectif, choix);
+    $('#apercu-import').scrollIntoView({ block: 'start' });
+  }
+
+  // Redessiné quand l'objectif ou la place des blocs change : les dates des semaines changent, le placement est refait (F-135).
+  function dessinerApercu(lu, changeObjectif, choix) {
     const blocsActuels = preparation.blocs?.length ?? 0;
-    let prendreObjectif = Boolean(plan.objectif) && (!objectif || changeObjectif);
-    let ajouter = false;
-    const dessiner = () => {
-      const vise = prendreObjectif ? plan.objectif : objectif;
-      const reglages = preparation.reglages ?? REGLAGES_PAR_DEFAUT;
-      return sectionApercu({ plan, objectif, blocsActuels, allures, changeObjectif, apercu: apercuImport(plan, { reglages, objectif: vise, allures, aujourdhui }) });
-    };
-    $('#zone-apercu').innerHTML = dessiner();
-    const carte = $('#apercu-import');
-    brancherChoix(carte, (champ, valeur) => {
-      if (champ === 'objectif-import') prendreObjectif = valeur !== 'GARDER';
-      else ajouter = valeur === 'AJOUTER';
-      // Un second appui retire le choix (composant commun) : le choix par défaut est alors remis.
-      if (!valeur) carte.querySelector(`[data-valeur="${champ === 'objectif-import' ? 'PLAN' : 'REMPLACER'}"]`).setAttribute('aria-checked', 'true');
+    const vise = choix.prendreObjectif ? lu.objectif : objectif;
+    const actuels = preparation.reglages ?? REGLAGES_PAR_DEFAUT;
+    const reglages = reglagesPourObjectif({ ...actuels, affutage: (!choix.ajouter && lu.affutage) || actuels.affutage }, vise);
+    const seances = lu.seances.map((s, i) => ({ ...s, id: String(i) }));
+    const donnees = { seances, blocs: lu.blocs, reference: lu.blocs, reglages, dateCourse: vise?.date, allures, disponibilites, aujourdhui };
+    let plan = lu;
+    if (vise) {
+      Object.assign(donnees, placerSurCreneauxLibres(donnees)); // blocs et sansPlace
+      plan = { ...lu, blocs: donnees.blocs };
+    }
+    const carte = $('#zone-apercu');
+    carte.innerHTML = sectionApercu({
+      plan: lu, objectif, blocsActuels, allures, changeObjectif, choix,
+      apercu: apercuImport({ ...lu, affutage: choix.ajouter ? null : lu.affutage }, { reglages: actuels, objectif: vise, allures, aujourdhui }),
     });
-    surveillerReseau(carte, $('#hors-ligne-import'), [...carte.querySelectorAll('.ecriture')]); // ENF-07
-    carte.scrollIntoView({ block: 'start' });
+    if (vise) monterRepartition(carte.querySelector('#repartition-import'), donnees, (blocs) => { plan = { ...plan, blocs }; });
+    brancherChoix(carte.querySelector('#apercu-import'), (champ, valeur) => {
+      // Un second appui retire le choix (composant commun) : le choix par défaut est alors remis.
+      if (champ === 'objectif-import') choix.prendreObjectif = valeur !== 'GARDER';
+      else choix.ajouter = valeur === 'AJOUTER';
+      dessinerApercu(lu, changeObjectif, choix);
+      $(`[data-champ="${champ}"][aria-checked="true"]`)?.focus({ preventScroll: true });
+    });
+    surveillerReseau(carte.querySelector('#apercu-import'), $('#hors-ligne-import'), [...carte.querySelectorAll('.ecriture')]); // ENF-07
 
     carte.querySelector('#enregistrer-plan').addEventListener('click', async (ev) => {
-      if (blocsActuels && !ajouter && !confirm(`Remplacer ${blocsActuels > 1 ? `tes ${blocsActuels} blocs actuels` : 'ton bloc actuel'} par ce plan ? Tes séances restent dans Mes séances.`)) return;
+      if (blocsActuels && !choix.ajouter && !confirm(`Remplacer ${blocsActuels > 1 ? `tes ${blocsActuels} blocs actuels` : 'ton bloc actuel'} par ce plan ? Tes séances restent dans Mes séances.`)) return;
       const bouton = ev.currentTarget;
       const resultat = carte.querySelector('#resultat-enregistrement');
       bouton.disabled = true;
       resultat.innerHTML = message('info', 'Import en cours...'); // ENF-10
       try {
-        if (prendreObjectif) {
+        if (choix.prendreObjectif) {
           // L'objectif actuel est modifié (même identifiant) : ses séances déjà envoyées seront bien remplacées (F-86).
           // Temps visés gardés seulement si la course reste du même sport.
           objectif = await enregistrerObjectif({ ...(objectif ?? {}), ...plan.objectif, objectifs: objectif?.sport === plan.objectif.sport ? objectif.objectifs : null });
-          prendreObjectif = false; // une reprise après une erreur ne le crée pas deux fois
+          choix.prendreObjectif = false; // une reprise après une erreur ne le crée pas deux fois
         }
-        await importerPreparation(plan, { ajouter }, (fait, total) => {
+        await importerPreparation(plan, { ajouter: choix.ajouter }, (fait, total) => {
           resultat.innerHTML = message('info', total ? `Séances enregistrées : ${fait} sur ${total}...` : 'Enregistrement des blocs...');
         });
         brouillon = '';

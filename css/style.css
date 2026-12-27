@@ -1435,3 +1435,28 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
   pointer-events: none;
 }
 .periode-visee[hidden] { display: none; }
+
+/* F-136 : répartition du plan, semaine par semaine */
+.liste-repartition { margin-top: 8px; }
+.semaine-repartition { border-top: 1px solid var(--filet); }
+.tete-repartition, .ligne-repartition { width: 100%; min-height: var(--tactile); padding: 10px 0; border: 0; background: none; color: var(--texte); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.bande-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 8px; }
+.jour-bande { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; padding: 4px 0; border-radius: var(--rayon); background: var(--carte-2); font-size: 11px; font-weight: 700; color: var(--texte-2); }
+.puce-seance { display: inline-flex; padding: 3px; border-radius: 4px; color: var(--couleur-sport); }
+.puce-seance.chevauche { outline: 2px solid var(--danger); }
+.jours-repartition { padding-bottom: 12px; }
+.jour-repartition { margin-top: 10px; }
+.jour-repartition h3 { margin: 0; font-size: 14px; font-weight: 800; }
+.jour-repartition p { margin: 2px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+.jour-repartition ul { list-style: none; margin: 0; padding: 0; }
+.ligne-repartition { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.ligne-repartition .pastille { width: 28px; height: 28px; }
+.ligne-repartition.retiree .seance-type-titre { text-decoration: line-through; color: var(--texte-2); }
+.heure-repartition { font-weight: 800; font-variant-numeric: tabular-nums; }
+.note-repartition { flex-basis: 100%; display: block; margin-top: 4px; font-size: 13px; color: var(--texte-2); }
+.note-repartition.alerte { color: var(--danger); font-weight: 700; }
+.edition-repartition { padding: 12px; margin-bottom: 8px; border: 1px solid var(--filet-fort); border-radius: var(--rayon); }
+.edition-repartition .choix-semaine { margin: 6px 0 14px; }
+.edition-repartition .filtre:disabled { opacity: 0.4; cursor: default; }
+.tete-repartition .semaine-texte > :last-child { flex: none; white-space: nowrap; }
+#replacer { margin: 12px 0; }

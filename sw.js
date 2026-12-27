@@ -1,7 +1,7 @@
 // Service worker : met les fichiers de l'application en cache (hors ligne, 5.7).
 // Changer VERSION à chaque modification (identique à VERSION_APP dans js/version.js).
 // Les appels à Intervals.icu ne passent jamais par ce cache (données dans IndexedDB via api/).
-const VERSION = 'v2.6.1';
+const VERSION = 'v2.7.0';
 const CACHE = `triathlon-${VERSION}`;
 
 const FICHIERS = [
@@ -56,6 +56,7 @@ const FICHIERS = [
   './js/logique/efforts.js',
   './js/logique/import-seance.js',
   './js/logique/import-plan.js',
+  './js/logique/repartition.js',
   './js/logique/totaux.js',
   './js/logique/graphique.js',
   './js/logique/agenda.js',
@@ -106,6 +107,7 @@ const FICHIERS = [
   './js/ui/carte.js',
   './js/ui/objectif.js',
   './js/ui/import-plan.js',
+  './js/ui/repartition.js',
   './js/ui/seances.js',
   './js/ui/blocs.js',
   './js/ui/plan-global.js',
