@@ -1240,6 +1240,19 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .choix-jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .choix-jours .filtre { padding: 0; justify-content: center; }
 #fichier-ics:focus-visible + .ecriture-label { outline: 2px solid var(--texte); outline-offset: 2px; }
+/* F-156 : périodes d'un horaire ; F-157 : créneaux lus sur des captures */
+.liste-periodes, .liste-captures { list-style: none; margin: 0; padding: 0; }
+.ligne-periode { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--tactile); gap: 8px; align-items: end; margin-bottom: 10px; }
+.ligne-periode .champ { margin: 0; min-width: 0; }
+.ligne-periode input { padding-left: 6px; padding-right: 4px; letter-spacing: -0.02em; }
+.ligne-periode input::-webkit-calendar-picker-indicator { margin-left: 0; }
+.aide-dispo summary.bouton { justify-content: center; }
+.mois-semaines { margin-top: 10px; }
+.choix-semaines { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
+.choix-semaines .filtre { padding: 0; font-variant-numeric: tabular-nums; }
+.jour-captures { margin: 14px 0 0; font-size: 14px; }
+.case-creneau { display: flex; align-items: center; gap: 10px; min-height: var(--tactile); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.case-creneau input { flex: none; width: 20px; height: 20px; accent-color: var(--texte); }
 #form-plage .deux-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #zone-dispo .message { margin-bottom: 14px; }
 .aide-dispo { margin-top: 10px; }

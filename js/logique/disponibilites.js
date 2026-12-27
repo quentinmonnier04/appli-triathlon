@@ -1,12 +1,12 @@
-// Disponibilités (F-150 à F-154) : horaires de travail répétés, calendriers importés, créneaux occupés et libres.
+// Disponibilités (F-150 à F-157) : horaires de travail répétés, calendriers importés, créneaux occupés et libres.
 // Fonctions pures. Heures "hh:mm" ("24:00" = minuit en fin de journée), dates locales AAAA-MM-JJ (4.3).
 
 import { ajouterJours, lundiDe, joursEntre } from './dates.js';
+import { dansPeriodes, periodesDe, validerPeriodes } from './periodes.js';
 
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const enHeure = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 const HEURE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Rien d'enregistré : { plages: [], calendriers: [] }.
 export function normaliserDisponibilites(d) {
@@ -15,19 +15,19 @@ export function normaliserDisponibilites(d) {
 
 // --- Horaires répétés (F-150) ---
 
-// Saisie -> { plage, erreurs }. jours : 1 = lundi ... 7 = dimanche ; du et au facultatifs (période de travail).
+// Saisie -> { plage, erreurs }. jours : 1 = lundi ... 7 = dimanche ; periodes : [{ du, au }], vide = toute l'année (F-156).
 export function validerPlage(saisie) {
+  const { periodes, erreur } = validerPeriodes(saisie.periodes);
   const plage = {
     titre: String(saisie.titre ?? '').trim().slice(0, 40) || 'Travail',
     jours: [...new Set((saisie.jours ?? []).map(Number))].filter((j) => j >= 1 && j <= 7).sort((a, b) => a - b),
-    debut: saisie.debut ?? '', fin: saisie.fin ?? '', du: saisie.du || null, au: saisie.au || null,
+    debut: saisie.debut ?? '', fin: saisie.fin ?? '', periodes,
   };
   const erreurs = {};
   if (!plage.jours.length) erreurs.jours = 'Choisis au moins un jour.';
   if (!HEURE.test(plage.debut) || !HEURE.test(plage.fin)) erreurs.heures = 'Donne une heure de début et une heure de fin.';
   else if (plage.fin <= plage.debut) erreurs.heures = "L'heure de fin doit être après l'heure de début. Pour une nuit, crée deux horaires.";
-  if ((plage.du && !DATE.test(plage.du)) || (plage.au && !DATE.test(plage.au))) erreurs.periode = 'Date invalide.';
-  else if (plage.du && plage.au && plage.au < plage.du) erreurs.periode = 'La fin de la période doit être après son début.';
+  if (erreur) erreurs.periode = erreur;
   return { plage, erreurs };
 }
 
@@ -40,7 +40,7 @@ export function occupationsDuJour(disponibilites, date) {
   const { plages, calendriers } = normaliserDisponibilites(disponibilites);
   const jour = jourSemaine(date);
   return [
-    ...plages.filter((p) => p.jours.includes(jour) && (!p.du || date >= p.du) && (!p.au || date <= p.au)),
+    ...plages.filter((p) => p.jours.includes(jour) && dansPeriodes(periodesDe(p), date)),
     ...calendriers.flatMap((c) => c.evenements.filter((e) => e.date === date)),
   ].map(({ debut, fin, titre }) => ({ debut, fin, titre }))
     .sort((a, b) => a.debut.localeCompare(b.debut) || a.fin.localeCompare(b.fin));

@@ -4,6 +4,7 @@
 import { lireDisponibilites as lire, ecrireDisponibilites as ecrire } from '../cache/stockage.js';
 import { normaliserDisponibilites, placerCalendrier, nomCalendrier, periodeImport } from '../logique/disponibilites.js';
 import { nomDepuisLien, aRafraichir } from '../logique/lien-calendrier.js';
+import { ajouterCaptures } from '../logique/import-captures.js';
 import { lireIcs } from '../logique/ics.js';
 import { jourISO } from '../logique/dates.js';
 import { ADRESSE_RELAIS, telechargerCalendrier } from './relais.js';
@@ -33,6 +34,11 @@ export async function supprimerPlage(id) {
 export async function enregistrerCalendrier({ nom, evenements }, idRemplace = null) {
   const calendrier = { id: nouvelId(), nom, evenements, importe_le: new Date().toISOString() };
   await ecrire(placerCalendrier(await lireDisponibilites(), calendrier, idRemplace));
+}
+
+// F-157 : créneaux lus sur des captures d'écran, en une seule écriture.
+export async function enregistrerCaptures(lus) {
+  await ecrire(ajouterCaptures(await lireDisponibilites(), lus, { nouvelId, maintenant: new Date().toISOString() }));
 }
 
 // F-154 : télécharge un calendrier suivi par un lien ; lève une Error lisible si le lien ne donne pas de calendrier.

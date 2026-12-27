@@ -292,6 +292,8 @@ But : voir mes heures de travail et de cours à côté de mes séances, pour les
 | F-153 | Éditeur de séance : créneaux libres du jour choisi (un appui remplit l'heure) et avertissement de chevauchement ; l'appli ne place rien toute seule | S | LD |
 | F-154 | Suivre un calendrier par son lien (Nantes Université, Google Agenda) : rechargé tout seul après 6 h à l'ouverture de la semaine, ou à la demande ; passe par le relais | S | LD |
 | F-155 | Emploi du temps visible pendant les réglages : derrière la semaine type d'un bloc (une semaine réelle du bloc au choix), alertes des séances du plan sur un créneau occupé (toutes les semaines à venir du bloc, et pendant qu'on glisse une séance) ; bande de la journée dans l'éditeur de séance | M | LD |
+| F-156 | Horaire sur plusieurs périodes d'un coup, avec les mêmes jours et les mêmes heures : dates saisies l'une sous l'autre, ou semaines à cocher sur un an (alternance) | M | LD |
+| F-157 | Importer un emploi du temps depuis des captures d'écran : consigne à copier dans Claude avec les captures, réponse collée, aperçu où l'on décoche ce qui est faux, puis créneaux ajoutés aux disponibilités | M | LD |
 
 ### O. Tous les sports (ajouté le 22/12/2026, D-63)
 
@@ -511,7 +513,7 @@ flowchart LR
 | **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128, F-133 | ENF-07, 11, 24 |
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
-| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-153 | ENF-02, 12, 17, 24 |
+| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-157 | ENF-02, 12, 17, 24 |
 | **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-165 | ENF-05, 07, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
@@ -571,6 +573,7 @@ flowchart LR
 | E-15 | Coach (ouvert depuis le Profil) ; l'éditeur E-05 y écrit dans le calendrier de l'athlète | `#/coach?athlete=ID` ; `#/seance/nouvelle?athlete=ID&date=...`, `#/seance/{id}?athlete=ID` (ID vérifié : `i` facultatif + chiffres) | LCO |
 | E-16 | Entraîneur (côté athlète, ouvert depuis le Profil ou l'accueil) | `#/entraineur` | LCO |
 | E-17 | Mes disponibilités (ouvert depuis la semaine de l'agenda ou le Profil) | `#/disponibilites` | LD |
+| E-19 | Importer des captures (ouvert depuis Mes disponibilités) | `#/importer-captures` | LD |
 | E-10 | Mes séances (banque de séances par sport et par type, ouverte depuis le Profil) | `#/seances?sport=CODE` (filtre facultatif) ; l'éditeur ouvert d'ici revient ici (`?retour=seances`) | L8 |
 
 **Barre de navigation flottante (bas)** : Accueil · Agenda · Programmer (bouton central +) · Activités · Profil. Les onglets des lots non livrés sont masqués.
@@ -648,6 +651,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-68 | 27/12/2026 | F-156 et F-157, à ma demande. Un horaire garde une liste `periodes` (`[{ du, au }]`, vide = toute l'année) à la place de `du` et `au` ; les anciens horaires sont lus sans rien perdre (`periodesDe`). Captures : même principe que D-64, l'appli n'appelle pas Claude (dépôt public, pas de clé possible, ENF-12 et CSP inchangées) ; les captures sont jointes dans Claude, pas dans l'appli. Réponse JSON contrôlée champ par champ, lignes illisibles montrées et laissées de côté. Tous les créneaux datés vont dans un seul calendrier « Emploi du temps (captures) » ; réimporter une semaine remplace ses créneaux, les autres semaines restent. Polytech Nantes est bien dans la version 1 (edt.univ-nantes.fr/polytech, vérifié le 27/12/2026 à travers le relais sur 4 groupes) : le lien à coller est celui de la page du groupe ; message d'erreur et aide précisés, page .xml acceptée. Nouveaux fichiers : `logique/periodes.js`, `logique/import-captures.js`, `ui/periodes.js`, `ui/import-captures.js` ; `objetJson` partagé dans `logique/import-plan.js`. |
 | D-67 | 27/12/2026 | Bulles par sport de l'Agenda (F-33, modifie D-66), à ma demande : kilomètres au lieu de la durée, en km pour tous les sports, natation comprise (une décimale, aucune à partir de 100 km). Un sport sans distance (renfo) garde sa durée. L'anneau reste la part du temps, seule mesure commune à tous les sports. |
 | D-66 | 24/12/2026 | F-33 complété, à ma demande : sous le total de l'Agenda, une bande compacte avec les sports pratiqués sur la période, du plus au moins pratiqué : icône entourée d'un anneau (part du temps), durée et nom. Affichée dans les vues mois, semaine et 30 jours : `anneauSport` dans `ui/composants.js`. |
 | D-65 | 22/12/2026 | F-165, à ma demande : noter une séance faite, pas seulement la programmer. L'éditeur a un choix « À faire / Déjà faite » (d'office « Déjà faite » pour un jour passé). La séance faite est une activité d'Intervals.icu : `POST /athlete/{id}/activities/manual` (corps `Activity`), `DELETE /activity/{id}` ; endpoints lus dans une copie de la spécification OpenAPI (paquet npm `intervals-icu-api` 0.4.0, intervals.icu n'étant pas accessible depuis l'environnement de développement), le premier confirmé par le forum officiel (sujet 24003). Champs envoyés : `start_date_local` (minuit = sans heure), `type`, `name`, `moving_time`, `elapsed_time`, `distance`, `description`, `icu_rpe`, `paired_event_id`, `external_id` ; ceux qui manquent dans la réponse sont renvoyés une fois par `PUT`. Étiquette `faite-...` : seules ces activités peuvent être supprimées dans l'appli, après confirmation ; elle évite aussi un doublon après un envoi resté sans réponse. Exercices et commentaire partagent la description, séparés à la lecture. Une séance prévue rattachée à une activité est affichée « Fait » (agenda, accueil). `schema_version` passe à 9. À vérifier en réel : champs gardés à la création et charge calculée. Nouveau fichier : `logique/seance-faite.js`. |
@@ -740,7 +744,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC3 | Validé le 27/11/2026 |
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
-| LD | Codé (F-150 à F-153) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
+| LD | Codé (F-150 à F-157) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 

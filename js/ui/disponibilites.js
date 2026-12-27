@@ -1,4 +1,4 @@
-// Écran E-17 "Mes disponibilités" (F-150, F-151, F-154) : horaires de travail répétés sur une période, calendriers .ics
+// Écran E-17 "Mes disponibilités" (F-150, F-151, F-154, F-156) : horaires de travail répétés sur une période, calendriers .ics
 // importés ou suivis par un lien (Nantes Université, Google Agenda). Tout reste sur l'appareil : utilisable hors ligne.
 
 import {
@@ -13,13 +13,22 @@ import { jourISO } from '../logique/dates.js';
 import { echapperHtml, formaterDate, formaterHorodatage } from '../logique/format.js';
 import { boutonIcone, message } from './composants.js';
 import { icone } from './icones.js';
+import { periodesDe } from '../logique/periodes.js';
+import { brancherPeriodes } from './periodes.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
 function periode(p) {
   if (p.du && p.au) return p.du === p.au ? `le ${formaterDate(p.du)}` : `du ${formaterDate(p.du)} au ${formaterDate(p.au)}`;
   if (p.du) return `à partir du ${formaterDate(p.du)}`;
-  return p.au ? `jusqu'au ${formaterDate(p.au)}` : 'toute l\'année';
+  return `jusqu'au ${formaterDate(p.au)}`;
+}
+
+// Trois périodes au plus en clair, pour que la liste reste courte.
+function resumePeriodes(periodes) {
+  if (!periodes.length) return "toute l'année";
+  const reste = periodes.length - 3;
+  return periodes.slice(0, 3).map(periode).join(', ') + (reste > 0 ? ` et ${reste} autre${reste > 1 ? 's' : ''} période${reste > 1 ? 's' : ''}` : '');
 }
 
 // Bouton d'un horaire ou d'un calendrier (x) : identifiant visé dans data-<action> ; boutonIcone échappe le libellé.
@@ -29,7 +38,7 @@ const boutonLigne = (nomIcone, action, verbe, x) => boutonIcone(nomIcone, [verbe
 function lignePlage(p) {
   return `<li class="ligne-dispo"><div class="ligne-dispo-texte"><strong>${echapperHtml(p.titre)}</strong>
       <span class="doux">${echapperHtml(p.jours.map((j) => JOURS[j - 1].slice(0, 3)).join(', '))} · ${echapperHtml(p.debut)} à ${echapperHtml(p.fin)}</span>
-      <span class="doux">${echapperHtml(periode(p))}</span></div>
+      <span class="doux">${echapperHtml(resumePeriodes(periodesDe(p)))}</span></div>
     ${boutonLigne('crayon', 'modifier', 'Modifier', p)}
     ${boutonLigne('fermer', 'supprimer', 'Supprimer', p)}</li>`;
 }
@@ -43,9 +52,7 @@ function formulaire(p) {
     <div class="deux-colonnes">
       <div class="champ"><label for="plage-debut">De</label><input type="time" id="plage-debut" value="${echapperHtml(p?.debut ?? '')}"></div>
       <div class="champ"><label for="plage-fin">À</label><input type="time" id="plage-fin" value="${echapperHtml(p?.fin ?? '')}"></div></div>
-    <div class="deux-colonnes">
-      <div class="champ"><label for="plage-du">Du (facultatif)</label><input type="date" id="plage-du" value="${echapperHtml(p?.du ?? '')}"></div>
-      <div class="champ"><label for="plage-au">Au (facultatif)</label><input type="date" id="plage-au" value="${echapperHtml(p?.au ?? '')}"></div></div>
+    <div class="champ" id="zone-periodes"></div>
     <div id="erreurs-plage" aria-live="polite"></div>
     <div class="pile"><button type="submit" class="bouton principal">${p ? 'Enregistrer les modifications' : 'Ajouter'}</button>
       ${p ? '<button type="button" class="bouton" id="annuler-plage">Annuler</button>' : ''}</div></form>`;
@@ -58,7 +65,7 @@ function ligneCalendrier(c) {
   return `<li class="ligne-dispo"><div class="ligne-dispo-texte"><strong>${echapperHtml(c.nom)}</strong>
       <span class="doux">${n} créneau${n > 1 ? 'x' : ''} occupé${n > 1 ? 's' : ''} · ${c.lien ? 'mis à jour' : 'importé'} le ${echapperHtml(dateHeure(c.importe_le))}</span>
       ${c.lien ? '<span class="doux">Mise à jour automatique</span>' : ''}</div>
-    ${boutonLigne('rafraichir', 'maj', 'Mettre à jour', c)}
+    ${c.captures ? boutonIcone('rafraichir', 'Ajouter des captures', { href: '#/importer-captures' }) : boutonLigne('rafraichir', 'maj', 'Mettre à jour', c)}
     ${boutonLigne('fermer', 'retirer', 'Supprimer', c)}</li>`;
 }
 
@@ -98,11 +105,12 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
       ${LIENS_DISPONIBLES ? `<form id="form-lien" novalidate>
         <div class="champ"><label for="lien-calendrier">Lien du calendrier</label>
           <input id="lien-calendrier" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://...">
-          <div class="aide">Mis à jour tout seul. Nantes : adresse de la page de ton groupe (version 1). Google Agenda : adresse secrète au format iCal, dans les paramètres de l'agenda.</div></div>
+          <div class="aide">Mis à jour tout seul. Nantes Université : ouvre la <a href="https://edt.univ-nantes.fr/polytech/gindex.html" target="_blank" rel="noopener noreferrer">liste des groupes de Polytech</a> (ou celle de ta composante), touche ton groupe, puis copie l'adresse de la page. Google Agenda : adresse secrète au format iCal, dans les paramètres de l'agenda.</div></div>
         <div id="erreur-lien" aria-live="polite"></div>
         <button type="submit" class="bouton principal">Suivre ce calendrier</button></form>` : ''}
       <input type="file" id="fichier-ics" class="lecteur" accept=".ics,.zip,text/calendar" multiple>
       <label class="bouton ecriture-label" for="fichier-ics">${icone('plus', 18)} Importer un calendrier (.ics ou .zip)</label>
+      <a class="bouton ecriture-label" href="#/importer-captures">${icone('plus', 18)} Importer des captures d'écran</a>
       <details class="aide-dispo"><summary>Emploi du temps de Nantes Université</summary>
         <p class="doux">Ouvre ton groupe dans la version 1 de l'emploi du temps, télécharge le fichier du lien ICS, puis importe-le ici.</p>
         <p><a href="https://www.univ-nantes.fr/formation/scolarite-inscriptions/emplois-du-temps" target="_blank" rel="noopener noreferrer">Trouver mon emploi du temps</a></p></details>
@@ -114,7 +122,8 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
   $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
   if (editee) $('#form-plage').scrollIntoView({ block: 'center' });
 
-  // F-150 : horaires.
+  // F-150, F-156 : horaires et leurs périodes.
+  const lirePeriodes = brancherPeriodes($('#zone-periodes'), editee ? periodesDe(editee) : [], jourISO());
   conteneur.querySelectorAll('[data-jour]').forEach((b) => b.addEventListener('click', () => {
     b.setAttribute('aria-pressed', String(b.classList.toggle('actif')));
   }));
@@ -122,7 +131,7 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
     ev.preventDefault();
     const { plage, erreurs } = validerPlage({
       titre: $('#plage-titre').value, jours: [...conteneur.querySelectorAll('[data-jour].actif')].map((b) => b.dataset.jour),
-      debut: $('#plage-debut').value, fin: $('#plage-fin').value, du: $('#plage-du').value, au: $('#plage-au').value,
+      debut: $('#plage-debut').value, fin: $('#plage-fin').value, periodes: lirePeriodes(),
     });
     if (Object.keys(erreurs).length) { $('#erreurs-plage').innerHTML = message('erreur', Object.values(erreurs).join(' ')); return; }
     await enregistrerPlage(plage, editee?.id ?? null);

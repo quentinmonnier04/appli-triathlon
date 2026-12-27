@@ -15,11 +15,11 @@ const lire = (...e) => lireIcs(ics(...e), PERIODE).creneaux;
 
 test('horaire : saisie vérifiée', () => {
   assert.deepEqual(validerPlage({ titre: ' ', jours: ['2', '1', '1'], debut: '09:00', fin: '17:00' }),
-    { plage: { titre: 'Travail', jours: [1, 2], debut: '09:00', fin: '17:00', du: null, au: null }, erreurs: {} });
+    { plage: { titre: 'Travail', jours: [1, 2], debut: '09:00', fin: '17:00', periodes: [] }, erreurs: {} });
   assert.ok(validerPlage({ jours: [], debut: '09:00', fin: '17:00' }).erreurs.jours);
   assert.ok(validerPlage({ jours: [1], debut: '22:00', fin: '06:00' }).erreurs.heures);
   assert.ok(validerPlage({ jours: [1], debut: '', fin: '06:00' }).erreurs.heures);
-  assert.ok(validerPlage({ jours: [1], debut: '09:00', fin: '10:00', du: '2026-12-31', au: '2026-12-01' }).erreurs.periode);
+  assert.ok(validerPlage({ jours: [1], debut: '09:00', fin: '10:00', periodes: [{ du: '2026-12-31', au: '2026-12-01' }] }).erreurs.periode);
 });
 
 test('occupations : jours choisis, période et calendriers', () => {

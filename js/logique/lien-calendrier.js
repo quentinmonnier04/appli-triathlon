@@ -8,10 +8,12 @@ export function lireLienCalendrier(texte) {
   let u;
   try { u = new URL(String(texte ?? '').trim().replace(/^(webcal|http):\/\//i, 'https://')); } catch { return { erreur: 'Colle une adresse complète, qui commence par https://.' }; }
   if (u.hostname === 'edt.univ-nantes.fr') {
-    u.pathname = u.pathname.replace(/\.html$/, '.ics');
-    if (!/^\/[\w-]+\/[gmrs]\d+\.ics$/.test(u.pathname)) return { erreur: "Ouvre d'abord l'emploi du temps de ton groupe, puis copie l'adresse de cette page ou du lien ICS." };
+    u.pathname = u.pathname.replace(/\.(html|xml)$/, '.ics');
+    if (!/^\/[\w-]+\/[gmrs]\d+\.ics$/.test(u.pathname)) return { erreur: "Cette adresse est celle de la liste, pas d'un groupe. Touche ton groupe dans la liste, puis copie l'adresse de la page qui s'ouvre (elle finit par g et des chiffres, comme g123.html)." };
   } else if (u.hostname === 'calendar.google.com') {
     if (!/^\/calendar\/ical\/[^/]+\/(public|private-[^/]+)\/basic\.ics$/.test(u.pathname)) return { erreur: "Copie l'adresse secrète au format iCal, qui finit par basic.ics." };
+  } else if (u.hostname.endsWith('univ-nantes.fr')) {
+    return { erreur: "Cette page de l'université ne donne pas de calendrier à l'appli. Il faut la version 1 de l'emploi du temps, dont l'adresse commence par https://edt.univ-nantes.fr/." };
   } else return { erreur: 'Seuls les liens de Nantes Université (version 1) et de Google Agenda sont acceptés.' };
   u.search = '';
   u.hash = '';

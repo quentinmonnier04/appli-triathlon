@@ -37,24 +37,38 @@ export function lireSport(texte) {
 
 // --- Texte collé -> objet ---
 
-// Objet JSON contenu dans un texte (la réponse entière de Claude peut être collée, phrases et ``` compris), ou { erreur }.
+const ERREURS_JSON = {
+  VIDE: "Colle d'abord la réponse de Claude.",
+  LONG: 'Texte trop long pour un plan.',
+  COUPE: 'Le plan est coupé avant la fin. Demande à Claude de le redonner en entier, puis colle toute sa réponse.',
+  FORMAT: "Ce texte n'est pas un plan au format de l'appli. Donne d'abord la consigne à Claude.",
+  RIEN: "Aucun plan trouvé dans ce texte. Donne d'abord la consigne à Claude, puis colle toute sa réponse.",
+};
+
+// Plan contenu dans un texte : { objet } ou { erreur }.
 export function extraireJson(texte) {
+  const { objet, code } = objetJson(texte, ['blocs', 'seances']);
+  return code ? { erreur: ERREURS_JSON[code] } : { objet };
+}
+
+// Objet JSON contenu dans un texte (la réponse entière de Claude peut être collée, phrases et ``` compris) : le premier
+// qui a une des listes attendues. { objet } ou { code } : VIDE, LONG, COUPE, FORMAT, RIEN. Sert aussi à F-157.
+export function objetJson(texte, listes) {
   const t = String(texte ?? '').replace(/^\uFEFF/, '');
-  if (!t.trim()) return { erreur: "Colle d'abord la réponse de Claude." };
-  if (t.length > TEXTE_MAX) return { erreur: 'Texte trop long pour un plan.' };
+  if (!t.trim()) return { code: 'VIDE' };
+  if (t.length > TEXTE_MAX) return { code: 'LONG' };
   let coupe = false;
   let premiere = null;
   for (let i = t.indexOf('{'); i !== -1; i = t.indexOf('{', i + 1)) {
     const fin = finObjet(t, i);
     if (fin === -1) { coupe = true; break; }
     const objet = analyser(t.slice(i, fin + 1));
-    if (objet && (Array.isArray(objet.blocs) || Array.isArray(objet.seances))) return { objet };
+    if (objet && listes.some((l) => Array.isArray(objet[l]))) return { objet };
     premiere ??= objet;
     i = fin;
   }
-  if (coupe) return { erreur: "Le plan est coupé avant la fin. Demande à Claude de le redonner en entier, puis colle toute sa réponse." };
-  if (premiere) return { erreur: "Ce texte n'est pas un plan au format de l'appli. Donne d'abord la consigne à Claude." };
-  return { erreur: "Aucun plan trouvé dans ce texte. Donne d'abord la consigne à Claude, puis colle toute sa réponse." };
+  if (coupe) return { code: 'COUPE' };
+  return { code: premiere ? 'FORMAT' : 'RIEN' };
 }
 
 // Position de l'accolade qui ferme l'objet ouvert en "debut" (accolades dans les textes ignorées), ou -1.
