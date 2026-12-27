@@ -1,11 +1,12 @@
-// Glisser un élément au doigt ou à la souris (D-59) : blocs du plan et séances de la semaine type.
+// Glisser un élément au doigt ou à la souris (D-59, F-167) : blocs du plan, séances de la semaine type et de l'agenda.
 // Souris : dès 6 px de mouvement. Doigt : appui maintenu (delai ms) pour ne pas gêner le défilement de la page ;
 // delai 0 pour une poignée réservée à cet usage (CSS touch-action: none).
 
 const BORD = 80; // px du bord de l'écran où la page défile toute seule pendant le glissement
 
+// bas() : hauteur en px occupée en bas de l'écran par des zones où lâcher (F-167), sans défilement au-dessus d'elles.
 // surDebut(ev), surBouge({ x, y }) (position dans la fenêtre), surFin({ x, y, annule }).
-export function brancherGlisser(element, { delai = 350, actif = () => true, surDebut, surBouge, surFin }) {
+export function brancherGlisser(element, { delai = 350, actif = () => true, bas = () => 0, surDebut, surBouge, surFin }) {
   let depart = null; // { x, y, id, souris }
   let enCours = false;
   let minuterie = null;
@@ -13,6 +14,7 @@ export function brancherGlisser(element, { delai = 350, actif = () => true, surD
   let position = { x: 0, y: 0 };
 
   const demarrer = () => {
+    if (!element.isConnected) { depart = null; return; } // écran redessiné pendant l'appui
     enCours = true;
     element.setPointerCapture?.(depart.id);
     document.body.classList.add('glissement');
@@ -24,7 +26,9 @@ export function brancherGlisser(element, { delai = 350, actif = () => true, surD
   const defiler = () => {
     if (!enCours) return;
     if (!element.isConnected) { terminer(true); return; }
-    const vitesse = position.y < BORD ? position.y - BORD : Math.max(0, position.y - (window.innerHeight - BORD));
+    const limite = window.innerHeight - bas();
+    const versLeBas = position.y > limite ? 0 : Math.max(0, position.y - (limite - BORD));
+    const vitesse = position.y < BORD ? position.y - BORD : versLeBas;
     if (vitesse) { window.scrollBy(0, vitesse / 6); surBouge?.(position); }
     image = requestAnimationFrame(defiler);
   };

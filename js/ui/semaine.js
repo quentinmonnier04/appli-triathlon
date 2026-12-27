@@ -1,5 +1,6 @@
 // Agenda, vue semaine (F-152) : grille de 5 h à 23 h avec les créneaux occupés, les séances prévues (contour) et
-// réalisées (plein). Toucher une heure ouvre l'éditeur à ce moment-là ; toucher une séance l'ouvre.
+// réalisées (plein). Toucher une heure ouvre l'éditeur à ce moment-là ; toucher une séance l'ouvre, la
+// tenir appuyée la déplace (F-167, ui/deplacement.js).
 
 import { GRILLE, dispositionSemaine, heureDepuisPosition } from '../logique/grille.js';
 import { occupationsDuJour, fusionnerOccupations, conflits, placeOccupation } from '../logique/disponibilites.js';
@@ -25,7 +26,7 @@ export function grilleSemaine({ lundi, parJour, disponibilites, allures = {}, au
   ]);
   const { blocs, sansHeure } = dispositionSemaine(elements, allures);
   const heures = Array.from({ length: GRILLE.heureFin - GRILLE.heureDebut }, (_, i) => GRILLE.heureDebut + i);
-  const attributs = (x, classe) => `class="${classe} sport-${x.sport}${x.realise ? '' : ' prevue'}" href="${lienElement(x)}"
+  const attributs = (x, classe) => `class="${classe} sport-${x.sport}${x.realise ? '' : ' prevue'}" href="${lienElement(x)}"${x.realise ? '' : ` data-prevue="${echapperHtml(x.id)}" data-jour="${x.jour}"`}
     aria-label="${echapperHtml(`${jours[x.jour - 1].libelle} ${x.heure ?? ''} ${x.titre}, ${x.realise ? 'réalisé' : 'prévu'}`)}"`;
 
   const alertes = jours.flatMap(({ date, libelle, occupations }) => (parJour[date]?.prevues ?? [])
@@ -50,7 +51,7 @@ export function grilleSemaine({ lundi, parJour, disponibilites, allures = {}, au
             <span class="grille-bloc-heure">${echapperHtml(b.seance.heure)}</span><span class="grille-bloc-titre">${echapperHtml(b.seance.titre)}</span></span></a>`).join('')}</div>`).join('')}
       </div></div>
       <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span><span class="legende-occupe">Occupé</span></div>
-      <p class="doux">Touche une heure pour y programmer une séance, ou en ajouter une déjà faite si le jour est passé.</p></div>
+      <p class="doux">Garde le doigt appuyé sur une séance prévue pour la déplacer. Touche une heure pour en programmer une, ou en ajouter une déjà faite si le jour est passé.</p></div>
     ${alertes.length ? message('info', `${alertes.join('. ')}.`) : ''}
     <a class="carte carte-lien" href="#/disponibilites"><div class="etiquette-carte">Mes disponibilités</div>${flecheLien()}
       <p class="doux">Travail, cours et calendriers importés.</p></a>`;

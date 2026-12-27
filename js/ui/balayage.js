@@ -41,6 +41,7 @@ export function brancherBalayage(zone, bulle, { libelle, surChange }) {
 
   zone.addEventListener('touchmove', (ev) => {
     if (!depart) return;
+    if (document.body.classList.contains('glissement')) { depart = null; return; } // F-167 : une séance est tenue
     const { clientX: x, clientY: y } = ev.touches[0];
     if (!actif) {
       const intention = intentionGeste(x - depart.x, y - depart.y);
@@ -54,6 +55,7 @@ export function brancherBalayage(zone, bulle, { libelle, surChange }) {
     points = [...points.filter((p) => ev.timeStamp - p.t < 100), { x, t: ev.timeStamp }];
     zone.style.transform = `translateX(${dx}px)`;
     if (dx) bulle.textContent = libelle(dx < 0 ? 1 : -1);
+    bulle.classList.remove('alerte');
     bulle.hidden = false;
   }, { passive: false });
 

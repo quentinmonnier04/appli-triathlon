@@ -1436,6 +1436,55 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 }
 .periode-visee[hidden] { display: none; }
 
+/* F-167 : séances prévues à glisser dans l'agenda */
+.periode-visee.alerte { background: var(--danger); color: var(--fond); max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis; }
+.grille-bloc, .grille-puce { transition: transform 0.18s ease-out; }
+.grille-bloc.tenue, .grille-puce.tenue { transition: none; }
+.depot { position: absolute; left: 0; right: 0; z-index: 1; border: 2px solid var(--couleur-sport); border-radius: 4px; background: var(--carte); opacity: 0.7; pointer-events: none; }
+.semaines-voisines {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 12px calc(env(safe-area-inset-bottom) + 12px);
+  background: var(--fond);
+  border-top: 1px solid var(--filet-fort);
+}
+.semaines-voisines[hidden] { display: none; }
+.semaines-voisines > div { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 64px; border: 1px dashed var(--texte-2); border-radius: var(--rayon); font-size: 12px; font-weight: 700; color: var(--texte-2); }
+.semaines-voisines > [data-voisine="1"] { flex-direction: row-reverse; }
+.semaines-voisines b { display: block; font-size: 13px; color: var(--texte); font-variant-numeric: tabular-nums; }
+.semaines-voisines > .cible-glissee { background: var(--texte); border-color: var(--texte); outline: 0; color: var(--sur-clair); }
+.semaines-voisines > .cible-glissee b { color: var(--sur-clair); }
+.bandeau-action {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(env(safe-area-inset-bottom) + 92px);
+  z-index: 25;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 6px 6px 6px 16px;
+  min-height: 56px;
+  border-radius: var(--rayon);
+  background: var(--texte);
+  color: var(--sur-clair);
+  font-size: 14px;
+  font-weight: 700;
+}
+.bandeau-action button { min-height: var(--tactile); padding: 0 12px; border: 0; border-radius: var(--rayon); background: transparent; color: inherit; font: inherit; font-weight: 900; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bandeau-action.choix-seance { flex-direction: column; align-items: stretch; padding: 14px; }
+.choix-seance button { border: 1px solid currentColor; text-decoration: none; }
+.case-agenda.a-glisser { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.fantome-jour { position: fixed; top: 0; left: 0; z-index: 30; pointer-events: none; box-shadow: 0 0 0 2px var(--texte); }
+.aide-glisser { margin: 0 4px var(--espace); }
+
 /* F-136 : répartition du plan, semaine par semaine */
 .liste-repartition { margin-top: 8px; }
 .semaine-repartition { border-top: 1px solid var(--filet); }

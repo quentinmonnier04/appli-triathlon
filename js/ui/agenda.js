@@ -17,6 +17,7 @@ import {
 import { icone } from './icones.js';
 import { grilleSemaine, brancherGrilleSemaine } from './semaine.js';
 import { brancherBalayage, entrerParLeCote } from './balayage.js';
+import { creerDeplaceur, brancherDeplacementSemaine, brancherDeplacementMois, fermerBandeau } from './deplacement.js';
 import { lireDisponibilites, actualiserCalendriers } from '../api/disponibilites.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 
@@ -58,7 +59,8 @@ function vueMois(date, parJour, jourChoisi, aujourdhui) {
   }).join('');
   return `<div class="grille-agenda" role="group" aria-label="Jours du mois">
     ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((j) => `<span class="mini-entete" aria-hidden="true">${j}</span>`).join('')}${cases}</div>
-    <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span></div>`;
+    <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span></div>
+    <p class="doux aide-glisser">Garde le doigt appuyé sur un jour qui a du prévu pour le déplacer vers un autre jour.</p>`;
 }
 
 // F-31 / F-35, D-28 : liste jour par jour, seulement les jours occupés, du plus récent au plus ancien (toutes les vues).
@@ -95,6 +97,10 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     ${contientAujourdhui ? '' : `<div class="retour-aujourdhui"><a class="bouton" href="${lien(vue, aujourdhui)}">Revenir à aujourd'hui</a></div>`}
     <div id="etat"></div>
     <div id="periode-visee" class="periode-visee" aria-hidden="true" hidden></div>
+    ${vue === 'semaine' ? `<div id="semaines-voisines" class="semaines-voisines" aria-hidden="true" hidden>${[-1, 1].map((sens) => {
+    const p = periodeAgenda(vue, deplacerPeriode(vue, date, sens));
+    return `<div data-voisine="${sens}">${icone(sens < 0 ? 'precedent' : 'suivant', 20)}<span>${sens < 0 ? 'Semaine précédente' : 'Semaine suivante'}<b>${echapperHtml(libellePeriode(vue, p.debut, p.fin))}</b></span></div>`;
+  }).join('')}</div>` : ''}
     <div id="balayage" class="balayage"><div id="totaux"></div>
     <div id="contenu"></div></div>`;
 
@@ -108,19 +114,32 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     garderPlace(venuDe.haut);
     entrerParLeCote($('#balayage'), venuDe.sens);
   }
+  // Sans passer par le routeur, qui remonterait en haut de la page.
+  function changerPeriode(sens) {
+    const { top: haut, height: hauteur } = contenu.getBoundingClientRect();
+    const cible = deplacerPeriode(vue, date, sens);
+    history.pushState(null, '', lien(vue, cible));
+    afficherAgenda(conteneur, segments, { vue, date: cible }, { sens, haut, hauteur });
+  }
   brancherBalayage($('#balayage'), $('#periode-visee'), {
     libelle: (sens) => {
       const p = periodeAgenda(vue, deplacerPeriode(vue, date, sens));
       return libellePeriode(vue, p.debut, p.fin);
     },
-    surChange: (sens) => {
-      const { top: haut, height: hauteur } = contenu.getBoundingClientRect();
-      const cible = deplacerPeriode(vue, date, sens);
-      history.pushState(null, '', lien(vue, cible)); // sans passer par le routeur, qui remonterait en haut de la page
-      afficherAgenda(conteneur, segments, { vue, date: cible }, { sens, haut, hauteur });
-    },
+    surChange: (sens) => { fermerBandeau(); changerPeriode(sens); },
   });
   let donnees = null;
+
+  // F-167 : séances prévues à glisser. L'écran n'est jamais redessiné sous le doigt.
+  let version = 0; // augmente à chaque déplacement : une lecture commencée avant ne remplace pas l'affichage
+  let aRedessiner = false;
+  const deplaceur = creerDeplaceur({
+    prevues: () => donnees.prevues,
+    remplacer: (prevues) => { version += 1; donnees = { ...donnees, prevues }; afficher(); },
+    recharger: () => rafraichir(),
+    vivant: () => conteneur.contains(contenu),
+  });
+  const finGlissement = () => { if (aRedessiner && conteneur.contains(contenu)) afficher(); };
   // F-152 : la semaine montre aussi les créneaux occupés ; allures pour la durée des séances en distance.
   let [disponibilites, allures] = vue === 'semaine' ? await Promise.all([lireDisponibilites(), lireAlluresSeuil().catch(() => ({}))]) : [null, {}];
   if (!conteneur.contains(contenu)) return; // écran quitté entre-temps
@@ -146,6 +165,8 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
   }
 
   function afficher() {
+    aRedessiner = document.body.classList.contains('glissement');
+    if (aRedessiner) return; // F-167 : redessiné au relâchement
     const parJour = elementsParJour(donnees.activites, donnees.prevues);
     const { top: haut } = contenu.getBoundingClientRect();
     $('#totaux').innerHTML = blocTotaux(donnees.activites);
@@ -153,6 +174,13 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
       ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
       : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;
     brancherGrilleSemaine(contenu); // F-152
+    const bulle = $('#periode-visee');
+    if (vue === 'semaine') {
+      brancherDeplacementSemaine(contenu, {
+        lundi: debut, prevues: Object.values(parJour).flatMap((j) => j.prevues), disponibilites, allures, bulle, voisines: $('#semaines-voisines'), deplaceur,
+        ouvrirSemaine: changerPeriode, revenir: () => { location.hash = lien(vue, date); }, surFin: finGlissement,
+      });
+    } else if (vue === 'mois') brancherDeplacementMois(contenu, { parJour, bulle, deplaceur, surFin: finGlissement });
     contenu.style.minHeight = '';
     garderPlace(haut);
     afficherJour();
@@ -162,8 +190,10 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     const bouton = $('#rafraichir');
     bouton?.classList.add('tourne');
     try {
+      const versionLue = version;
       const frais = await rafraichirPeriode(debut, fin);
       if (!conteneur.contains(contenu)) return; // écran quitté entre-temps
+      if (versionLue !== version || deplaceur.occupe()) return; // relu après l'envoi du déplacement (F-167)
       donnees = frais;
       $('#etat').innerHTML = '';
       afficher();

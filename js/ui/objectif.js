@@ -352,7 +352,7 @@ export async function afficherObjectif(conteneur, segments = [], params = {}) {
   // F-85, F-86 : envoi ou régénération, toujours après confirmation (D-21 ; la date de début n'est plus
   // enregistrée, l'appli ne sait pas si le plan a déjà été envoyé) ; F-87 : suppression des séances à venir.
   $('#envoyer')?.addEventListener('click', async (ev) => {
-    if (!confirm(`Envoyer le plan ? Les séances du plan déjà présentes à partir du ${jjmm(bornes.regeneration)} seront remplacées ; tes autres séances ne sont pas touchées.`)) return;
+    if (!confirm(`Envoyer le plan ? Les séances du plan déjà présentes à partir du ${jjmm(bornes.regeneration)} seront remplacées, et celles que tu as déplacées dans l'agenda reviendront à l'horaire du plan ; tes autres séances ne sont pas touchées.`)) return;
     const bouton = ev.currentTarget;
     bouton.disabled = true;
     const zoneProgres = $('#progression-envoi');

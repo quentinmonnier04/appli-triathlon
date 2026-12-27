@@ -12,12 +12,12 @@ import {
   BLOC_PAR_DEFAUT, volumesParSport, tableauTemps, redimensionnerTemps, remplirProgression, tempsAGarder, totauxTableau, ecartsGrille,
   lireTemps, formaterTemps,
 } from '../logique/progression.js';
-import { GRILLE, dispositionSemaine, heureDepuisPosition, heureGlissee } from '../logique/grille.js';
+import { GRILLE, dispositionSemaine, heureDepuisPosition } from '../logique/grille.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
 import { message, pastilleSport, groupeChoix, brancherChoix, brancherEdition } from './composants.js';
 import { icone, iconeSport } from './icones.js';
-import { brancherGlisser } from './glisser.js';
+import { brancherSeanceGlissee } from './seance-glissee.js';
 import { sectionEmploiDuTemps, brancherEmploiDuTemps } from './emploi-du-temps.js';
 
 export const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -263,54 +263,14 @@ function brancherFormulaire(form, etat, plafond_h) {
   majAide();
 }
 
-// Séances de la grille à glisser vers un autre jour ou une autre heure (quart d'heure), ou vers "Sans heure" (D-59).
+// Séances de la grille à glisser vers un autre créneau (D-59).
 // gene(jour, heure, duree) : vrai si le créneau visé est occupé (F-155), la séance tenue passe alors en alerte.
 function brancherSeancesGlissees(zone, grille, { deplacer, gene, allures }) {
-  const corps = zone.querySelector('.grille-corps');
-  const cellules = [...zone.querySelectorAll('.grille-cellule')];
-  const colonnes = [...zone.querySelectorAll('.grille-jour')];
   zone.querySelectorAll('.grille [data-emplacement]').forEach((lien) => {
     const seance = grille.find((s) => s.emplacement === Number(lien.dataset.emplacement));
-    const visuel = lien.querySelector('.grille-bloc-visuel') ?? lien;
-    const heureVisuel = lien.querySelector('.grille-bloc-heure');
-    const geneAuDepart = () => gene(seance.jour, seance.heure, dureeOccupee_s(seance, allures));
-    let origine = null;
-    let cible = null;
-    const surligner = (el) => [...cellules, ...colonnes].forEach((c) => c.classList.toggle('cible-glissee', c === el));
-    brancherGlisser(lien, {
-      actif: () => navigator.onLine,
-      surDebut: () => {
-        const r = visuel.getBoundingClientRect();
-        origine = { x: r.left + r.width / 2, haut: r.top + window.scrollY, prise: null };
-        lien.classList.add('tenue');
-      },
-      surBouge: ({ x, y }) => {
-        origine.prise ??= { x, y: y + window.scrollY };
-        const dx = x - origine.prise.x;
-        const dy = y + window.scrollY - origine.prise.y;
-        lien.style.transform = `translate(${dx}px, ${dy}px)`;
-        const centre = origine.x + dx;
-        const rang = colonnes.findIndex((c) => centre <= c.getBoundingClientRect().right);
-        const jour = rang === -1 ? 7 : rang + 1;
-        const cadre = corps.getBoundingClientRect();
-        const dansGrille = y >= cadre.top && seance.sport !== 'REPOS'; // un repos n'a pas d'heure
-        const heure = dansGrille ? heureGlissee(origine.haut + dy - window.scrollY - cadre.top) : null;
-        cible = { jour, heure };
-        if (heureVisuel) heureVisuel.textContent = heure ?? '-';
-        lien.classList.toggle('chevauche', gene(jour, heure, dureeOccupee_s(seance, allures)));
-        surligner(dansGrille ? colonnes[jour - 1] : cellules[jour - 1]);
-      },
-      surFin: async ({ annule }) => {
-        surligner(null);
-        const change = cible && (cible.jour !== seance.jour || cible.heure !== (seance.heure ?? null));
-        lien.classList.add('en-attente');
-        if (annule || !change || !(await deplacer(seance, cible))) {
-          lien.classList.remove('tenue', 'en-attente');
-          lien.style.transform = '';
-          lien.classList.toggle('chevauche', geneAuDepart());
-          if (heureVisuel) heureVisuel.textContent = seance.heure;
-        }
-      },
+    const duree_s = dureeOccupee_s(seance, allures);
+    brancherSeanceGlissee(zone, lien, seance, {
+      duree_s, actif: () => navigator.onLine, gene: (jour, heure) => gene(jour, heure, duree_s), deplacer: (cible) => deplacer(seance, cible),
     });
   });
 }
