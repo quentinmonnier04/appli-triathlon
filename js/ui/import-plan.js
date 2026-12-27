@@ -3,7 +3,7 @@
 // l'utilisateur qui copie et colle. Écriture en ligne seulement (ENF-07).
 
 import { lireObjectif, enregistrerObjectif } from '../api/objectif.js';
-import { lirePreparation, importerPreparation, ErreurPreparation } from '../api/preparation.js';
+import { lirePreparation, importerPreparation } from '../api/preparation.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import { lirePlanClaude, apercuImport, consigneClaude, TEXTE_MAX } from '../logique/import-plan.js';
 import { REGLAGES_PAR_DEFAUT, dureeOccupee_s, alluresCompletes, estSansCourse, reglagesPourObjectif } from '../logique/plan.js';
@@ -206,7 +206,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
             <a class="bouton" href="#/objectif">Voir mes blocs</a></div></div>`;
         window.scrollTo(0, 0);
       } catch (e) {
-        resultat.innerHTML = `${e instanceof ErreurPreparation ? message('erreur', e.message) : messageErreurApi(e)}<p class="doux">L'import n'est pas terminé. Touche Importer à nouveau : les séances déjà enregistrées ne seront pas créées deux fois.</p>`;
+        resultat.innerHTML = `${messageErreurApi(e)}<p class="doux">L'import n'est pas terminé. Touche Importer à nouveau : les séances déjà enregistrées ne seront pas créées deux fois.</p>`;
         bouton.disabled = !navigator.onLine;
       }
     });
