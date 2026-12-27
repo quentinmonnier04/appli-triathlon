@@ -1247,13 +1247,36 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .ligne-periode input { padding-left: 6px; padding-right: 4px; letter-spacing: -0.02em; }
 .ligne-periode input::-webkit-calendar-picker-indicator { margin-left: 0; }
 .aide-dispo summary.bouton { justify-content: center; }
-.mois-semaines { margin-top: 10px; }
-.choix-semaines { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin-top: 4px; }
-.choix-semaines .filtre { padding: 0; font-variant-numeric: tabular-nums; }
+/* F-158 : dates et heures choisies au doigt */
+.choix-mois { display: flex; align-items: center; justify-content: space-between; }
+.choix-mois strong { font-size: 16px; }
+.choix-mois button:disabled { opacity: 0.3; }
+.calendrier-dates {
+  display: grid; grid-template-columns: 30px repeat(7, minmax(0, 1fr)); gap: 3px 0; margin-top: 6px;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.calendrier-dates button { min-height: var(--tactile); min-width: 0; padding: 0; border: 0; background: none; color: var(--texte); font: inherit; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; touch-action: pan-y; }
+.calendrier-dates .tete-calendrier { font-size: 12px; color: var(--texte-2); }
+.calendrier-dates .jour-calendrier { background: var(--carte-2); }
+.calendrier-dates .jour-courant { text-decoration: underline; text-underline-offset: 4px; }
+.calendrier-dates .jour-calendrier.actif { background: var(--texte); color: var(--sur-clair); font-weight: 900; }
+.lecture-heures { font-variant-numeric: tabular-nums; }
+.tetes-heures { display: grid; grid-auto-flow: column; grid-template-columns: 40px; grid-auto-columns: minmax(0, 1fr); text-align: center; font-size: 12px; font-weight: 700; color: var(--texte-2); }
+.peinture { display: grid; grid-template-columns: 40px minmax(0, 1fr); margin: 6px 0; }
+.echelle-heures { position: relative; }
+.echelle-heures span { position: absolute; left: 0; transform: translateY(-50%); font-size: 12px; font-weight: 700; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+.colonnes-heures {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.colonne-heures { position: relative; background: repeating-linear-gradient(to bottom, var(--filet-fort) 0 1px, var(--carte-2) 1px var(--heure)); }
+.heures-prises {
+  position: absolute; left: 0; right: 0; box-sizing: border-box; overflow: hidden; padding: 3px 2px; border-radius: 4px; pointer-events: none;
+  background: var(--texte); color: var(--sur-clair); font-size: 11px; line-height: 1.15; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums;
+}
 .jour-captures { margin: 14px 0 0; font-size: 14px; }
 .case-creneau { display: flex; align-items: center; gap: 10px; min-height: var(--tactile); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .case-creneau input { flex: none; width: 20px; height: 20px; accent-color: var(--texte); }
-#form-plage .deux-colonnes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #zone-dispo .message { margin-bottom: 14px; }
 .aide-dispo { margin-top: 10px; }
 .aide-dispo summary { min-height: var(--tactile); display: flex; align-items: center; font-weight: 700; cursor: pointer; }

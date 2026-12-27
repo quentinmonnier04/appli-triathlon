@@ -2,7 +2,7 @@
 process.env.TZ = 'Europe/Paris';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { periodesDe, dansPeriodes, validerPeriodes, basculerSemaine, semaineCochee, semainesParMois } from '../js/logique/periodes.js';
+import { periodesDe, dansPeriodes, validerPeriodes } from '../js/logique/periodes.js';
 import { lireCaptures, ajouterCaptures, consigneCaptures, lireHeure, lireDate } from '../js/logique/import-captures.js';
 import { occupationsDuJour, validerPlage } from '../js/logique/disponibilites.js';
 import { lireLienCalendrier } from '../js/logique/lien-calendrier.js';
@@ -29,19 +29,6 @@ test('horaire sur plusieurs périodes : occupé seulement pendant celles-ci', ()
   assert.deepEqual(erreurs, {});
   const occupe = (date) => occupationsDuJour({ plages: [plage] }, date).length;
   assert.deepEqual(['2027-01-04', '2027-01-11', '2027-02-01', '2027-02-08', '2027-02-15'].map(occupe), [1, 0, 1, 1, 0]);
-});
-
-test('semaines cochées : ajout, réunion, retrait au milieu', () => {
-  let x = basculerSemaine([], '2027-01-04');
-  x = basculerSemaine(x, '2027-01-18');
-  x = basculerSemaine(x, '2027-01-11');
-  assert.deepEqual(x, [p('2027-01-04', '2027-01-24')]);
-  x = basculerSemaine(x, '2027-01-11');
-  assert.deepEqual(x, [p('2027-01-04', '2027-01-10'), p('2027-01-18', '2027-01-24')]);
-  assert.equal(semaineCochee(x, '2027-01-11'), false);
-  assert.deepEqual(basculerSemaine([p(null, null)], '2027-01-11'), [p(null, '2027-01-10'), p('2027-01-18', null)]);
-  const mois = semainesParMois(JOUR, 3);
-  assert.deepEqual(mois.map((m) => m.lundis), [['2026-12-21', '2026-12-28'], ['2027-01-04']]);
 });
 
 test('captures : heures et dates contrôlées', () => {

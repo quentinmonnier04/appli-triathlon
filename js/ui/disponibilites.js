@@ -1,11 +1,11 @@
-// Écran E-17 "Mes disponibilités" (F-150, F-151, F-154, F-156) : horaires de travail répétés sur une période, calendriers .ics
+// Écran E-17 "Mes disponibilités" (F-150, F-151, F-154, F-156, F-158) : horaires de travail répétés sur une période, calendriers .ics
 // importés ou suivis par un lien (Nantes Université, Google Agenda). Tout reste sur l'appareil : utilisable hors ligne.
 
 import {
   lireDisponibilites, enregistrerPlage, supprimerPlage, enregistrerCalendrier, supprimerCalendrier,
   LIENS_DISPONIBLES, suivreCalendrier, actualiserCalendrier,
 } from '../api/disponibilites.js';
-import { validerPlage, nomCalendrier, periodeImport } from '../logique/disponibilites.js';
+import { nomCalendrier, periodeImport } from '../logique/disponibilites.js';
 import { lireLienCalendrier } from '../logique/lien-calendrier.js';
 import { lireIcs, ICS_TAILLE_MAX } from '../logique/ics.js';
 import { estZip, extraireZip } from '../logique/import-seance.js';
@@ -14,7 +14,8 @@ import { echapperHtml, formaterDate, formaterHorodatage } from '../logique/forma
 import { boutonIcone, message } from './composants.js';
 import { icone } from './icones.js';
 import { periodesDe } from '../logique/periodes.js';
-import { brancherPeriodes } from './periodes.js';
+import { heuresDe, suitesDeDates } from '../logique/horaires.js';
+import { brancherHoraire, formulaireHoraire } from './horaire.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 
@@ -35,27 +36,15 @@ function resumePeriodes(periodes) {
 const boutonLigne = (nomIcone, action, verbe, x) => boutonIcone(nomIcone, [verbe, x.titre ?? x.nom].join(' '))
   .replace('<button', `<button data-${action}="${echapperHtml(x.id)}"`);
 
+// "Lun, Mar · 09:00 à 17:00", une ligne par tranche d'heures ; jours omis s'ils sont tous concernés.
 function lignePlage(p) {
+  const heures = heuresDe(p).map((h) => [h.jours.length < 7 ? h.jours.map((j) => JOURS[j - 1].slice(0, 3)).join(', ') : '', `${h.debut} à ${h.fin}`].filter(Boolean).join(' · ')); // texte, échappé dessous
+  const quand = resumePeriodes(p.dates ? suitesDeDates(p.dates) : periodesDe(p));
   return `<li class="ligne-dispo"><div class="ligne-dispo-texte"><strong>${echapperHtml(p.titre)}</strong>
-      <span class="doux">${echapperHtml(p.jours.map((j) => JOURS[j - 1].slice(0, 3)).join(', '))} · ${echapperHtml(p.debut)} à ${echapperHtml(p.fin)}</span>
-      <span class="doux">${echapperHtml(resumePeriodes(periodesDe(p)))}</span></div>
+      ${heures.map((t) => `<span class="doux">${echapperHtml(t)}</span>`).join('')}
+      <span class="doux">${echapperHtml(quand)}</span></div>
     ${boutonLigne('crayon', 'modifier', 'Modifier', p)}
     ${boutonLigne('fermer', 'supprimer', 'Supprimer', p)}</li>`;
-}
-
-function formulaire(p) {
-  return `<form class="carte" id="form-plage" novalidate><h2>${p ? 'Modifier un horaire' : 'Ajouter un horaire'}</h2>
-    <div class="champ"><label for="plage-titre">Nom</label><input id="plage-titre" maxlength="40" placeholder="Travail" value="${echapperHtml(p?.titre ?? '')}"></div>
-    <div class="champ"><span class="etiquette-champ" id="etiquette-jours">Jours</span>
-      <div class="choix-jours" role="group" aria-labelledby="etiquette-jours">
-        ${JOURS.map((nom, i) => `<button type="button" class="filtre${p?.jours.includes(i + 1) ? ' actif' : ''}" data-jour="${i + 1}" aria-label="${nom}" aria-pressed="${Boolean(p?.jours.includes(i + 1))}">${nom.slice(0, 1)}</button>`).join('')}</div></div>
-    <div class="deux-colonnes">
-      <div class="champ"><label for="plage-debut">De</label><input type="time" id="plage-debut" value="${echapperHtml(p?.debut ?? '')}"></div>
-      <div class="champ"><label for="plage-fin">À</label><input type="time" id="plage-fin" value="${echapperHtml(p?.fin ?? '')}"></div></div>
-    <div class="champ" id="zone-periodes"></div>
-    <div id="erreurs-plage" aria-live="polite"></div>
-    <div class="pile"><button type="submit" class="bouton principal">${p ? 'Enregistrer les modifications' : 'Ajouter'}</button>
-      ${p ? '<button type="button" class="bouton" id="annuler-plage">Annuler</button>' : ''}</div></form>`;
 }
 
 const dateHeure = (iso) => { const h = formaterHorodatage(iso); return `${h['jj/mm']} à ${h['hh:mm']}`; }; // texte, échappé à l'affichage
@@ -97,9 +86,9 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
       <span class="titre-petit">Mes disponibilités</span><span class="espace-bouton"></span></div>
     <p class="doux">Ce que tu notes ici apparaît comme occupé dans ta semaine, pour caler tes séances autour.</p>
     <div id="info-dispo" aria-live="polite">${info}</div>
-    <div class="carte"><h2>Travail et horaires fixes</h2>
+    <div class="carte"><h2>Travail et autres horaires</h2>
       ${plages.length ? `<ul class="liste-dispo">${plages.map(lignePlage).join('')}</ul>` : '<p class="doux">Aucun horaire pour l\'instant.</p>'}</div>
-    ${formulaire(editee)}
+    ${formulaireHoraire(editee)}
     <div class="carte"><h2>Calendriers</h2>
       ${calendriers.length ? `<ul class="liste-dispo">${calendriers.map(ligneCalendrier).join('')}</ul>` : '<p class="doux">Aucun calendrier pour l\'instant.</p>'}
       ${LIENS_DISPONIBLES ? `<form id="form-lien" novalidate>
@@ -120,23 +109,15 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
 
   const $ = (sel) => conteneur.querySelector(sel);
   $('.entete a').addEventListener('click', (ev) => { if (history.length > 1) { ev.preventDefault(); history.back(); } });
-  if (editee) $('#form-plage').scrollIntoView({ block: 'center' });
+  
 
-  // F-150, F-156 : horaires et leurs périodes.
-  const lirePeriodes = brancherPeriodes($('#zone-periodes'), editee ? periodesDe(editee) : [], jourISO());
-  conteneur.querySelectorAll('[data-jour]').forEach((b) => b.addEventListener('click', () => {
-    b.setAttribute('aria-pressed', String(b.classList.toggle('actif')));
-  }));
-  $('#form-plage').addEventListener('submit', async (ev) => {
-    ev.preventDefault();
-    const { plage, erreurs } = validerPlage({
-      titre: $('#plage-titre').value, jours: [...conteneur.querySelectorAll('[data-jour].actif')].map((b) => b.dataset.jour),
-      debut: $('#plage-debut').value, fin: $('#plage-fin').value, periodes: lirePeriodes(),
-    });
-    if (Object.keys(erreurs).length) { $('#erreurs-plage').innerHTML = message('erreur', Object.values(erreurs).join(' ')); return; }
+  // F-150, F-158 : horaires.
+  brancherHoraire($('#form-plage'), editee, async (plage) => {
     await enregistrerPlage(plage, editee?.id ?? null);
-    recharger({ info: message('succes', 'Horaire enregistré.') });
+    recharger({ info: message('succes', 'Indisponibilité enregistrée.') });
+    window.scrollTo(0, 0);
   });
+  if (editee) $('#form-plage').scrollIntoView({ block: 'start' });
   $('#annuler-plage')?.addEventListener('click', () => recharger());
   conteneur.querySelectorAll('[data-modifier]').forEach((b) => b.addEventListener('click', () => recharger({ enEdition: b.dataset.modifier })));
   conteneur.querySelectorAll('[data-supprimer]').forEach((b) => b.addEventListener('click', async () => {

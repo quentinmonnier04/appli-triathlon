@@ -1,7 +1,7 @@
 // Périodes d'un horaire (F-156) : plusieurs intervalles de dates pour la même plage horaire. Fonctions pures.
 // Période { du, au }, dates incluses ; null = sans limite. Liste vide = toute l'année.
 
-import { ajouterJours, lundiDe, libelleMois } from './dates.js';
+import { ajouterJours } from './dates.js';
 
 const DEBUT = '0000-01-01';
 const FIN = '9999-12-31';
@@ -36,32 +36,4 @@ export function reunir(periodes) {
     } else suite.push({ ...p });
   }
   return suite.map(rendre);
-}
-
-// Semaine (lundi) entièrement couverte par une période. Aucune période : aucune semaine cochée.
-export function semaineCochee(periodes, lundi) {
-  const dimanche = ajouterJours(lundi, 6);
-  return periodes.map(bornes).some((p) => p.du <= lundi && p.au >= dimanche);
-}
-
-// Coche une semaine, ou la retire si elle était cochée (une période plus longue est alors coupée en deux).
-export function basculerSemaine(periodes, lundi) {
-  const dimanche = ajouterJours(lundi, 6);
-  if (!semaineCochee(periodes, lundi)) return reunir([...periodes, { du: lundi, au: dimanche }]);
-  return periodes.map(bornes).flatMap((p) => {
-    if (p.au < lundi || p.du > dimanche) return [p];
-    return [{ du: p.du, au: ajouterJours(lundi, -1) }, { du: ajouterJours(dimanche, 1), au: p.au }].filter((x) => x.du <= x.au);
-  }).map(rendre);
-}
-
-// Semaines à cocher, rangées par mois du lundi : [{ mois, lundis }].
-export function semainesParMois(aujourdhui, nombre = 52) {
-  const mois = [];
-  for (let i = 0; i < nombre; i += 1) {
-    const lundi = ajouterJours(lundiDe(aujourdhui), 7 * i);
-    const libelle = libelleMois(lundi);
-    if (mois[mois.length - 1]?.mois !== libelle) mois.push({ mois: libelle, lundis: [] });
-    mois[mois.length - 1].lundis.push(lundi);
-  }
-  return mois;
 }

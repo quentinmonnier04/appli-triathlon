@@ -1,8 +1,9 @@
-// Disponibilités (F-150 à F-157) : horaires de travail répétés, calendriers importés, créneaux occupés et libres.
+// Disponibilités (F-150 à F-158) : horaires de travail répétés, calendriers importés, créneaux occupés et libres.
 // Fonctions pures. Heures "hh:mm" ("24:00" = minuit en fin de journée), dates locales AAAA-MM-JJ (4.3).
 
-import { ajouterJours, lundiDe, joursEntre } from './dates.js';
-import { dansPeriodes, periodesDe, validerPeriodes } from './periodes.js';
+import { ajouterJours } from './dates.js';
+import { heuresDuJour } from './horaires.js';
+import { validerPeriodes } from './periodes.js';
 
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 const enHeure = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
@@ -15,7 +16,7 @@ export function normaliserDisponibilites(d) {
 
 // --- Horaires répétés (F-150) ---
 
-// Saisie -> { plage, erreurs }. jours : 1 = lundi ... 7 = dimanche ; periodes : [{ du, au }], vide = toute l'année (F-156).
+// Horaire simple, lu sur une capture (F-157) -> { plage, erreurs }. jours : 1 = lundi ... 7 = dimanche ; periodes : [{ du, au }], vide = toute l'année (F-156).
 export function validerPlage(saisie) {
   const { periodes, erreur } = validerPeriodes(saisie.periodes);
   const plage = {
@@ -31,16 +32,13 @@ export function validerPlage(saisie) {
   return { plage, erreurs };
 }
 
-const jourSemaine = (date) => joursEntre(lundiDe(date), date) + 1; // 1 = lundi
-
 // --- Créneaux occupés et libres (F-152, F-153) ---
 
 // Créneaux occupés d'un jour, par heure : [{ debut, fin, titre }].
 export function occupationsDuJour(disponibilites, date) {
   const { plages, calendriers } = normaliserDisponibilites(disponibilites);
-  const jour = jourSemaine(date);
   return [
-    ...plages.filter((p) => p.jours.includes(jour) && dansPeriodes(periodesDe(p), date)),
+    ...plages.flatMap((p) => heuresDuJour(p, date).map((h) => ({ ...h, titre: p.titre }))),
     ...calendriers.flatMap((c) => c.evenements.filter((e) => e.date === date)),
   ].map(({ debut, fin, titre }) => ({ debut, fin, titre }))
     .sort((a, b) => a.debut.localeCompare(b.debut) || a.fin.localeCompare(b.fin));

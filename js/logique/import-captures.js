@@ -5,6 +5,7 @@
 import { objetJson } from './import-plan.js';
 import { ajouterJours, joursEntre } from './dates.js';
 import { normaliserDisponibilites, periodeImport, validerPlage } from './disponibilites.js';
+import { heuresDe } from './horaires.js';
 import { periodesDe } from './periodes.js';
 
 export const NOM_CAPTURES = 'Emploi du temps (captures)';
@@ -92,8 +93,8 @@ export function lireCaptures(texte, aujourdhui) {
   return { evenements, horaires, du: dates.length ? du : null, au: dates.length ? au : null, illisibles, horsPeriode };
 }
 
-const memeHoraire = (a, b) => ['titre', 'debut', 'fin'].every((c) => a[c] === b[c]) && String(a.jours) === String(b.jours)
-  && JSON.stringify(periodesDe(a)) === JSON.stringify(periodesDe(b));
+const empreinte = (p) => JSON.stringify([p.titre, heuresDe(p).map((h) => [h.jours, h.debut, h.fin]), p.dates ?? null, periodesDe(p)]);
+const memeHoraire = (a, b) => empreinte(a) === empreinte(b);
 
 // Ajoute les créneaux choisis. Les créneaux déjà importés par capture entre du et au sont remplacés (semaine recapturée),
 // les autres semaines restent. Un horaire déjà présent n'est pas ajouté deux fois.
