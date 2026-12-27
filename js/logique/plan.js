@@ -3,6 +3,7 @@
 // est dans logique/blocs.js (D-22) ; l'ancien calcul à semaine type unique est gardé dans tests/reference/.
 
 import { lundiDe, ajouterJours } from './dates.js';
+import { ALLURES_PAR_DEFAUT } from './graphique-seance.js';
 import { estBlocExercices, surchargerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Réglages par défaut, communs à tous les blocs (F-82, conception 2026-11-24 section 5.3) ; plafond_h null = sans plafond.
@@ -101,6 +102,11 @@ export function volumeSeance_s(seance, allures = {}) {
   }
   return Math.round(dureeEtape(seance, allure));
 }
+
+// Temps à réserver dans la journée (F-135, F-137) : sans allure seuil, une étape en distance compte à une allure moyenne
+// au lieu de rien ; sinon 2 km de natation tiendraient en 3 minutes.
+export const alluresCompletes = (allures = {}) => ({ ...ALLURES_PAR_DEFAUT, ...allures });
+export const dureeOccupee_s = (seance, allures = {}) => volumeSeance_s(seance, alluresCompletes(allures));
 
 export function volumeSemaine_s(seances, allures = {}) {
   return seances.reduce((t, s) => t + volumeSeance_s(s, allures), 0);

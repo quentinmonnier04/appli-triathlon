@@ -19,7 +19,7 @@ import {
 } from '../api/preparation.js';
 import { ajouterEmplacement, utilisationsSeance } from '../logique/blocs.js';
 import {
-  TYPES_BLOC, CIBLES, cibleParDefaut, blocsVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
+  TYPES_BLOC, CIBLES, cibleParDefaut, contenuVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
   lireDureeSaisie, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp, DUREE_CHAMP_VIDE,
 } from '../logique/seance.js';
 import {
@@ -42,7 +42,7 @@ import { JOURS } from './blocs.js';
 import { idAthleteValide } from '../logique/coach.js';
 import { lireDisponibilites } from '../api/disponibilites.js';
 import { occupationsDuJour, creneauxLibres, conflits, aDesDisponibilites } from '../logique/disponibilites.js';
-import { volumeSeance_s } from '../logique/plan.js';
+import { volumeSeance_s, dureeOccupee_s } from '../logique/plan.js';
 import { bandeJour, placerBande } from './emploi-du-temps.js';
 
 // Message affiché après un enregistrement, quand l'écran se réaffiche en lecture (D-27).
@@ -215,7 +215,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         delete s.jour;
         s.heure = null;
       }
-      etat = { ...etat, ...s, date: id ? s.date : etat.date, blocs: s.blocs ?? [], description: s.blocs ? '' : (s.description ?? '') };
+      etat = { ...etat, ...s, date: id ? s.date : etat.date, blocs: s.blocs ?? [], description: s.description ?? '' };
       structuree = Boolean(s.blocs?.length);
       if (s.sport === 'REPOS') faite = false;
       if (faite && modeChoisi && s.sport !== 'REPOS' && /^\d+$/.test(source)) {
@@ -311,7 +311,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (!zone || !disponibilites) return;
     if (faite || !date || etat.sport === 'REPOS' || !aDesDisponibilites(disponibilites)) { zone.innerHTML = ''; return; }
     const occupations = occupationsDuJour(disponibilites, date);
-    const duree = structuree ? volumeSeance_s({ sport: etat.sport, blocs: blocsPropres(etat.blocs) }, allures)
+    const duree = structuree ? dureeOccupee_s({ sport: etat.sport, blocs: blocsPropres(etat.blocs) }, allures)
       : $('#duree') ? lireDureeSaisie($('#duree').value) || null : etat.duree_s;
     const genes = conflits($('#heure').value, duree, occupations);
     const texteGenes = `Chevauche ${genes.map((o) => o.titre + ' (' + o.debut + ' à ' + o.fin + ')').join(', ')}.`; // texte, pas du HTML : échappé par message()
@@ -366,7 +366,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const blocs = blocsPropres(etat.blocs);
     if (blocs.length && !Object.keys(validerSeance({ ...etat, titre: 'x', blocs })).length) {
       etat.duree_s = etat.duree_s || Math.round(volumeSeance_s({ sport: etat.sport, blocs }, allures) / 60) * 60 || null;
-      etat.description = etat.description || blocsVersTexte(blocs, etat.sport);
+      etat.description = contenuVersTexte({ ...etat, blocs });
     }
     structuree = false;
   }
@@ -434,6 +434,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         ${etat.blocs.map((b, i) => rendreBlocExercices(b, i, etat.blocs.length)).join('')}
         <datalist id="exercices-courants">${EXERCICES_COURANTS.map((n) => `<option value="${echapperHtml(n)}"></option>`).join('')}</datalist>
         <button type="button" class="bouton seulement-edition bouton-ajout" data-ajouter="EXERCICES">${icone('plus', 18)} Bloc d'exercices</button>
+        ${champConsignes()}
         <div class="carte"><div class="etiquette-carte">Ta séance</div><div id="apercu-exercices"></div><p class="doux" id="duree-estimee"></p></div>`;
       majApercu();
       return;
@@ -441,11 +442,16 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     zone.innerHTML = `${bascule}
       ${etat.blocs.map(rendreBloc).join('')}
       <div class="ajout-blocs seulement-edition">${TYPES_BLOC.map((t) => `<button type="button" class="bouton" data-ajouter="${t.code}">${icone('plus', 18)} ${echapperHtml(t.libelle)}</button>`).join('')}</div>
+      ${champConsignes()}
       <div class="carte"><div class="etiquette-carte">Aperçu envoyé à la montre</div>
         <div id="graphique"></div>
         <pre class="apercu" id="apercu"></pre><p class="doux" id="duree-estimee"></p></div>`;
     majApercu();
   }
+
+  // F-137 : consignes libres d'une séance structurée ; une séance d'exercices déjà faite a son commentaire à la place.
+  const champConsignes = () => (faite ? '' : `<div class="carte"><div class="champ"><label for="description">Consignes (facultatif)</label>
+    <textarea id="description" rows="4" maxlength="2000" placeholder="Ex. 250 W, cadence 90, tester la boisson">${echapperHtml(etat.description)}</textarea></div></div>`);
 
   // F-42 : texte de séance exactement tel qu'il sera envoyé.
   function majApercu() {
@@ -458,7 +464,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
     if (!$('#apercu')) return;
     const blocs = blocsPropres(etat.blocs);
-    $('#apercu').textContent = blocs.length ? blocsVersTexte(blocs, etat.sport) : 'Ajoute des blocs.';
+    $('#apercu').textContent = blocs.length ? contenuVersTexte({ ...etat, blocs }) : 'Ajoute des blocs.';
     $('#graphique').innerHTML = graphiqueSeance({ sport: etat.sport, blocs }, allures); // F-41 : mis à jour en direct
     const total = dureeTotaleBlocs(blocs);
     $('#duree-estimee').textContent = total ? `Durée estimée : ${formaterDureeLongue(total)} (hors étapes en distance)` : '';
@@ -517,7 +523,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
 
   form.addEventListener('input', (ev) => {
     if (ev.target.id === 'type-seance') majChoixType();
-    if (['commentaire', 'duree-reelle'].includes(ev.target.id)) lireChampsSimples(); // gardés quand l'écran se redessine
+    if (['commentaire', 'duree-reelle', 'description'].includes(ev.target.id)) lireChampsSimples(); // gardés quand l'écran se redessine
+    if (ev.target.id === 'description' && structuree) majApercu();
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });
   form.addEventListener('change', (ev) => {
@@ -625,7 +632,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const m = modeles.find((x) => x.id === idModele);
     if (!m) return;
     etat = { ...etat, sport: SPORTS_PROGRAMMABLES.includes(m.sport) ? m.sport : 'AUTRE', titre: m.titre, duree_s: m.duree_s, distance_m: m.distance_m,
-      description: m.blocs ? '' : (m.description ?? ''), blocs: m.blocs ?? [] };
+      description: m.description ?? '', blocs: m.blocs ?? [] };
     structuree = Boolean(m.blocs?.length);
     $('#titre').value = etat.titre;
     resumerBlocs();
@@ -658,7 +665,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (modeType) delete erreurs.date; // une séance type a un jour, pas de date
     if (etat.duree_s === -1) erreurs.duree = 'Durée attendue en h:mm, par exemple 1:15.';
     if (etat.distance_m === -1) erreurs.distance = 'Distance invalide.';
-    if (estSeanceExercices(seance)) { seance.description = ''; seance.duree_s = null; }
+    if (estSeanceExercices(seance)) seance.duree_s = null;
     if (structuree && etat.sport !== 'REPOS' && !seance.blocs.length) erreurs.titre = erreurs.titre ?? 'Ajoute au moins un bloc.';
     afficherErreurs(erreurs);
     if (Object.keys(erreurs).length) { $('#resultat').innerHTML = message('erreur', 'Corrige les champs signalés.'); return; }

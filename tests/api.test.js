@@ -9,7 +9,7 @@ import { convertirModele } from '../js/api/bibliotheque.js';
 
 test('séance structurée -> corps EventEx : texte de séance dans description, sans durée imposée (F-42)', () => {
   const blocs = [{ type: 'REPETITIONS', cible: 'HR', repetitions: 5, effort: { duree_s: 240, zone: 4 }, recup: { duree_s: 120, zone: 1 } }];
-  assert.deepEqual(versEvenement({ date: '2026-11-24', sport: 'VELO', titre: 'PMA', blocs, description: 'ignorée' }), {
+  assert.deepEqual(versEvenement({ date: '2026-11-24', sport: 'VELO', titre: 'PMA', blocs, description: '' }), {
     category: 'WORKOUT', start_date_local: '2026-11-24T00:00:00', type: 'Ride', name: 'PMA',
     description: 'Série 5x\n- 4m Z4 HR\n- Récup 2m Z1 HR',
   });

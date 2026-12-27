@@ -12,6 +12,7 @@
     {"nom": "Périodes multiples et import de captures d'écran", "etat": "faite"},
     {"nom": "Indisponibilités choisies au doigt", "etat": "faite"},
     {"nom": "Plan importé selon mes disponibilités, répartition modifiable", "etat": "faite"},
+    {"nom": "Consignes des séances et import d'un plan daté complet", "etat": "faite"},
     {"nom": "Glisser d'une semaine à l'autre dans l'agenda", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},

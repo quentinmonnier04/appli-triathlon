@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dureeTexte, distanceTexte, cibleTexte, blocsVersTexte, texteVersBlocs, cibleParDefaut, sportVersType,
+  dureeTexte, distanceTexte, cibleTexte, blocsVersTexte, texteVersBlocs, contenuVersTexte, texteVersContenu, cibleParDefaut, sportVersType,
   lireDureeSaisie, lireDureeEtape, validerSeance, dureeTotaleBlocs, CIBLES, formaterDureeSaisie, formaterDureeEtape, modeleParDefaut,
 } from '../js/logique/seance.js';
 
@@ -140,4 +140,15 @@ test('durée de la séance au format du champ heure (hh:mm), relue par lireDuree
   assert.equal(formaterDureeChamp(30 * 3600), '23:59');
   assert.equal(lireDuree('01:30'), 5400);
   assert.equal(lireDuree('00:45'), 2700);
+});
+
+test('F-137 : consignes gardées avec les étapes, sans créer d\'étape ni de répétition', () => {
+  const texte = contenuVersTexte({ sport: 'CAP', blocs: fractionne, description: 'Rester souple.\n- 10m Z5\n\nPuis 3x' });
+  const consignes = texte.slice(texte.indexOf('Consignes'));
+  assert.equal(consignes, 'Consignes : Rester souple. - 10m Z5 Puis 3 x');
+  assert.deepEqual(texteVersContenu(texte), { blocs: fractionne, description: 'Rester souple. - 10m Z5 Puis 3 x' });
+  assert.deepEqual(texteVersContenu(texte.replace(/\n/g, '\r\n')).blocs, fractionne);
+  assert.equal(contenuVersTexte({ sport: 'CAP', blocs: fractionne, description: null }), blocsVersTexte(fractionne, 'CAP'));
+  assert.deepEqual(texteVersContenu('Warmup\n- 20m 60%\n\nConsignes : x'), { blocs: null, description: 'Warmup\n- 20m 60%\n\nConsignes : x' });
+  assert.deepEqual(texteVersContenu(''), { blocs: null, description: null });
 });

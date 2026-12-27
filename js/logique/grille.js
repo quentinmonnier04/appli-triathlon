@@ -1,7 +1,7 @@
 // Grille hebdomadaire du planificateur (F-81) : position des séances types dans un agenda du lundi au dimanche.
 // Fonctions pures. Une séance occupe sa colonne de jour, de son heure à son heure plus sa durée.
 
-import { volumeSeance_s } from './plan.js';
+import { dureeOccupee_s } from './plan.js';
 
 // Grille de 5 h à 23 h ; 1 h = 48 px ; un bloc fait au moins 24 px de haut et sa zone de toucher au moins
 // 44 px (conception, « Mes choix » ; ENF-17).
@@ -22,7 +22,7 @@ export function dispositionSemaine(seances, allures = {}) {
     .filter((s) => s.heure && s.sport !== 'REPOS')
     .map((s) => {
       const debut = minutes(s.heure);
-      const fin = debut + (volumeSeance_s(s, allures) || 3600) / 60;
+      const fin = debut + (dureeOccupee_s(s, allures) || 3600) / 60;
       const haut = Math.round(Math.min(Math.max(0, enPx(debut)), bas - hauteurMin));
       const hauteur = Math.max(hauteurMin, Math.round(Math.min(bas, enPx(fin)) - haut));
       return { seance: s, jour: s.jour, haut_px: haut, hauteur_px: hauteur };

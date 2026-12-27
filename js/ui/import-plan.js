@@ -3,10 +3,10 @@
 // l'utilisateur qui copie et colle. Écriture en ligne seulement (ENF-07).
 
 import { lireObjectif, enregistrerObjectif } from '../api/objectif.js';
-import { lirePreparation, importerPreparation } from '../api/preparation.js';
+import { lirePreparation, importerPreparation, ErreurPreparation } from '../api/preparation.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 import { lirePlanClaude, apercuImport, consigneClaude, TEXTE_MAX } from '../logique/import-plan.js';
-import { REGLAGES_PAR_DEFAUT, volumeSeance_s, estSansCourse, reglagesPourObjectif } from '../logique/plan.js';
+import { REGLAGES_PAR_DEFAUT, dureeOccupee_s, alluresCompletes, estSansCourse, reglagesPourObjectif } from '../logique/plan.js';
 import { placerSurCreneauxLibres } from '../logique/repartition.js';
 import { aDesDisponibilites } from '../logique/disponibilites.js';
 import { formaterTemps } from '../logique/progression.js';
@@ -30,7 +30,7 @@ function apercuBloc(bloc, resume, plan, allures) {
   const lignes = [...bloc.emplacements].sort((a, b) => a.jour - b.jour || ((a.heure ?? '') < (b.heure ?? '') ? -1 : 1)).map((e) => {
     const s = plan.seances[Number(e.seanceId)];
     return `<li>${pastilleSport(s.sport)}<span>${JOURS[e.jour - 1]}${e.heure ? ` ${echapperHtml(e.heure)}` : ''}</span>
-      <span class="seance-type-titre">${echapperHtml(s.titre)}</span><span class="doux">${volumeSeance_s(s, allures) > 0 ? echapperHtml(temps(volumeSeance_s(s, allures))) : ''}</span>
+      <span class="seance-type-titre">${echapperHtml(s.titre)}</span><span class="doux">${dureeOccupee_s(s, allures) > 0 ? echapperHtml(temps(dureeOccupee_s(s, allures))) : ''}</span>
       ${graphiqueSeance(s, allures, { compact: true })}</li>`;
   }).join('');
   return `<details class="semaine-plan"><summary><span class="semaine-corps"><span class="semaine-texte">
@@ -44,7 +44,7 @@ function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, changeOb
   const { vue, debut, passees, libres } = apercu;
   const nb = vue.semaines.length;
   const infos = [];
-  if (passees) infos.push(`Le plan est trop long de ${pluriel(passees, 'semaine')} : le début serait déjà passé et ne sera pas envoyé. Demande à Claude de le raccourcir, ou importe-le comme ça.`);
+  if (passees) infos.push(`Ce plan commence le ${jjmm(debut)}. ${passees > 1 ? `Ses ${passees} premières semaines sont passées ou en cours : elles ne seront pas envoyées` : 'Sa première semaine est passée ou en cours : elle ne sera pas envoyée'} dans le calendrier. Les autres gardent leurs dates.`);
   if (libres) infos.push(`Le plan commencera le ${jjmm(debut)}, dans ${pluriel(libres, 'semaine')}.`);
   if (!plan.objectif && !objectif) infos.push("Le plan ne donne pas de date de fin : après l'import, définis ton objectif pour placer les semaines dans le calendrier et éviter tes créneaux occupés.");
   const sports = [...new Set(plan.seances.map((s) => s.sport))].map((c) => sport(c).libelle).join(', ');
@@ -170,7 +170,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
     const carte = $('#zone-apercu');
     carte.innerHTML = sectionApercu({
       plan: lu, objectif, blocsActuels, allures, changeObjectif, choix,
-      apercu: apercuImport({ ...lu, affutage: choix.ajouter ? null : lu.affutage }, { reglages: actuels, objectif: vise, allures, aujourdhui }),
+      apercu: apercuImport({ ...lu, affutage: choix.ajouter ? null : lu.affutage }, { reglages: actuels, objectif: vise, allures: alluresCompletes(allures), aujourdhui }),
     });
     if (vise) monterRepartition(carte.querySelector('#repartition-import'), donnees, (blocs) => { plan = { ...plan, blocs }; });
     brancherChoix(carte.querySelector('#apercu-import'), (champ, valeur) => {
@@ -206,7 +206,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
             <a class="bouton" href="#/objectif">Voir mes blocs</a></div></div>`;
         window.scrollTo(0, 0);
       } catch (e) {
-        resultat.innerHTML = `${messageErreurApi(e)}<p class="doux">L'import n'est pas terminé. Touche Importer à nouveau : les séances déjà enregistrées ne seront pas créées deux fois.</p>`;
+        resultat.innerHTML = `${e instanceof ErreurPreparation ? message('erreur', e.message) : messageErreurApi(e)}<p class="doux">L'import n'est pas terminé. Touche Importer à nouveau : les séances déjà enregistrées ne seront pas créées deux fois.</p>`;
         bouton.disabled = !navigator.onLine;
       }
     });

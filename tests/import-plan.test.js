@@ -130,3 +130,26 @@ test('consigneClaude : son exemple est un plan valide, l\'objectif est rappelé'
   assert.ok(plan.seances.some((s) => s.sport === 'RENFO' && s.blocs[0].type === 'EXERCICES'));
   assert.doesNotMatch(consigneClaude({ aujourdhui: JOUR }), /Mon objectif dans l'appli/);
 });
+
+test('F-137 : consignes des séances à étapes et d\'exercices gardées jusqu\'à la bibliothèque', () => {
+  const p = exemple();
+  p.seances[0].description = 'À 200 W inventés, récup trottée.';
+  p.seances[3].description = 'Descente lente.';
+  const { plan, erreurs } = lire(p);
+  assert.deepEqual(erreurs, []);
+  for (const i of [0, 3]) {
+    const relue = convertirSeanceBibliotheque({ id: 1, ...versSeanceBibliotheque(plan.seances[i], 9) });
+    assert.equal(relue.description, p.seances[i].description);
+    assert.deepEqual(relue.blocs, plan.seances[i].blocs);
+  }
+});
+
+test('F-137 : 150 séances différentes acceptées, pas 251', () => {
+  const avec = (n) => {
+    const p = exemple();
+    p.seances.push(...Array.from({ length: n - 4 }, (_, i) => ({ id: `x${i}`, sport: 'CAP', titre: `Footing ${i}`, duree_min: 30 })));
+    return lire(p);
+  };
+  assert.deepEqual(avec(150).erreurs, []);
+  assert.match(avec(251).erreurs[0], /Trop de séances/);
+});

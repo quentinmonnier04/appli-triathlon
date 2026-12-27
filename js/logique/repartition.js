@@ -3,7 +3,7 @@
 
 import { ajouterJours, lundiDe, joursEntre } from './dates.js';
 import { grillesDuPlan, limiteDuPlan, grilleDuBloc, modifierSemaine } from './blocs.js';
-import { lundiSuivant, surchargerSeance, volumeSeance_s } from './plan.js';
+import { lundiSuivant, surchargerSeance, dureeOccupee_s } from './plan.js';
 import { occupationsDuJour, conflits, creneauxLibres, fusionnerOccupations, aDesDisponibilites } from './disponibilites.js';
 
 const minutes = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -30,7 +30,7 @@ export function repartition({ seances, blocs, reference = blocs, reglages, dateC
         const s = { ...surchargerSeance(x, pctGrille), ...(semaines?.[lundi] ?? {}) };
         const date = ajouterJours(lundi, s.jour - 1);
         const origine = reference[bloc]?.emplacements[s.emplacement] ?? s;
-        const duree_s = volumeSeance_s(s, allures);
+        const duree_s = dureeOccupee_s(s, allures);
         const actif = occupe && s.sport !== 'REPOS' && !s.retiree;
         return {
           emplacement: s.emplacement, jour: s.jour, date, heure: s.heure ?? null, titre: s.titre, sport: s.sport, duree_s,
@@ -66,7 +66,7 @@ export function enchainements(grille, allures = {}) {
   let avant = null;
   for (const s of tri) {
     const suite = avant && avant.jour === s.jour && (avant.heure && s.heure
-      ? Math.abs(minutes(s.heure) - minutes(avant.heure) - dureeMin({ duree_s: volumeSeance_s(avant, allures) })) <= 30
+      ? Math.abs(minutes(s.heure) - minutes(avant.heure) - dureeMin({ duree_s: dureeOccupee_s(avant, allures) })) <= 30
       : !avant.heure && !s.heure && avant.sport === 'VELO' && s.sport === 'CAP');
     if (suite) paquets.at(-1).push(s.emplacement);
     else paquets.push([s.emplacement]);

@@ -3,7 +3,7 @@
 // Une case vide ouvre #/placer, une séance placée ouvre #/emplacement ou se glisse vers un autre créneau. Écriture en ligne seulement (ENF-07).
 
 import { modifierPreparation } from '../api/preparation.js';
-import { volumeSemaine_s, volumeSeance_s } from '../logique/plan.js';
+import { volumeSemaine_s, volumeSeance_s, dureeOccupee_s } from '../logique/plan.js';
 import { semainesDuBloc, geometrieMonteeCharge, ZONES_CHARGE } from '../logique/montee-charge.js';
 import {
   grilleDuBloc, dupliquerBloc, supprimerBloc, reglerBloc, validerBlocs, verifierPosition, modifierEmplacement, retirerEmplacement,
@@ -273,7 +273,7 @@ function brancherSeancesGlissees(zone, grille, { deplacer, gene, allures }) {
     const seance = grille.find((s) => s.emplacement === Number(lien.dataset.emplacement));
     const visuel = lien.querySelector('.grille-bloc-visuel') ?? lien;
     const heureVisuel = lien.querySelector('.grille-bloc-heure');
-    const geneAuDepart = () => gene(seance.jour, seance.heure, volumeSeance_s(seance, allures));
+    const geneAuDepart = () => gene(seance.jour, seance.heure, dureeOccupee_s(seance, allures));
     let origine = null;
     let cible = null;
     const surligner = (el) => [...cellules, ...colonnes].forEach((c) => c.classList.toggle('cible-glissee', c === el));
@@ -297,7 +297,7 @@ function brancherSeancesGlissees(zone, grille, { deplacer, gene, allures }) {
         const heure = dansGrille ? heureGlissee(origine.haut + dy - window.scrollY - cadre.top) : null;
         cible = { jour, heure };
         if (heureVisuel) heureVisuel.textContent = heure ?? '-';
-        lien.classList.toggle('chevauche', gene(jour, heure, volumeSeance_s(seance, allures)));
+        lien.classList.toggle('chevauche', gene(jour, heure, dureeOccupee_s(seance, allures)));
         surligner(dansGrille ? colonnes[jour - 1] : cellules[jour - 1]);
       },
       surFin: async ({ annule }) => {

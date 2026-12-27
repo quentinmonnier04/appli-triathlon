@@ -85,6 +85,19 @@ export async function requeteAvecReprise(chemin, params = null, attentes = [2000
   }
 }
 
+// Création en série (F-137) : nouvel essai seulement si Intervals.icu répond "trop de requêtes" (429). Rien n'a alors été
+// créé ; après une autre erreur, un nouvel essai pourrait créer un doublon.
+export async function creerAvecReprise(chemin, corps, attentes = [5000, 15000, 30000]) {
+  for (let essai = 0; ; essai += 1) {
+    try {
+      return await requeteAuthentifiee(chemin, null, { methode: 'POST', corps });
+    } catch (e) {
+      if (e.statut !== 429 || essai >= attentes.length) throw e;
+      await attendre(attentes[essai]);
+    }
+  }
+}
+
 // Petite pause entre deux lots de requêtes, pour ménager Intervals.icu (D-49).
 export async function pauseEntreRequetes(ms = 200) {
   await attendre(ms);

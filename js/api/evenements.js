@@ -10,7 +10,7 @@
 import { requeteAuthentifiee } from './client.js';
 import { supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
-import { blocsVersTexte, texteVersBlocs, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
+import { contenuVersTexte, texteVersContenu, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
 import { estSeanceExercices } from '../logique/renforcement.js';
 import { externalIdCoach } from '../logique/coach.js';
 
@@ -43,7 +43,8 @@ export function convertirSeancePrevue(brut) {
       duree_s: null, distance_m: null, description: null, blocs: null, objectif: true,
     };
   }
-  const blocs = code === 'REPOS' ? null : texteVersBlocs(brut.description);
+  // F-137 : les consignes écrites après les étapes sont rendues à part, dans description.
+  const { blocs, description } = code === 'REPOS' ? { blocs: null, description: brut.description || null } : texteVersContenu(brut.description);
   return {
     id: String(brut.id),
     date: (brut.start_date_local ?? '').slice(0, 10),
@@ -53,19 +54,19 @@ export function convertirSeancePrevue(brut) {
     // F-160 : sans durée rendue par Intervals.icu, durée estimée des exercices.
     duree_s: ou((brut.moving_time ?? brut.time_target) || (estSeanceExercices({ blocs }) ? dureeTotaleBlocs(blocs) : brut.moving_time ?? brut.time_target)),
     distance_m: ou(brut.distance ?? brut.distance_target),
-    description: brut.description || null,
+    description,
     blocs,
   };
 }
 
 // Séance de l'appli -> corps EventEx pour la création ou la modification (F-40, F-42, F-46).
-// Séance structurée : seul le texte de séance est envoyé ; Intervals.icu en déduit la durée.
+// Séance structurée : le texte de séance est envoyé, suivi des consignes (F-137) ; Intervals.icu en déduit la durée.
 export function versEvenement(s) {
   const base = { start_date_local: debutLocal(s.date, s.heure) };
   if (s.sport === 'REPOS') return { category: 'NOTE', ...base, name: s.titre || 'Repos', description: s.description ?? '' };
   const corps = { category: 'WORKOUT', ...base, type: sportVersType(s.sport), name: s.titre };
   if (s.blocs?.length) {
-    corps.description = blocsVersTexte(s.blocs, s.sport);
+    corps.description = contenuVersTexte(s);
     if (estSeanceExercices(s)) corps.moving_time = dureeTotaleBlocs(s.blocs); // F-160 : pas d'étapes, durée envoyée
     return corps;
   }

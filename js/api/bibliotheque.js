@@ -6,7 +6,7 @@ import { requeteAuthentifiee } from './client.js';
 import { lireCache, ecrireCache } from '../cache/stockage.js';
 import { estPerime } from '../logique/activites.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
-import { texteVersBlocs } from '../logique/seance.js';
+import { texteVersContenu } from '../logique/seance.js';
 
 const ou = (v) => (v === undefined ? null : v);
 
@@ -17,10 +17,9 @@ export function convertirModele(brut) {
     id: String(brut.id),
     titre: brut.name || sport(code).libelle,
     sport: code,
-    description: brut.description || null,
     duree_s: ou(brut.moving_time),
     distance_m: ou(brut.distance),
-    blocs: texteVersBlocs(brut.description),
+    ...texteVersContenu(brut.description), // blocs et description (F-137)
   };
 }
 

@@ -5,7 +5,7 @@ import { GRILLE } from '../logique/grille.js';
 import {
   occupationsDuJour, fusionnerOccupations, conflits, placeOccupation, chevauchementsDuBloc, aDesDisponibilites,
 } from '../logique/disponibilites.js';
-import { volumeSeance_s } from '../logique/plan.js';
+import { dureeOccupee_s } from '../logique/plan.js';
 import { ajouterJours, lundiDe, joursEntre } from '../logique/dates.js';
 import { echapperHtml } from '../logique/format.js';
 import { message } from './composants.js';
@@ -21,7 +21,7 @@ const sansNumero = (x) => (x.sport === 'REPOS' ? x.titre : x.titre.replace(/ S\d
 // (durée de chaque semaine), sinon celles de la semaine type. Sans objectif, le bloc n'a pas de dates : semaine en cours.
 export function semainesReelles({ vue, plan, indexBloc, grille, allures, aujourdhui }) {
   const courant = lundiDe(aujourdhui);
-  const type = grille.map((s) => ({ ...s, duree_s: volumeSeance_s(s, allures) }));
+  const type = grille.map((s) => ({ ...s, duree_s: dureeOccupee_s(s, allures) }));
   const toutes = vue.semaines.filter((s) => s.bloc === indexBloc && s.lundi).map((s, i) => ({ rang: i + 1, lundi: s.lundi }));
   if (!toutes.length) return [{ rang: null, lundi: courant, seances: type }];
   const aVenir = toutes.filter((s) => s.lundi >= courant);
@@ -30,7 +30,7 @@ export function semainesReelles({ vue, plan, indexBloc, grille, allures, aujourd
     return {
       ...s,
       seances: calculee
-        ? calculee.seances.map((x) => ({ ...x, titre: sansNumero(x), jour: joursEntre(s.lundi, x.date) + 1, duree_s: volumeSeance_s(x, allures) }))
+        ? calculee.seances.map((x) => ({ ...x, titre: sansNumero(x), jour: joursEntre(s.lundi, x.date) + 1, duree_s: dureeOccupee_s(x, allures) }))
         : type,
     };
   });

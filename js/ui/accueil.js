@@ -51,9 +51,8 @@ function widgetSeanceDuJour(prevues, activites, jour, allures) {
   return duJour.map((s) => {
     const sp = sport(s.sport);
     const details = [s.heure, formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
-    const detail = s.blocs?.length
-      ? graphiqueSeance(s, allures, { compact: true })
-      : (s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : '');
+    const detail = (s.blocs?.length ? graphiqueSeance(s, allures, { compact: true }) : '')
+      + (s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''); // consignes (F-137)
     return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/seance/${encodeURIComponent(s.id)}">
       <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${s.faite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>

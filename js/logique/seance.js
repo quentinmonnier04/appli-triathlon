@@ -122,6 +122,28 @@ export function texteVersBlocs(texte) {
   return blocs;
 }
 
+// --- Consignes d'une séance structurée (F-137) ---
+
+// Texte libre gardé après les étapes ou les exercices (watts, allures, matériel...), rangé dans "description". Il tient
+// sur une ligne qui ne commence pas par "- " : Intervals.icu et la montre n'y lisent pas d'étape. "3x8" devient "3 x 8",
+// car "3x" est la marque d'une répétition.
+const ENTETE_CONSIGNES = 'Consignes : ';
+
+// Séance structurée -> texte complet envoyé à Intervals.icu : étapes, puis consignes.
+export function contenuVersTexte(s) {
+  const consignes = String(s.description ?? '').replace(/\s+/g, ' ').replace(/(\d)x(?=\s|\d|$)/gi, '$1 x ').replace(/ {2,}/g, ' ').trim();
+  return [blocsVersTexte(s.blocs, s.sport), consignes ? ENTETE_CONSIGNES + consignes : ''].filter(Boolean).join('\n\n');
+}
+
+// Texte -> { blocs, description } : blocs null et texte intact si les étapes ne viennent pas de l'appli.
+export function texteVersContenu(texte) {
+  const t = String(texte ?? '').replace(/\r\n/g, '\n');
+  const i = t.lastIndexOf(`\n\n${ENTETE_CONSIGNES}`);
+  const blocs = texteVersBlocs(i === -1 ? t : t.slice(0, i));
+  if (!blocs) return { blocs: null, description: texte || null };
+  return { blocs, description: i === -1 ? null : t.slice(i + 2 + ENTETE_CONSIGNES.length).trim() || null };
+}
+
 // --- Saisie et contrôles ---
 
 // Durée d'une séance saisie en h:mm, "1h30", "1h" ou minutes seules -> secondes, ou null.

@@ -14,7 +14,7 @@ import { normaliserBloc, validerBlocExercices } from './renforcement.js';
 import { resumeOccupations, semainesJusqua } from './repartition.js';
 
 export const TEXTE_MAX = 300000; // caractères ; un plan d'un an tient largement dedans
-export const SEANCES_MAX = 100;
+export const SEANCES_MAX = 250; // F-137 : un plan daté de six mois a près de 150 séances différentes
 export const BLOCS_MAX = 40;
 
 // Sports acceptés dans un plan (un enchaînement se note comme deux séances le même jour).
@@ -180,20 +180,20 @@ function lireSeance(s, i, erreurs) {
   if (!titre) erreurs.push(`${nom} : titre manquant.`);
   if (!code || !SPORTS_IMPORT.includes(code)) { erreurs.push(`${nom} : sport inconnu (${texteCourt(s?.sport, 30) || 'vide'}).`); return null; }
   const base = { ref: texteCourt(s.id, 60) || titre, sport: code, titre: titre || sport(code).libelle, duree_s: null, distance_m: null, description: null, blocs: null };
-  if (code === 'REPOS') return { ...base, description: '' };
+  const description = typeof s.description === 'string' ? s.description.trim().slice(0, 2000) : '';
+  if (code === 'REPOS') return { ...base, description };
   const type = libelleType(texteCourt(s.type, 30));
   if (type) base.type_seance = type;
-  const description = typeof s.description === 'string' ? s.description.trim().slice(0, 2000) : '';
   const etapes = Array.isArray(s.etapes) ? s.etapes : [];
   if (code === 'RENFO' && ((Array.isArray(s.exercices) && s.exercices.length) || etapes.some((e) => Array.isArray(e?.exercices)))) {
     const { blocs, erreur } = lireExercices(s);
     if (erreur) erreurs.push(`${nom} : ${erreur}`);
-    return { ...base, blocs: blocs ?? null };
+    return { ...base, blocs: blocs ?? null, description: description || null };
   }
   if (etapes.length) {
     const blocs = lireEtapes(s.etapes, code, s.cible);
     if (!blocs) erreurs.push(`${nom} : une étape est incomplète (type, durée ou distance, zone de 1 à 5).`);
-    return { ...base, blocs };
+    return { ...base, blocs, description: description || null };
   }
   const q = lireQuantite(s);
   if (!q) erreurs.push(`${nom} : indique une durée, une distance ou des étapes.`);
@@ -397,7 +397,8 @@ Règles :
 - "type" (facultatif), selon le sport : ${types}.
 - "etapes" : ECHAUFFEMENT, CONTINU, REPETITIONS ou RETOUR_CALME, dans l'ordre. Chaque étape a "duree_min", "duree_s" ou "distance_m" (une seule), et une "zone" de 1 (très facile) à 5 (très dur).
 - RENFO : "etapes" contient des blocs EXERCICES. Chaque exercice a "nom", "series" (1 à 20) et soit "repetitions" (1 à 200), soit "duree_s" (1 à 3600), jamais les deux. Facultatifs : "charge_kg", "repos_s" (entre les séries), "par_cote": true. Pour un circuit, mets "tours" et "repos_tours_s" sur le bloc. N'invente pas de charge : demande-la-moi ou ne la mets pas.
-- "cible" : FC, ALLURE ou PUISSANCE, la même pour toute la séance.
+- "cible" : FC, ALLURE ou PUISSANCE, pour toute la séance ou étape par étape.
+- "description" (facultatif, tous les sports) : les consignes que les étapes ne disent pas (watts, allure précise, matériel, éducatifs, nutrition).
 - Pour les autres sports, une séance sans étapes a "duree_min" ou "distance_m" et une "description". REPOS n'a besoin que de "id", "sport" et "titre".
 - Un bloc = des semaines de travail qui suivent la même semaine type, puis 0 à 3 semaines de coupure à "volume_coupure" % du volume. Si les séances changent d'une semaine à l'autre, fais un bloc par semaine ("semaines_travail": 1, "semaines_coupure": 0).
 - "temps" (facultatif) : minutes par semaine de travail, pour chaque sport dont le volume change. La première valeur est le total des séances de ce sport dans la semaine type. L'appli allonge les séances pour atteindre ces minutes. "progression" : VOLUME allonge l'endurance, MIXTE augmente aussi les répétitions.

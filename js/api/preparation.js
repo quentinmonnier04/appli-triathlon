@@ -10,10 +10,10 @@
 //   GET  /api/v1/athlete/{id}/workouts                -> Workout[]  (id, name, type, description, moving_time, distance, folder_id, tags)
 //   GET, PUT, DELETE /api/v1/athlete/{id}/workouts/{workoutId} ; POST /api/v1/athlete/{id}/workouts (WorkoutEx)
 
-import { requeteAuthentifiee, pauseEntreRequetes } from './client.js';
+import { requeteAuthentifiee, creerAvecReprise, pauseEntreRequetes } from './client.js';
 import { lireCache, ecrireCache, supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
-import { blocsVersTexte, texteVersBlocs, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
+import { contenuVersTexte, texteVersContenu, sportVersType, dureeTotaleBlocs } from '../logique/seance.js';
 import { estSeanceExercices } from '../logique/renforcement.js';
 import { REGLAGES_ANCIENS_PAR_DEFAUT, REGLAGES_PAR_DEFAUT } from '../logique/plan.js';
 import { estPerime } from '../logique/activites.js';
@@ -122,6 +122,7 @@ export function texteVersPreparation(texte) {
 // encore migrée (revue finale I-1 : une écriture ne doit pas effacer l'ancienne semaine type).
 const MESSAGES_PREPARATION = {
   ILLISIBLE: "La préparation enregistrée est illisible. Rien n'a été modifié.",
+  TROP_LONG: "Ton plan est trop long pour être enregistré en entier. Tes blocs d'avant ont été remis.",
   MIGRATION: "Ta semaine type n'a pas encore été convertie en blocs. Rouvre l'écran Objectif avec du réseau, puis recommence.",
 };
 export class ErreurPreparation extends Error {
@@ -154,7 +155,7 @@ export function versSeanceBibliotheque(s, folderId) {
   const corps = { name: s.titre, type: sportVersType(s.sport), folder_id: folderId, tags: etiquetteType ? [...tags, etiquetteType] : tags };
   if (s.blocs?.length) {
     // F-160 : une séance d'exercices n'a pas d'étapes pour Intervals.icu, sa durée estimée est envoyée.
-    return { ...corps, description: blocsVersTexte(s.blocs, s.sport), ...(estSeanceExercices(s) ? { moving_time: dureeTotaleBlocs(s.blocs) } : {}) };
+    return { ...corps, description: contenuVersTexte(s), ...(estSeanceExercices(s) ? { moving_time: dureeTotaleBlocs(s.blocs) } : {}) };
   }
   corps.description = s.description ?? '';
   if (s.duree_s) corps.moving_time = s.duree_s;
@@ -173,7 +174,7 @@ export function convertirSeanceBibliotheque(brut) {
     return { ...retiree, id: String(brut.id), jour, heure, sport: 'REPOS', titre: brut.name || 'Repos', duree_s: null, distance_m: null, description: brut.description ?? '', blocs: null };
   }
   const code = sportDepuisType(brut.type);
-  const blocs = texteVersBlocs(brut.description);
+  const { blocs, description } = texteVersContenu(brut.description); // F-137 : consignes à part
   const type = typeDepuisEtiquettes(tags); // D-25
   return {
     ...retiree,
@@ -185,7 +186,7 @@ export function convertirSeanceBibliotheque(brut) {
     titre: brut.name || sport(code).libelle,
     duree_s: ou(brut.moving_time),
     distance_m: ou(brut.distance),
-    description: blocs ? null : (brut.description || null),
+    description,
     blocs,
   };
 }
@@ -238,6 +239,14 @@ export async function modifierPreparation(transformer, options = {}) {
   const dossier = relue.dossierId
     ? await requeteAuthentifiee(`/athlete/0/folders/${encodeURIComponent(relue.dossierId)}`, null, { methode: 'PUT', corps })
     : await requeteAuthentifiee('/athlete/0/folders', null, { methode: 'POST', corps: { type: 'FOLDER', ...corps } });
+  // F-137 : un texte raccourci par le serveur rendrait la préparation illisible ; l'ancienne est alors remise.
+  if (typeof dossier?.description === 'string' && texteVersPreparation(dossier.description).illisible) {
+    await requeteAuthentifiee(`/athlete/0/folders/${encodeURIComponent(dossier.id)}`, null, {
+      methode: 'PUT', corps: { name: NOM_DOSSIER, description: preparationVersTexte({ reglages: relue.reglages, blocs: relue.blocs ?? [] }) },
+    });
+    await invaliderCaches();
+    throw new ErreurPreparation('TROP_LONG');
+  }
   await effacerRetireesInutilisees(relue.seances, texteVersPreparation(corps.description).blocs);
   await invaliderCaches();
   return dossier;
@@ -340,7 +349,7 @@ export async function importerPreparation(plan, { ajouter = false } = {}, surPro
     for (const { seance, id } of aFaire) {
       if (id) { ids.push(id); continue; }
       if (fait) await pauseEntreRequetes();
-      const brut = await requeteAuthentifiee('/athlete/0/workouts', null, { methode: 'POST', corps: versSeanceBibliotheque(seance, folderId) });
+      const brut = await creerAvecReprise('/athlete/0/workouts', versSeanceBibliotheque(seance, folderId));
       ids.push(String(brut.id));
       fait += 1;
       surProgression(fait, total);

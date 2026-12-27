@@ -3,7 +3,7 @@
 
 import { GRILLE, dispositionSemaine, heureDepuisPosition } from '../logique/grille.js';
 import { occupationsDuJour, fusionnerOccupations, conflits, placeOccupation } from '../logique/disponibilites.js';
-import { volumeSeance_s } from '../logique/plan.js';
+import { dureeOccupee_s } from '../logique/plan.js';
 import { ajouterJours, libelleJourCourt } from '../logique/dates.js';
 import { echapperHtml } from '../logique/format.js';
 import { message, flecheLien } from './composants.js';
@@ -30,7 +30,7 @@ export function grilleSemaine({ lundi, parJour, disponibilites, allures = {}, au
 
   const alertes = jours.flatMap(({ date, libelle, occupations }) => (parJour[date]?.prevues ?? [])
     .filter((s) => !s.objectif && s.sport !== 'REPOS')
-    .map((s) => ({ s, libelle, genes: conflits(s.heure, volumeSeance_s(s, allures), occupations) }))
+    .map((s) => ({ s, libelle, genes: conflits(s.heure, dureeOccupee_s(s, allures), occupations) }))
     .filter((x) => x.genes.length)
     .map((x) => `${x.libelle}, ${x.s.titre} (${x.s.heure}) chevauche ${x.genes[0].titre}`)); // texte, pas du HTML : échappé par message()
 

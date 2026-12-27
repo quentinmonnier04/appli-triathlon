@@ -91,7 +91,7 @@ export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
         <span class="doux">${s.faite ? 'Fait' : 'Prévu'}${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
-    ${estSeanceExercices(s) ? listeExercices(s) : s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
+    ${estSeanceExercices(s) ? listeExercices(s) : ''}${s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
 }
 
 // Carte de la course objectif dans l'agenda (F-80) : elle ouvre l'écran Objectif.

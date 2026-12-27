@@ -1,6 +1,7 @@
 // Répartition d'un plan selon les disponibilités (F-135, F-136, ENF-24). Données inventées.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { dureeOccupee_s } from '../js/logique/plan.js';
 import {
   repartition, bilanRepartition, placerSurCreneauxLibres, enchainements, resumeOccupations, semainesJusqua,
 } from '../js/logique/repartition.js';
@@ -119,4 +120,10 @@ test('consigne : heures occupées sans les noms, semaines identiques réunies', 
   assert.match(texte, /lundi 08:00-12:00/);
   assert.doesNotMatch(texte, /Cours\b/);
   assert.deepEqual(lirePlanClaude(texte, JOUR).erreurs, []);
+});
+
+test('F-137 : sans allure seuil, une séance de natation en distance occupe quand même son temps', () => {
+  const s = { sport: 'NATATION', blocs: [{ type: 'CONTINU', cible: 'PACE', etape: { distance_m: 1800, zone: 2 } }] };
+  assert.equal(dureeOccupee_s(s), 1800);
+  assert.equal(dureeOccupee_s(s, { NATATION: 0.9 }), 2000);
 });
