@@ -1408,3 +1408,30 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .case-cote input { width: 20px; height: 20px; min-height: 0; flex: none; }
 .bloc > .bouton { margin-top: 10px; }
 #resultat-sports:not(:empty) { margin-top: 10px; }
+
+/* F-159 : glisser d'une période à l'autre dans l'agenda */
+.balayage { touch-action: pan-y pinch-zoom; transition: transform 0.2s ease-out; }
+.balayage.suit-le-doigt { transition: none; }
+.balayage.entre-par-la-droite { animation: entre-droite 0.22s ease-out; }
+.balayage.entre-par-la-gauche { animation: entre-gauche 0.22s ease-out; }
+@keyframes entre-droite { from { transform: translateX(60%); opacity: 0; } }
+@keyframes entre-gauche { from { transform: translateX(-60%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .balayage { transition: none; }
+  .balayage.entre-par-la-droite, .balayage.entre-par-la-gauche { animation-duration: 0.01s; }
+}
+.periode-visee {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 12px);
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--texte);
+  color: var(--fond);
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.periode-visee[hidden] { display: none; }

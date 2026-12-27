@@ -295,6 +295,7 @@ But : voir mes heures de travail et de cours à côté de mes séances, pour les
 | F-156 | Horaire répété toutes les semaines sur plusieurs périodes d'un coup, dates saisies l'une sous l'autre (semaines à cocher remplacées par le calendrier de F-158) | M | LD |
 | F-157 | Importer un emploi du temps depuis des captures d'écran : consigne à copier dans Claude avec les captures, réponse collée, aperçu où l'on décoche ce qui est faux, puis créneaux ajoutés aux disponibilités | M | LD |
 | F-158 | Indisponibilité choisie au doigt : dates touchées ou glissées sur un calendrier (semaine entière ou colonne en un appui), ou toutes les semaines ; heures peintes sur une grille, « Tous les jours pareil » ou « Selon le jour » ; heures exactes réglables au clavier | M | LD |
+| F-159 | Agenda : glisser à gauche ou à droite avec le doigt pour passer à la semaine suivante ou précédente (de même pour le mois et les 30 jours) ; la page reste à la même hauteur | S | LD |
 
 ### O. Tous les sports (ajouté le 22/12/2026, D-63)
 
@@ -514,7 +515,7 @@ flowchart LR
 | **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128, F-133 | ENF-07, 11, 24 |
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
-| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-158 | ENF-02, 12, 17, 24 |
+| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-159 | ENF-02, 12, 17, 24 |
 | **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-165 | ENF-05, 07, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
@@ -652,6 +653,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-71 | 27/12/2026 | F-159, à ma demande : glisser d'une semaine à l'autre. Le contenu suit le doigt et la période visée s'affiche ; il faut un quart de la largeur ou un geste vif, sinon la page revient en place. Un geste vertical ou en diagonale fait défiler ; les bandes qui défilent à l'horizontale et les 20 px du bord de l'écran (geste retour du téléphone) sont laissés de côté ; relâcher n'ouvre ni l'heure ni la séance sous le doigt. Les flèches restent. L'adresse change sans passer par le routeur, qui remonte en haut de la page. Nouveaux fichiers : `logique/geste.js`, `ui/balayage.js`. |
 | D-70 | 27/12/2026 | F-158, à ma demande : ne plus taper les dates et les heures. Horaire enregistré avec `heures` (`[{ jours, debut, fin }]`) et `dates` (liste, ou null = toutes les semaines) ; les horaires d'avant et ceux des captures sont lus tels quels (`heuresDe`) et convertis quand on les modifie. Gestes : sur le calendrier, un geste vertical fait défiler la page, un geste horizontal sélectionne (toutes les dates entre le début et la fin) ; sur la grille des heures, le doigt peint toujours, la colonne des heures à gauche sert à défiler. Demi-heure près au doigt, 5 h à minuit affichés. Le premier jour touché décide si le geste ajoute ou retire. Nouveaux fichiers : `logique/horaires.js`, `ui/horaire.js`, `ui/calendrier-dates.js`, `ui/grille-heures.js`. |
 | D-69 | 27/12/2026 | Durée d'une séance (F-40, F-165, modifie D-40), à ma demande : le champ part de 00:00 au lieu d'être vide, car sur iPhone la roue d'un champ vide s'ouvre sur l'heure actuelle. 00:00 veut dire « sans durée » : la durée estimée est gardée pour des exercices, elle est demandée pour une autre séance faite, et le champ est masqué en lecture. L'heure de début ne change pas. |
 | D-68 | 27/12/2026 | F-156 et F-157, à ma demande. Un horaire garde une liste `periodes` (`[{ du, au }]`, vide = toute l'année) à la place de `du` et `au` ; les anciens horaires sont lus sans rien perdre (`periodesDe`). Captures : même principe que D-64, l'appli n'appelle pas Claude (dépôt public, pas de clé possible, ENF-12 et CSP inchangées) ; les captures sont jointes dans Claude, pas dans l'appli. Réponse JSON contrôlée champ par champ, lignes illisibles montrées et laissées de côté. Tous les créneaux datés vont dans un seul calendrier « Emploi du temps (captures) » ; réimporter une semaine remplace ses créneaux, les autres semaines restent. Polytech Nantes est bien dans la version 1 (edt.univ-nantes.fr/polytech, vérifié le 27/12/2026 à travers le relais sur 4 groupes) : le lien à coller est celui de la page du groupe ; message d'erreur et aide précisés, page .xml acceptée. Nouveaux fichiers : `logique/periodes.js`, `logique/import-captures.js`, `ui/periodes.js`, `ui/import-captures.js` ; `objetJson` partagé dans `logique/import-plan.js`. |
@@ -747,7 +749,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC3 | Validé le 27/11/2026 |
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
-| LD | Codé (F-150 à F-158) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
+| LD | Codé (F-150 à F-159) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 

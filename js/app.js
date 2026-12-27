@@ -79,8 +79,9 @@ async function afficherRoute() {
   // Le détail dépend de l'onglet Activités ; les Réglages s'ouvrent depuis le Profil (9.1) ; le bilan depuis l'Accueil.
   const onglet = { disponibilites: 'agenda', 'importer-captures': 'agenda', activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'importer-plan': 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
   navigation.querySelectorAll('a').forEach((a) => a.classList.toggle('actif', a.dataset.onglet === onglet));
+  const adresse = location.hash;
   await ROUTES[route](conteneur, segments, parametresCourants());
-  window.scrollTo(0, 0);
+  if (location.hash === adresse) window.scrollTo(0, 0); // période changée au doigt pendant le chargement : on reste en place (F-159)
 }
 
 // Bandeau "Nouvelle version disponible" (risque 5.7).

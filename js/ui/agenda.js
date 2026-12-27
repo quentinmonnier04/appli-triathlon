@@ -16,6 +16,7 @@ import {
 } from './composants.js';
 import { icone } from './icones.js';
 import { grilleSemaine, brancherGrilleSemaine } from './semaine.js';
+import { brancherBalayage, entrerParLeCote } from './balayage.js';
 import { lireDisponibilites, actualiserCalendriers } from '../api/disponibilites.js';
 import { lireAlluresSeuil } from '../api/profil.js';
 
@@ -69,7 +70,8 @@ function vueListe(debut, fin, parJour, aujourdhui) {
     ${contenuJour(parJour[d])}</section>`).join(''); // pas de bouton par jour : le + de la barre suffit
 }
 
-export async function afficherAgenda(conteneur, segments, params = {}) {
+// venuDe (F-159) : période ouverte en glissant { sens, haut, hauteur }, haut = place du contenu à l'écran avant le geste.
+export async function afficherAgenda(conteneur, segments, params = {}, venuDe = null) {
   const aujourdhui = jourISO();
   const vue = VUES.some((v) => v.code === params.vue) ? params.vue : 'mois';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date : aujourdhui;
@@ -92,11 +94,32 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
     </div>
     ${contientAujourdhui ? '' : `<div class="retour-aujourdhui"><a class="bouton" href="${lien(vue, aujourdhui)}">Revenir à aujourd'hui</a></div>`}
     <div id="etat"></div>
-    <div id="totaux"></div>
-    <div id="contenu"></div>`;
+    <div id="periode-visee" class="periode-visee" aria-hidden="true" hidden></div>
+    <div id="balayage" class="balayage"><div id="totaux"></div>
+    <div id="contenu"></div></div>`;
 
   const $ = (sel) => conteneur.querySelector(sel);
   const contenu = $('#contenu');
+
+  // F-159 : la page reste à la même hauteur quand on glisse d'une période à l'autre, pour comparer les mêmes heures.
+  const garderPlace = (haut) => { if (venuDe && window.scrollY > 0) window.scrollBy(0, contenu.getBoundingClientRect().top - haut); };
+  if (venuDe) {
+    contenu.style.minHeight = `${venuDe.hauteur}px`; // le temps du chargement
+    garderPlace(venuDe.haut);
+    entrerParLeCote($('#balayage'), venuDe.sens);
+  }
+  brancherBalayage($('#balayage'), $('#periode-visee'), {
+    libelle: (sens) => {
+      const p = periodeAgenda(vue, deplacerPeriode(vue, date, sens));
+      return libellePeriode(vue, p.debut, p.fin);
+    },
+    surChange: (sens) => {
+      const { top: haut, height: hauteur } = contenu.getBoundingClientRect();
+      const cible = deplacerPeriode(vue, date, sens);
+      history.pushState(null, '', lien(vue, cible)); // sans passer par le routeur, qui remonterait en haut de la page
+      afficherAgenda(conteneur, segments, { vue, date: cible }, { sens, haut, hauteur });
+    },
+  });
   let donnees = null;
   // F-152 : la semaine montre aussi les créneaux occupés ; allures pour la durée des séances en distance.
   let [disponibilites, allures] = vue === 'semaine' ? await Promise.all([lireDisponibilites(), lireAlluresSeuil().catch(() => ({}))]) : [null, {}];
@@ -124,11 +147,14 @@ export async function afficherAgenda(conteneur, segments, params = {}) {
 
   function afficher() {
     const parJour = elementsParJour(donnees.activites, donnees.prevues);
+    const { top: haut } = contenu.getBoundingClientRect();
     $('#totaux').innerHTML = blocTotaux(donnees.activites);
     contenu.innerHTML = vue === 'mois'
       ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
       : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;
     brancherGrilleSemaine(contenu); // F-152
+    contenu.style.minHeight = '';
+    garderPlace(haut);
     afficherJour();
   }
 
