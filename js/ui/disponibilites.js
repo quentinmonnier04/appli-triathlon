@@ -3,9 +3,10 @@
 
 import {
   lireDisponibilites, enregistrerPlage, supprimerPlage, enregistrerCalendrier, supprimerCalendrier,
-  LIENS_DISPONIBLES, suivreCalendrier, actualiserCalendrier,
+  LIENS_DISPONIBLES, suivreCalendrier, actualiserCalendrier, actualiserCalendriers,
 } from '../api/disponibilites.js';
 import { nomCalendrier, periodeImport } from '../logique/disponibilites.js';
+import { exporterDisponibilites } from '../logique/export-disponibilites.js';
 import { lireLienCalendrier } from '../logique/lien-calendrier.js';
 import { lireIcs, ICS_TAILLE_MAX } from '../logique/ics.js';
 import { estZip, extraireZip } from '../logique/import-seance.js';
@@ -86,6 +87,11 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
       <span class="titre-petit">Mes disponibilités</span><span class="espace-bouton"></span></div>
     <p class="doux">Ce que tu notes ici apparaît comme occupé dans ta semaine, pour caler tes séances autour.</p>
     <div id="info-dispo" aria-live="polite">${info}</div>
+    ${plages.length + calendriers.length ? `<div class="carte"><button type="button" class="bouton principal" id="copier-dispo">Copier mes disponibilités</button>
+      <div id="resultat-copie" aria-live="polite"></div>
+      <details class="aide-dispo"><summary>Voir le texte copié</summary>
+        <p class="doux petit-texte">Tes horaires et les titres de tes créneaux sur 26 semaines, sans l'adresse de tes calendriers.</p>
+        <textarea id="texte-dispo" rows="10" readonly aria-label="Mes disponibilités en texte">${echapperHtml(exporterDisponibilites({ plages, calendriers }, jourISO()))}</textarea></details></div>` : ''}
     <div class="carte"><h2>Travail et autres horaires</h2>
       ${plages.length ? `<ul class="liste-dispo">${plages.map(lignePlage).join('')}</ul>` : '<p class="doux">Aucun horaire pour l\'instant.</p>'}</div>
     ${formulaireHoraire(editee)}
@@ -125,6 +131,25 @@ export async function afficherDisponibilites(conteneur, segments = [], params = 
     await supprimerPlage(b.dataset.supprimer);
     recharger();
   }));
+
+  // F-166 : disponibilités copiées en texte. Le texte est prêt avant l'appui : l'iPhone refuse une copie qui attend.
+  const texteDispo = $('#texte-dispo');
+  $('#copier-dispo')?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(texteDispo.value);
+      $('#resultat-copie').innerHTML = message('succes', "Disponibilités copiées. Colle-les où tu veux.");
+    } catch { // copie refusée par le navigateur : le texte est montré et sélectionné
+      texteDispo.closest('details').open = true;
+      texteDispo.focus();
+      texteDispo.select();
+      $('#resultat-copie').innerHTML = message('info', "La copie n'a pas marché. Le texte est sélectionné : copie-le à la main.");
+    }
+  });
+  if (texteDispo) {
+    actualiserCalendriers().then(async (change) => {
+      if (change && texteDispo.isConnected) texteDispo.value = exporterDisponibilites(await lireDisponibilites(), jourISO());
+    }).catch(() => {});
+  }
 
   // F-151 : calendriers. "Mettre à jour" ouvre le même choix de fichier et remplace le calendrier touché.
   const champ = $('#fichier-ics');

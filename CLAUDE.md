@@ -299,6 +299,7 @@ But : voir mes heures de travail et de cours à côté de mes séances, pour les
 | F-157 | Importer un emploi du temps depuis des captures d'écran : consigne à copier dans Claude avec les captures, réponse collée, aperçu où l'on décoche ce qui est faux, puis créneaux ajoutés aux disponibilités | M | LD |
 | F-158 | Indisponibilité choisie au doigt : dates touchées ou glissées sur un calendrier (semaine entière ou colonne en un appui), ou toutes les semaines ; heures peintes sur une grille, « Tous les jours pareil » ou « Selon le jour » ; heures exactes réglables au clavier | M | LD |
 | F-159 | Agenda : glisser à gauche ou à droite avec le doigt pour passer à la semaine suivante ou précédente (de même pour le mois et les 30 jours) ; la page reste à la même hauteur | S | LD |
+| F-166 | Mes disponibilités : bouton « Copier mes disponibilités », en texte sur 26 semaines (horaires, calendriers et créneaux occupés semaine par semaine), à coller dans une conversation pour caler un plan ; aucune adresse de calendrier | M | LD |
 
 ### O. Tous les sports (ajouté le 22/12/2026, D-63)
 
@@ -518,7 +519,7 @@ flowchart LR
 | **LC2 Matériel** | Suivre l'usure du vélo et des chaussures | F-125 à F-128, F-133 | ENF-07, 11, 24 |
 | **LC3 Analyse recalculée** | L'analyse d'une séance et les records calculés par l'appli | F-129, F-130 | ENF-09, 11, 24 |
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
-| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-159 | ENF-02, 12, 17, 24 |
+| **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-159, F-166 | ENF-02, 12, 17, 24 |
 | **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-165 | ENF-05, 07, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
@@ -657,6 +658,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-74 | 27/12/2026 | F-166, à ma demande : exporter mes disponibilités en texte. Chaque créneau porte le nom de son horaire ou de son calendrier (cours, entreprise) ; les cours séparés de 15 min au plus sont réunis, pour que la pause du midi ressorte ; les semaines identiques qui se suivent sont réunies ; la date du dernier créneau de chaque calendrier dit jusqu'où il est rempli. Les titres des créneaux sont dans le texte ; les adresses de calendrier, liens et e-mails n'y sont jamais. Le texte reste sur l'appareil jusqu'à ce que je le colle. Nouveau fichier : `logique/export-disponibilites.js`. |
 | D-73 | 27/12/2026 | F-137, pour entrer un plan daté de 20 semaines fait avec Claude. Les consignes sont écrites à la fin du texte de séance, sur une ligne « Consignes : » sans tiret (pas d'étape pour Intervals.icu) ; elles sont relues à part dans `description` (`contenuVersTexte`, `texteVersContenu`). Au plus 250 séances différentes par import (100 avant) ; nouvel essai après une réponse 429 seulement (sinon risque de doublon). Si Intervals.icu raccourcit la description du dossier, les blocs d'avant sont remis et l'écran le dit. Sans allure seuil, une étape en distance occupe son temps à une allure moyenne pour le placement et les chevauchements (`dureeOccupee_s`). Les plans personnels restent hors du dépôt. À vérifier en réel : consignes sur la montre et longueur acceptée pour la description du dossier. |
 | D-72 | 27/12/2026 | F-135 et F-136, à ma demande. À l'import, chaque séance gênée va au créneau libre le moins éloigné, entre 6 h et 22 h, à partir de lundi prochain : même jour d'abord, puis un jour voisin, de préférence sans autre séance ni repos ; un enchaînement (heures qui se suivent, ou vélo puis course sans heure) reste collé ; une séance sans heure en reçoit une (18 h en semaine, 10 h le week-end si c'est libre). Sans créneau assez long, elle reste en place et c'est signalé. L'horaire le plus fréquent devient celui de la semaine type ; les semaines différentes sont gardées dans l'emplacement (`semaines` : `{ lundi: { jour, heure } }` ou `{ retiree: true }`), format de la préparation version 4 seulement dans ce cas, qu'une ancienne version refuse sans rien effacer. Changer le jour ou l'heure dans la semaine type vaut pour tout le bloc et efface ces horaires à part. Si le plan est décalé, ils ne s'appliquent plus et l'aperçu signale les séances gênées. Les durées se règlent toujours dans le bloc. Nouveaux fichiers : `logique/repartition.js`, `ui/repartition.js`. |
 | D-71 | 27/12/2026 | F-159, à ma demande : glisser d'une semaine à l'autre. Le contenu suit le doigt et la période visée s'affiche ; il faut un quart de la largeur ou un geste vif, sinon la page revient en place. Un geste vertical ou en diagonale fait défiler ; les bandes qui défilent à l'horizontale et les 20 px du bord de l'écran (geste retour du téléphone) sont laissés de côté ; relâcher n'ouvre ni l'heure ni la séance sous le doigt. Les flèches restent. L'adresse change sans passer par le routeur, qui remonte en haut de la page. Nouveaux fichiers : `logique/geste.js`, `ui/balayage.js`. |
@@ -755,7 +757,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC3 | Validé le 27/11/2026 |
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
-| LD | Codé (F-150 à F-159) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
+| LD | Codé (F-150 à F-159, F-166) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 

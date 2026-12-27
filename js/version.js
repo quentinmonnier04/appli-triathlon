@@ -1,2 +1,2 @@
 // Version affichée dans l'application : identique à VERSION dans sw.js (0.4, 5.7).
-export const VERSION_APP = 'v2.8.1';
+export const VERSION_APP = 'v2.9.0';
