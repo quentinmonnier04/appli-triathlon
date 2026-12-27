@@ -135,7 +135,8 @@ import { formaterDureeChamp, lireDureeSaisie as lireDuree } from '../js/logique/
 test('durée de la séance au format du champ heure (hh:mm), relue par lireDureeSaisie', () => {
   assert.equal(formaterDureeChamp(5400), '01:30');
   assert.equal(formaterDureeChamp(45 * 60), '00:45');
-  assert.equal(formaterDureeChamp(null), '');
+  assert.equal(formaterDureeChamp(null), '00:00'); // la roue part de zéro, pas de l'heure actuelle (D-69)
+  assert.equal(lireDuree(formaterDureeChamp(null)), 0);
   assert.equal(formaterDureeChamp(30 * 3600), '23:59');
   assert.equal(lireDuree('01:30'), 5400);
   assert.equal(lireDuree('00:45'), 2700);

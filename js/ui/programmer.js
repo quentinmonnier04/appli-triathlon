@@ -20,7 +20,7 @@ import {
 import { ajouterEmplacement, utilisationsSeance } from '../logique/blocs.js';
 import {
   TYPES_BLOC, CIBLES, cibleParDefaut, blocsVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
-  lireDureeSaisie, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp,
+  lireDureeSaisie, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp, DUREE_CHAMP_VIDE,
 } from '../logique/seance.js';
 import {
   EXERCICES_COURANTS, estSeanceExercices, exerciceVide, blocExercicesVide, estBlocExercices, normaliserBloc, lireDureeExercice, lireCharge,
@@ -312,7 +312,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (faite || !date || etat.sport === 'REPOS' || !aDesDisponibilites(disponibilites)) { zone.innerHTML = ''; return; }
     const occupations = occupationsDuJour(disponibilites, date);
     const duree = structuree ? volumeSeance_s({ sport: etat.sport, blocs: blocsPropres(etat.blocs) }, allures)
-      : $('#duree') ? lireDureeSaisie($('#duree').value) : etat.duree_s;
+      : $('#duree') ? lireDureeSaisie($('#duree').value) || null : etat.duree_s;
     const genes = conflits($('#heure').value, duree, occupations);
     const texteGenes = `Chevauche ${genes.map((o) => o.titre + ' (' + o.debut + ' à ' + o.fin + ')').join(', ')}.`; // texte, pas du HTML : échappé par message()
     const libres = creneauxLibres(occupations);
@@ -390,8 +390,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const exercices = structuree && estSeanceExercices(etat);
     zone.innerHTML = `<div class="carte"><div class="etiquette-carte">Comment ça s'est passé</div>
       ${exercices ? `<div class="champ"><label for="duree-reelle">Durée réelle (h:mm, facultatif)</label>
-        <input type="time" id="duree-reelle" step="60" value="${formaterDureeChamp(etat.duree_reelle_s)}">
-        <div class="aide">Sans durée, celle estimée avec tes exercices est gardée.</div></div>` : ''}
+        <input type="time" id="duree-reelle" data-duree step="60" value="${formaterDureeChamp(etat.duree_reelle_s)}">
+        <div class="aide">Laisse 00:00 pour garder la durée estimée avec tes exercices.</div></div>` : ''}
       ${groupeChoix('rpe', 'Effort perçu (RPE, facultatif)', ECHELLE_RPE, etat.rpe, { court: true })}
       ${exercices ? `<div class="champ"><label for="commentaire">Commentaire (facultatif)</label>
         <textarea id="commentaire" rows="3" maxlength="2000">${echapperHtml(etat.commentaire)}</textarea></div>` : ''}</div>`;
@@ -420,7 +420,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (!structuree) {
       zone.innerHTML = `${bascule}<div class="carte">
         <div class="deux-colonnes">
-          <div class="champ"><label for="duree">Durée (h:mm)</label><input type="time" id="duree" step="60" value="${formaterDureeChamp(etat.duree_s)}"></div>
+          <div class="champ"><label for="duree">Durée (h:mm)</label><input type="time" id="duree" data-duree step="60" value="${formaterDureeChamp(etat.duree_s)}"></div>
           <div class="champ"><label for="distance">Distance (${etat.sport === 'NATATION' ? 'm' : 'km'})</label>
             <input id="distance" inputmode="decimal" value="${etat.distance_m ? (etat.sport === 'NATATION' ? etat.distance_m : String(etat.distance_m / 1000).replace('.', ',')) : ''}"></div>
         </div>
@@ -508,7 +508,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if ($('#description')) etat.description = $('#description').value;
     if ($('#duree-reelle')) etat.duree_reelle_s = lireDureeSaisie($('#duree-reelle').value) || null;
     if ($('#commentaire')) etat.commentaire = $('#commentaire').value;
-    if ($('#duree')) etat.duree_s = $('#duree').value.trim() ? lireDureeSaisie($('#duree').value) ?? -1 : null;
+    if ($('#duree')) etat.duree_s = $('#duree').value.trim() ? (lireDureeSaisie($('#duree').value) ?? -1) || null : null;
     if ($('#distance')) {
       const t = $('#distance').value.trim().replace(',', '.');
       etat.distance_m = !t ? null : /^\d+(\.\d+)?$/.test(t) ? Math.round(Number(t) * (etat.sport === 'NATATION' ? 1 : 1000)) : -1;
@@ -521,6 +521,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });
   form.addEventListener('change', (ev) => {
+    if (ev.target.dataset.duree !== undefined && !ev.target.value) ev.target.value = DUREE_CHAMP_VIDE; // durée effacée (D-69)
     if (ev.target.dataset.champ) {
       lireChampBloc(ev.target);
       if (/^blocs\.\d+\.tours$/.test(ev.target.dataset.champ)) rendreContenu(); // le repos entre les tours apparaît avec 2 tours

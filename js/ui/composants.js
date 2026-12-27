@@ -3,7 +3,7 @@
 import {
   echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterKmCourt, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
 } from '../logique/format.js';
-import { formaterDureeSaisie } from '../logique/seance.js';
+import { formaterDureeSaisie, DUREE_CHAMP_VIDE } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { sport } from '../logique/sports.js';
 import { barresSeance, rectanglesGraphique } from '../logique/graphique-seance.js';
@@ -246,7 +246,8 @@ export function brancherEdition(form, { lecture = true, nouveau = false, crayon 
     // En lecture, un champ vide (heure, description...) est masqué.
     form.querySelectorAll('.champ').forEach((c) => {
       const saisies = c.querySelectorAll('input, textarea, select');
-      c.classList.toggle('champ-vide', versLecture && saisies.length > 0 && [...saisies].every((x) => !x.value.trim()));
+      c.classList.toggle('champ-vide', versLecture && saisies.length > 0 && [...saisies].every((x) => !x.value.trim()
+        || (x.dataset.duree !== undefined && x.value === DUREE_CHAMP_VIDE))); // durée à zéro = pas de durée (D-69)
     });
     form.classList.toggle('en-lecture', versLecture);
     if (champs) champs.disabled = versLecture;

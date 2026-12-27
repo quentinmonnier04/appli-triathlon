@@ -154,9 +154,11 @@ export function formaterDureeSaisie(s) {
 }
 
 // Secondes -> "hh:mm" pour le champ de durée de la séance, choisi avec la même roue que l'heure (F-40, D-40).
-// Au plus 23:59 (limite du champ) ; vide sans durée.
+// Au plus 23:59 (limite du champ). Sans durée : 00:00 et non vide, car la roue d'un champ vide s'ouvre sur l'heure
+// actuelle sur iPhone (D-69) ; 00:00 est relu comme une absence de durée.
+export const DUREE_CHAMP_VIDE = '00:00';
 export function formaterDureeChamp(s) {
-  if (!s) return '';
+  if (!s) return DUREE_CHAMP_VIDE;
   const minutes = Math.min(23 * 60 + 59, Math.round(s / 60));
   return `${deux(Math.floor(minutes / 60))}:${deux(minutes % 60)}`;
 }
