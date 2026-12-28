@@ -743,6 +743,7 @@ a.aujourdhui:active { transform: scale(0.99); }
 .etape-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .etape-libelle { font-weight: 800; }
 .etape-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.etape-champs .etape-allure { grid-column: 1 / -1; }
 .etape-champs label { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texte-2); }
 .etape-champs input, .etape-champs select { margin-top: 4px; text-transform: none; letter-spacing: 0; }
 .erreur-bloc { color: var(--danger); font-size: 14px; font-weight: 700; }

@@ -19,13 +19,14 @@ import {
 } from '../api/preparation.js';
 import { ajouterEmplacement, utilisationsSeance } from '../logique/blocs.js';
 import {
-  TYPES_BLOC, CIBLES, cibleParDefaut, contenuVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut,
+  TYPES_BLOC, CIBLES, cibleParDefaut, contenuVersTexte, dureeTotaleBlocs, validerSeance, modeleParDefaut, resumeEtapes,
   lireDureeSaisie, lireDistanceSaisie, totauxRecalcules, lireDureeEtape, formaterDureeSaisie, formaterDureeEtape, formaterDureeChamp, DUREE_CHAMP_VIDE,
 } from '../logique/seance.js';
 import {
   EXERCICES_COURANTS, estSeanceExercices, exerciceVide, blocExercicesVide, estBlocExercices, normaliserBloc, lireDureeExercice, lireCharge,
   chargeSaisie, LONGUEUR_NOM,
 } from '../logique/renforcement.js';
+import { allureTexte, lireAllure, plageAllure } from '../logique/allures.js';
 import { lireMesSports } from '../api/session.js';
 import { sport, SPORTS_CHOIX } from '../logique/sports.js';
 import { jourISO, dateParametre, ajouterJours } from '../logique/dates.js';
@@ -42,7 +43,7 @@ import { JOURS } from './blocs.js';
 import { idAthleteValide } from '../logique/coach.js';
 import { lireDisponibilites } from '../api/disponibilites.js';
 import { occupationsDuJour, creneauxLibres, conflits, aDesDisponibilites } from '../logique/disponibilites.js';
-import { volumeSeance_s, dureeOccupee_s } from '../logique/plan.js';
+import { volumeSeance_s, dureeOccupee_s, distanceSansAllure } from '../logique/plan.js';
 import { bandeJour, placerBande } from './emploi-du-temps.js';
 import { terminerVers } from './navigation.js';
 
@@ -66,7 +67,7 @@ const modeEtape = (e) => e.mode ?? (e.distance_m ? 'distance' : 'duree');
 
 // Copie des blocs sans les informations propres au formulaire (mode).
 function blocsPropres(blocs) {
-  const propre = (e) => (e ? { ...(modeEtape(e) === 'distance' ? { distance_m: e.distance_m } : { duree_s: e.duree_s }), zone: e.zone } : null);
+  const propre = (e) => (e ? { ...(modeEtape(e) === 'distance' ? { distance_m: e.distance_m } : { duree_s: e.duree_s }), zone: e.zone, ...(e.allure_s || Number.isNaN(e.allure_s) ? { allure_s: e.allure_s } : {}) } : null);
   return blocs.map((b) => (estBlocExercices(b) ? normaliserBloc(b) : b.type === 'REPETITIONS'
     ? { type: b.type, cible: b.cible, repetitions: b.repetitions, effort: propre(b.effort), recup: b.recup ? propre(b.recup) : null }
     : { type: b.type, cible: b.cible, etape: propre(b.etape) }));
@@ -74,8 +75,10 @@ function blocsPropres(blocs) {
 
 // --- Rendu des blocs (F-41) ---
 
-function champsEtape(e, chemin, libelle) {
+// course : { reglages } en course à pied, pour les allures en min/km (F-169) ; null ailleurs.
+function champsEtape(e, chemin, libelle, course) {
   const mode = modeEtape(e);
+  const allures = (z) => { const p = plageAllure(z, course?.reglages); return p ? ` : ${echapperHtml(p)}` : ''; };
   return `<div class="etape"><div class="etape-tete"><span class="etape-libelle">${libelle}</span>
       <div class="bascule" role="group" aria-label="Durée ou distance">
         <button type="button" class="${mode === 'duree' ? 'actif' : ''}" data-mode="${chemin}" data-valeur="duree">Durée</button>
@@ -85,9 +88,10 @@ function champsEtape(e, chemin, libelle) {
       ${mode === 'duree'
     ? `<label>Durée (m:ss)<input inputmode="numeric" data-champ="${chemin}.duree_s" value="${formaterDureeEtape(e.duree_s)}" placeholder="4:00"></label>`
     : `<label>Distance (m)<input inputmode="numeric" data-champ="${chemin}.distance_m" value="${e.distance_m ?? ''}" placeholder="400"></label>`}
-      <label>Zone<select data-champ="${chemin}.zone">
-        <option value="">Aucune</option>${[1, 2, 3, 4, 5].map((z) => `<option value="${z}" ${e.zone === z ? 'selected' : ''}>Z${z}</option>`).join('')}
+      <label${course ? ' class="etape-allure"' : ''}>Zone<select data-champ="${chemin}.zone">
+        <option value="">Aucune</option>${[1, 2, 3, 4, 5].map((z) => `<option value="${z}" ${e.zone === z ? 'selected' : ''}>Z${z}${allures(z)}</option>`).join('')}
       </select></label>
+      ${course ? `<label class="etape-allure">Ou allure précise (min/km)<input data-champ="${chemin}.allure_s" value="${e.allure_s ? allureTexte(e.allure_s) : ''}" placeholder="4:30"></label>` : ''}
     </div></div>`;
 }
 
@@ -133,18 +137,19 @@ function rendreBlocExercices(b, i, nb) {
     <button type="button" class="bouton" data-ajouter-exercice="${i}">${icone('plus', 18)} Exercice</button></div>`;
 }
 
-function rendreBloc(b, i) {
+function rendreBloc(b, i, course) {
+  const alluresDe = course && b.cible !== 'PACE' ? {} : course; // zone de FC ou de puissance : pas d'allure à côté
   const titre = TYPES_BLOC.find((t) => t.code === b.type).libelle;
   const cible = `<label class="cible">Cible<select data-champ="blocs.${i}.cible">
     ${CIBLES.map((c) => `<option value="${c.code}" ${b.cible === c.code ? 'selected' : ''}>${echapperHtml(c.libelle)}</option>`).join('')}</select></label>`;
   let corps;
   if (b.type === 'REPETITIONS') {
     corps = `<label class="repetitions">Nombre de répétitions<input inputmode="numeric" data-champ="blocs.${i}.repetitions" value="${b.repetitions ?? ''}"></label>
-      ${champsEtape(b.effort, `blocs.${i}.effort`, 'Effort')}
-      ${b.recup ? champsEtape(b.recup, `blocs.${i}.recup`, 'Récupération') : ''}
+      ${champsEtape(b.effort, `blocs.${i}.effort`, 'Effort', alluresDe)}
+      ${b.recup ? champsEtape(b.recup, `blocs.${i}.recup`, 'Récupération', alluresDe) : ''}
       <button type="button" class="lien-action seulement-edition" data-recup="${i}">${b.recup ? 'Retirer la récupération' : '+ Ajouter une récupération'}</button>`;
   } else {
-    corps = champsEtape(b.etape, `blocs.${i}.etape`, titre);
+    corps = champsEtape(b.etape, `blocs.${i}.etape`, titre, alluresDe);
   }
   return `<div class="carte bloc" data-bloc="${i}">
     <div class="bloc-tete"><strong>${titre}</strong>
@@ -288,7 +293,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
 
   const $ = (sel) => conteneur.querySelector(sel);
   const form = $('#formulaire');
-  const allures = await lireAlluresSeuil(); // étapes en distance du graphique (F-41)
+  let allures = await lireAlluresSeuil(); // étapes en distance du graphique (F-41)
   function libelleEnregistrer() {
     if (id || activiteId) return 'Enregistrer les modifications';
     if (modeType) return placement ? 'Enregistrer et placer dans le bloc' : 'Enregistrer dans Mes séances';
@@ -449,11 +454,11 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       return;
     }
     zone.innerHTML = `${bascule}
-      ${etat.blocs.map(rendreBloc).join('')}
+      ${etat.blocs.map((b, i) => rendreBloc(b, i, etat.sport === 'CAP' ? { reglages: reglagesSports.CAP } : null)).join('')}
       <div class="ajout-blocs seulement-edition">${TYPES_BLOC.map((t) => `<button type="button" class="bouton" data-ajouter="${t.code}">${icone('plus', 18)} ${echapperHtml(t.libelle)}</button>`).join('')}</div>
       ${champConsignes()}
       <div class="carte"><div class="etiquette-carte">Aperçu envoyé à la montre</div>
-        <div id="graphique"></div>
+        <div id="graphique"></div><ol class="etapes-lues" id="resume-etapes"></ol><div id="info-allure"></div>
         <pre class="apercu" id="apercu"></pre><p class="doux" id="duree-estimee"></p></div>`;
     majApercu();
   }
@@ -461,6 +466,8 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   // F-168 : étapes lues dans la description d'une séance simple, montrées pendant la saisie et enregistrées avec elle,
   // sauf si l'utilisateur garde le texte simple. Les seuils d'un athlète que je coache ne sont pas connus ici.
   let reglagesSports = {};
+  let reglagesLus = false;
+  const lignesEtapes = (blocs) => resumeEtapes(blocs, etat.sport, reglagesSports[etat.sport]).map((l) => `<li><strong>${echapperHtml(l.nom)}</strong><span>${echapperHtml(l.detail.replaceAll(' /km', '\u00a0/km'))}</span></li>`).join('');
   let lecture = null; // logique/description-seance.js
   const dejaPassee = Boolean(id) && !modeType && etat.date < aujourdhui;
   let texteSimple = false;
@@ -479,14 +486,19 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
     zone.innerHTML = `<div class="carte"><div class="etiquette-carte">Plan structuré</div>
       ${graphiqueSeance({ sport: etat.sport, blocs: etapesLues.blocs }, allures)}
-      <ol class="etapes-lues">${lecture.resumeEtapes(etapesLues.blocs, etat.sport).map((l) => `<li><strong>${echapperHtml(l.nom)}</strong><span>${echapperHtml(l.detail)}</span></li>`).join('')}</ol>
+      <ol class="etapes-lues">${lignesEtapes(etapesLues.blocs)}</ol>
       ${etapesLues.suppositions.length ? `<p class="doux">À vérifier :</p><ul class="etapes-suppositions">${etapesLues.suppositions.map((t) => `<li>${echapperHtml(t)}</li>`).join('')}</ul>` : ''}
       <p class="doux seulement-edition">Ces étapes seront enregistrées avec la séance. Ta description reste dans les consignes.</p>
       <div class="pile seulement-edition"><button type="button" class="bouton" data-etapes="modifier">Modifier les étapes</button>
         <button type="button" class="lien-action" data-etapes="non">Garder le texte simple</button></div></div>`;
   }
   chargerLectureDescription().then((m) => { if (form.isConnected) { lecture = m; majEtapesLues(); } });
-  if (!athleteId) lireReglagesSports().then((r) => { if (form.isConnected) { reglagesSports = r; majEtapesLues(); } });
+  if (!athleteId) lireReglagesSports().then((r) => { if (form.isConnected) {
+    reglagesSports = r; reglagesLus = true;
+    allures = { ...Object.fromEntries(Object.values(r).filter((x) => x.allure_seuil_ms > 0).map((x) => [x.sport, x.allure_seuil_ms])), ...allures };
+    if (structuree && etat.sport === 'CAP' && !form.contains(document.activeElement)) rendreContenu(); // allures dans le choix des zones (F-169)
+    else { majEtapesLues(); majApercu(); }
+  } });
 
   // F-137 : consignes libres d'une séance structurée ; une séance d'exercices déjà faite a son commentaire à la place.
   const champConsignes = () => (faite ? '' : `<div class="carte"><div class="champ"><label for="description">Consignes (facultatif)</label>
@@ -505,8 +517,13 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const blocs = blocsPropres(etat.blocs);
     $('#apercu').textContent = blocs.length ? contenuVersTexte({ ...etat, blocs }) : 'Ajoute des blocs.';
     $('#graphique').innerHTML = graphiqueSeance({ sport: etat.sport, blocs }, allures); // F-41 : mis à jour en direct
+    const complets = blocs.length && !Object.keys(validerSeance({ titre: 'x', date: etat.date, sport: etat.sport, blocs })).length;
+    $('#resume-etapes').innerHTML = complets ? lignesEtapes(blocs) : '';
+    // F-169 : sans allure seuil, ni les zones en min/km ni les allures précises ne peuvent être suivies par la montre.
+    $('#info-allure').innerHTML = etat.sport === 'CAP' && !athleteId && reglagesLus && !(reglagesSports.CAP?.allure_seuil_ms > 0)
+      ? message('info', "Ajoute ton allure seuil de course dans le Profil pour voir et suivre tes allures en min/km.") : '';
     const total = dureeTotaleBlocs(blocs);
-    $('#duree-estimee').textContent = total ? `Durée estimée : ${formaterDureeLongue(total)} (hors étapes en distance)` : '';
+    $('#duree-estimee').textContent = total ? `Durée estimée : ${formaterDureeLongue(total)}${distanceSansAllure([{ sport: etat.sport, blocs }]) ? ' (hors étapes en distance)' : ''}` : '';
   }
 
   // Met à jour l'état depuis un champ de bloc (data-champ = "blocs.0.effort.duree_s").
@@ -527,6 +544,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     }
     if (cle === 'duree_s') cible.duree_s = v ? lireDureeEtape(v) : null;
     else if (cle === 'distance_m') cible.distance_m = v && /^\d+$/.test(v) ? Number(v) : null;
+    else if (cle === 'allure_s') cible.allure_s = lireAllure(v); // F-169
     else if (cle === 'zone') cible.zone = v ? Number(v) : null;
     else if (cle === 'repetitions') cible.repetitions = /^\d+$/.test(v) ? Number(v) : null;
     else if (cle === 'cible') cible.cible = v;
@@ -592,6 +610,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       lireChampsSimples();
       const ancien = etat.sport;
       etat.sport = d.sport;
+      if (etat.sport !== 'CAP') etat.blocs.forEach((bl) => [bl.etape, bl.effort, bl.recup].forEach((e) => { if (e) delete e.allure_s; })); // F-169
       changerFamille(ancien);
       if (faite && etat.sport !== 'RENFO') structuree = false; // F-165
       // La cible par défaut suit le sport tant que les blocs n'ont pas été personnalisés.

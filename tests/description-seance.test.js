@@ -1,8 +1,8 @@
 // Étapes lues dans une description (F-168). Séances inventées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { blocsDepuisDescription, resumeEtapes, dureeLisible } from '../js/logique/description-seance.js';
-import { contenuVersTexte, texteVersContenu, validerSeance } from '../js/logique/seance.js';
+import { blocsDepuisDescription } from '../js/logique/description-seance.js';
+import { contenuVersTexte, texteVersContenu, validerSeance, resumeEtapes, dureeLisible } from '../js/logique/seance.js';
 import { lirePlanClaude } from '../js/logique/import-plan.js';
 
 const VELO = { ftp_w: 250, zones_puissance: [55, 75, 90, 105, 120, 150, 999] };
@@ -72,7 +72,7 @@ test('les étapes et la description survivent à un aller-retour Intervals.icu',
   const relu = texteVersContenu(contenuVersTexte({ sport: 'VELO', blocs, description }));
   assert.deepEqual(relu.blocs, blocs);
   assert.equal(relu.description, description);
-  assert.deepEqual(resumeEtapes(blocs, 'VELO')[1], { nom: '5 fois', detail: '3 min en Z5, puis 2 min en Z1 de récupération' });
+  assert.deepEqual(resumeEtapes(blocs, 'VELO')[1], { nom: '5 fois', detail: '3 min en Z5, puis récupération : 2 min en Z1' });
   assert.equal(dureeLisible(5400), '1 h 30');
 });
 

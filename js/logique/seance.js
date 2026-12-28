@@ -5,6 +5,7 @@
 //   - cibles : Z4 = zone de puissance, Z4 HR = zone de FC, Z4 Pace = zone d'allure ;
 //   - répétition : une ligne de titre finissant par "Nx" suivie des étapes, avec une ligne vide avant et après.
 
+import { allureTexte, allureValide, plageAllure } from './allures.js';
 import { estBlocExercices, estSeanceExercices, blocExercicesVersTexte, texteVersBlocExercices, validerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Types de bloc (F-41) et leur titre dans le texte.
@@ -59,19 +60,22 @@ export function cibleTexte(zone, cible) {
 // Une étape : "- [libellé ]quantité[ cible]".
 function etapeTexte(etape, cible, sportCode, libelle = '') {
   const quantite = etape.distance_m ? distanceTexte(etape.distance_m, sportCode) : dureeTexte(etape.duree_s ?? 0);
-  return ['-', libelle, quantite, cibleTexte(etape.zone, cible)].filter(Boolean).join(' ');
+  const intensite = etape.allure_s ? `${allureTexte(etape.allure_s)}/km Pace` : cibleTexte(etape.zone, cible); // F-169
+  return ['-', libelle, quantite, intensite].filter(Boolean).join(' ');
 }
 
 // Blocs -> texte de séance Intervals.icu (F-42) ; une ligne vide sépare les blocs.
 export function blocsVersTexte(blocs, sportCode) {
   return blocs.map((b) => {
     if (estBlocExercices(b)) return blocExercicesVersTexte(b); // F-160
+    // Une allure précise fait de tout le bloc un bloc d'allure : une montre ne suit qu'une sorte de cible par bloc.
+    const cible = [b.etape, b.effort, b.recup].some((e) => e?.allure_s) ? 'PACE' : b.cible;
     if (b.type === 'REPETITIONS') {
-      const lignes = [`Série ${b.repetitions}x`, etapeTexte(b.effort, b.cible, sportCode)];
-      if (b.recup) lignes.push(etapeTexte(b.recup, b.cible, sportCode, 'Récup'));
+      const lignes = [`Série ${b.repetitions}x`, etapeTexte(b.effort, cible, sportCode)];
+      if (b.recup) lignes.push(etapeTexte(b.recup, cible, sportCode, 'Récup'));
       return lignes.join('\n');
     }
-    return `${TITRES[b.type]}\n${etapeTexte(b.etape, b.cible, sportCode)}`;
+    return `${TITRES[b.type]}\n${etapeTexte(b.etape, cible, sportCode)}`;
   }).join('\n\n');
 }
 
@@ -79,9 +83,9 @@ export function blocsVersTexte(blocs, sportCode) {
 
 const CIBLE_SUFFIXE = { '': 'POWER', HR: 'HR', Pace: 'PACE' };
 
-// "- [Récup ]quantité[ Zn[ HR|Pace]]" -> { recup, etape, cible } ou null.
+// "- [Récup ]quantité[ Zn[ HR|Pace] | m:ss/km Pace]" -> { recup, etape, cible } ou null.
 function lireEtape(ligne) {
-  const m = ligne.match(/^- (Récup )?(\S+)(?: Z([1-5])(?: (HR|Pace))?)?$/);
+  const m = ligne.match(/^- (Récup )?(\S+)(?: Z([1-5])(?: (HR|Pace))?| (\d{1,2}):([0-5]\d)\/km Pace)?$/);
   if (!m) return null;
   const quantite = m[2];
   let etape;
@@ -93,6 +97,10 @@ function lireEtape(ligne) {
   else if (duree && quantite) etape = { duree_s: Number(duree[1] ?? 0) * 3600 + Number(duree[2] ?? 0) * 60 + Number(duree[3] ?? 0) };
   else return null;
   etape.zone = m[3] ? Number(m[3]) : null;
+  if (m[5]) {
+    etape.allure_s = Number(m[5]) * 60 + Number(m[6]);
+    return { recup: Boolean(m[1]), etape, cible: 'PACE' };
+  }
   return { recup: Boolean(m[1]), etape, cible: m[3] ? CIBLE_SUFFIXE[m[4] ?? ''] : null };
 }
 
@@ -142,6 +150,36 @@ export function texteVersContenu(texte) {
   const blocs = texteVersBlocs(i === -1 ? t : t.slice(0, i));
   if (!blocs) return { blocs: null, description: texte || null };
   return { blocs, description: i === -1 ? null : t.slice(i + 2 + ENTETE_CONSIGNES.length).trim() || null };
+}
+
+// --- Étapes en toutes lettres (F-168, F-169) ---
+
+// 90 -> "1 min 30", 5400 -> "1 h 30".
+export function dureeLisible(s) {
+  const [, h, m, sec] = dureeTexte(s).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+  if (h) return `${h} h${m ? ` ${m.padStart(2, '0')}` : ''}`;
+  if (m) return `${m} min${sec ? ` ${sec.padStart(2, '0')}` : ''}`;
+  return `${sec ?? 0} s`;
+}
+
+// Blocs -> lignes à lire : [{ nom, detail }]. En course, l'allure est dite en min/km : celle de l'étape, sinon celles de sa
+// zone selon le profil (reglages), quand la cible est l'allure.
+const NOMS_ETAPES = { ECHAUFFEMENT: 'Échauffement', RETOUR_CALME: 'Retour au calme' };
+export function resumeEtapes(blocs, sportCode, reglages = null) {
+  const lisible = (e, cible) => {
+    const quantite = !e.distance_m ? dureeLisible(e.duree_s) : sportCode !== 'NATATION' && e.distance_m >= 1000
+      ? `${String(e.distance_m / 1000).replace('.', ',')} km` : `${e.distance_m} m`;
+    if (e.allure_s) return `${quantite} à ${allureTexte(e.allure_s)} /km`;
+    const allures = sportCode === 'CAP' && cible === 'PACE' ? plageAllure(e.zone, reglages) : '';
+    return `${quantite}${e.zone ? ` en Z${e.zone}` : ''}${allures ? ` (${allures})` : ''}`;
+  };
+  return blocs.map((b) => {
+    if (b.type === 'REPETITIONS') {
+      return { nom: `${b.repetitions} fois`, detail: `${lisible(b.effort, b.cible)}${b.recup ? `, puis ${b.recup.zone > 1 ? '' : 'récupération : '}${lisible(b.recup, b.cible)}` : ''}` };
+    }
+    const repos = b.type === 'CONTINU' && !b.etape.allure_s && (!b.etape.zone || b.etape.zone === 1);
+    return { nom: NOMS_ETAPES[b.type] ?? (repos ? 'Récupération' : 'Effort continu'), detail: lisible(b.etape, b.cible) };
+  });
 }
 
 // --- Saisie et contrôles ---
@@ -222,9 +260,9 @@ export function modeleParDefaut(sportCode) {
   ];
 }
 
-// Durée totale des étapes en temps (affichage indicatif) ; les étapes en distance ne comptent pas.
+// Durée totale des étapes en temps (affichage indicatif) ; une étape en distance ne compte que si elle a une allure (F-169).
 export function dureeTotaleBlocs(blocs) {
-  const duree = (e) => (e && !e.distance_m ? e.duree_s ?? 0 : 0);
+  const duree = (e) => (!e ? 0 : !e.distance_m ? e.duree_s ?? 0 : Math.round((e.distance_m / 1000) * (e.allure_s || 0)));
   return blocs.reduce((total, b) => total + (estBlocExercices(b) ? dureeBlocExercices_s(b) : b.type === 'REPETITIONS'
     ? b.repetitions * (duree(b.effort) + duree(b.recup))
     : duree(b.etape)), 0);
@@ -241,6 +279,7 @@ export function validerSeance(s) {
   const etapeValide = (e) => Boolean(e) && ((e.duree_s ?? 0) > 0 || (e.distance_m ?? 0) > 0)
     && (e.zone === null || e.zone === undefined || (Number.isInteger(e.zone) && e.zone >= 1 && e.zone <= 5));
   (s.blocs ?? []).forEach((b, i) => {
+    if ([b.etape, b.effort, b.recup].some((e) => e && !allureValide(e.allure_s))) { erreurs[`blocs.${i}`] = 'Allure attendue en min/km, par exemple 4:30.'; return; } // F-169
     if (estBlocExercices(b)) { // F-160
       const erreur = s.sport !== 'RENFO' || !estSeanceExercices(s)
         ? "Les exercices vont dans une séance de renfo, sans bloc d'endurance." : validerBlocExercices(b);

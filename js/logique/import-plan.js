@@ -9,6 +9,7 @@ import { libelleType, TYPES_PAR_SPORT } from './types-seance.js';
 import { BLOC_PAR_DEFAUT, ORDRE_SPORTS, PROGRESSIONS, TEMPS_MAX_MIN } from './progression.js';
 import { titreVariante, validerBlocs, vueDuPlan } from './blocs.js';
 import { lundiSuivant, estSansCourse, reglagesPourObjectif } from './plan.js';
+import { lireAllure } from './allures.js';
 import { joursEntre } from './dates.js';
 import { normaliserBloc, validerBlocExercices } from './renforcement.js';
 import { resumeOccupations, semainesJusqua } from './repartition.js';
@@ -120,12 +121,14 @@ function lireQuantite(e) {
 }
 
 // Étape d'une séance structurée : distance ou durée (la distance l'emporte, comme dans l'éditeur), et zone facultative.
-function lireEtape(e) {
+function lireEtape(e, codeSport) {
   const q = lireQuantite(e);
   if (!q) return null;
   const zone = absent(e.zone) ? null : entier(String(e.zone).replace(/^z/i, ''), 1, 5);
   if (!absent(e.zone) && zone === null) return null;
-  return q.distance_m ? { distance_m: q.distance_m, zone } : { duree_s: q.duree_s, zone };
+  const allure_s = codeSport === 'CAP' ? lireAllure(e.allure) : null; // F-169
+  if (Number.isNaN(allure_s)) return null;
+  return { ...(q.distance_m ? { distance_m: q.distance_m } : { duree_s: q.duree_s }), zone, ...(allure_s ? { allure_s } : {}) };
 }
 
 const TYPES_ETAPE = Object.fromEntries(TYPES_BLOC.flatMap((t) => [[t.code, t.code], [cle(t.libelle), t.code]]));
@@ -138,11 +141,11 @@ function lireEtapes(etapes, codeSport, cibleSeance) {
     const cible = CIBLES_LUES[cle(x?.cible ?? cibleSeance)] ?? cibleParDefaut(codeSport);
     if (type === 'REPETITIONS') {
       const repetitions = entier(x.nombre ?? x.repetitions, 1, 50);
-      const effort = lireEtape(x.effort);
-      const recup = x.recup ? lireEtape(x.recup) : null;
+      const effort = lireEtape(x.effort, codeSport);
+      const recup = x.recup ? lireEtape(x.recup, codeSport) : null;
       return repetitions && effort && !(x.recup && !recup) ? { type, cible, repetitions, effort, recup } : null;
     }
-    const etape = type ? lireEtape(x) : null;
+    const etape = type ? lireEtape(x, codeSport) : null;
     return etape ? { type, cible, etape } : null;
   });
   return blocs.includes(null) ? null : blocs;
@@ -192,7 +195,7 @@ function lireSeance(s, i, erreurs, lireDescription) {
   }
   if (etapes.length) {
     const blocs = lireEtapes(s.etapes, code, s.cible);
-    if (!blocs) erreurs.push(`${nom} : une étape est incomplète (type, durée ou distance, zone de 1 à 5).`);
+    if (!blocs) erreurs.push(`${nom} : une étape est incomplète (type, durée ou distance, zone de 1 à 5, allure comme 4:30).`);
     return { ...base, blocs, description: description || null };
   }
   const q = lireQuantite(s);
@@ -401,9 +404,10 @@ Règles :
 - "sport" : ${SPORTS_IMPORT.join(', ')}. CAP = course à pied, RENFO = renforcement ou musculation. Un enchaînement vélo puis course = deux séances le même jour.
 - "type" (facultatif), selon le sport : ${types}.
 - "etapes" : ECHAUFFEMENT, CONTINU, REPETITIONS ou RETOUR_CALME, dans l'ordre, obligatoires dès qu'une séance contient des intervalles. Chaque étape a "duree_min", "duree_s" ou "distance_m" (une seule), et une "zone" de 1 (très facile) à 5 (très dur).
+- CAP : ajoute "allure" en min/km ("4:30") à chaque étape dont l'allure est connue, en plus de la "zone". Je raisonne en min/km pour la course.
 - RENFO : "etapes" contient des blocs EXERCICES. Chaque exercice a "nom", "series" (1 à 20) et soit "repetitions" (1 à 200), soit "duree_s" (1 à 3600), jamais les deux. Facultatifs : "charge_kg", "repos_s" (entre les séries), "par_cote": true. Pour un circuit, mets "tours" et "repos_tours_s" sur le bloc. N'invente pas de charge : demande-la-moi ou ne la mets pas.
 - "cible" : FC, ALLURE ou PUISSANCE, pour toute la séance ou étape par étape.
-- "description" (facultatif, tous les sports) : les consignes que les étapes ne disent pas (watts, allure précise, matériel, éducatifs, nutrition).
+- "description" (facultatif, tous les sports) : les consignes que les étapes ne disent pas (watts, matériel, éducatifs, nutrition).
 - Pour les autres sports, une séance sans étapes a "duree_min" ou "distance_m" et une "description". REPOS n'a besoin que de "id", "sport" et "titre".
 - Un bloc = des semaines de travail qui suivent la même semaine type, puis 0 à 3 semaines de coupure à "volume_coupure" % du volume. Si les séances changent d'une semaine à l'autre, fais un bloc par semaine ("semaines_travail": 1, "semaines_coupure": 0).
 - "temps" (facultatif) : minutes par semaine de travail, pour chaque sport dont le volume change. La première valeur est le total des séances de ce sport dans la semaine type. L'appli allonge les séances pour atteindre ces minutes. "progression" : VOLUME allonge l'endurance, MIXTE augmente aussi les répétitions.

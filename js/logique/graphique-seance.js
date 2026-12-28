@@ -1,6 +1,7 @@
 // Graphique des blocs d'une séance (F-41, F-84, F-20) : une barre par étape, largeur = durée, hauteur = zone.
 // Fonctions pures. Les répétitions sont dépliées (effort puis récupération, n fois).
 
+import { zoneEtape } from './allures.js';
 import { estBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Allures utilisées quand le profil n'a pas d'allure seuil pour le sport (m/s) ; la barre est alors "estimée".
@@ -11,6 +12,7 @@ function dureeEtape(e, sportCode, allures) {
   if (!e) return null;
   if (e.duree_s > 0) return { duree_s: e.duree_s, estimee: false };
   if (e.distance_m > 0) {
+    if (e.allure_s > 0) return { duree_s: Math.round((e.distance_m / 1000) * e.allure_s), estimee: false }; // F-169
     const allure = allures[sportCode];
     if (allure > 0) return { duree_s: Math.round(e.distance_m / allure), estimee: false };
     const defaut = ALLURES_PAR_DEFAUT[sportCode] ?? ALLURES_PAR_DEFAUT.AUTRE;
@@ -37,11 +39,11 @@ export function barresSeance(seance, allures = {}) {
         ajouter({ duree_s: dureeBlocExercices_s(b) }, null);
       } else if (b.type === 'REPETITIONS') {
         for (let i = 0; i < (b.repetitions ?? 0); i++) {
-          ajouter(b.effort, b.effort?.zone);
-          if (b.recup) ajouter(b.recup, b.recup.zone);
+          ajouter(b.effort, zoneEtape(b.effort, allures[seance.sport]));
+          if (b.recup) ajouter(b.recup, zoneEtape(b.recup, allures[seance.sport]));
         }
       } else {
-        ajouter(b.etape, b.etape?.zone);
+        ajouter(b.etape, zoneEtape(b.etape, allures[seance.sport]));
       }
     }
   } else {

@@ -87,6 +87,7 @@ export function surchargerSeance(seance, pct) {
 function dureeEtape(e, allure) {
   if (!e) return 0;
   if (e.duree_s) return e.duree_s;
+  if (e.distance_m && e.allure_s > 0) return (e.distance_m / 1000) * e.allure_s; // F-169
   if (e.distance_m && allure > 0) return e.distance_m / allure;
   return 0;
 }
@@ -114,7 +115,7 @@ export function volumeSemaine_s(seances, allures = {}) {
 
 // Vrai si une étape en distance n'a pas pu être convertie en durée (pas d'allure seuil pour ce sport).
 export function distanceSansAllure(seances, allures = {}) {
-  const sansDuree = (e) => Boolean(e && !e.duree_s && e.distance_m);
+  const sansDuree = (e) => Boolean(e && !e.duree_s && e.distance_m && !e.allure_s);
   return seances.some((s) => {
     if (s.sport === 'REPOS' || allures[s.sport] > 0) return false;
     if (s.blocs?.length) return s.blocs.some((b) => (b.type === 'REPETITIONS' ? sansDuree(b.effort) || sansDuree(b.recup) : sansDuree(b.etape)));

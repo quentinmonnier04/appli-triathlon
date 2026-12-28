@@ -3,6 +3,7 @@
 // un sport absent de "temps" garde le volume des séances placées. Un bloc sans "temps" (enregistré avant D-59) garde
 // l'ancien calcul automatique (logique/blocs.js) tant qu'il n'est pas modifié. Fonctions pures.
 
+import { zoneEtape } from './allures.js';
 import { surchargerSeance, surchargerEtape, volumeSeance_s, volumeSemaine_s } from './plan.js';
 
 // Ordre d'affichage des sports ; les trois du triathlon sont toujours proposés, les autres seulement s'ils servent.
@@ -45,7 +46,7 @@ export function ciblesSemaine(bloc, parSport, j) {
 
 // --- Adapter les séances de la semaine au temps voulu ---
 
-const facile = (e) => Boolean(e) && (e.zone ?? 1) <= 2;
+const facile = (e, seuil_ms) => Boolean(e) && (zoneEtape(e, seuil_ms) ?? (e.allure_s ? 5 : 1)) <= 2; // F-169 : allure sans seuil connu, jamais allongée
 
 // Étapes continues d'une séance ; une séance simple est sa propre étape.
 function etapesContinues(seance) {
@@ -54,8 +55,8 @@ function etapesContinues(seance) {
 }
 
 // Étapes qui s'allongent en mode VOLUME : le corps de séance en endurance ; à défaut l'échauffement et le retour au calme.
-function etapesEndurance(seances) {
-  const toutes = seances.flatMap(etapesContinues).filter((b) => facile(b.etape));
+function etapesEndurance(seances, seuil_ms) {
+  const toutes = seances.flatMap(etapesContinues).filter((b) => facile(b.etape, seuil_ms));
   const corps = toutes.filter((b) => b.type === 'CONTINU');
   return (corps.length ? corps : toutes).map((b) => b.etape);
 }
@@ -68,8 +69,8 @@ function ajusterSport(seances, cible_s, progression, allures) {
   let resultat = seances.map((s) => structuredClone(s));
   if (!volume || Math.abs(cible_s - volume) < 60) return resultat;
   const sport = seances[0].sport;
-  const volumeEtape = (e) => volumeSeance_s({ sport, duree_s: e.duree_s, distance_m: e.distance_m }, allures);
-  let etapes = progression === 'VOLUME' && cible_s > volume ? etapesEndurance(resultat).filter((e) => volumeEtape(e) > 0) : [];
+  const volumeEtape = (e) => volumeSeance_s({ sport, duree_s: e.duree_s, distance_m: e.distance_m, allure_s: e.allure_s }, allures);
+  let etapes = progression === 'VOLUME' && cible_s > volume ? etapesEndurance(resultat, allures[sport]).filter((e) => volumeEtape(e) > 0) : [];
   if (etapes.length) {
     const endurance = etapes.reduce((t, e) => t + volumeEtape(e), 0);
     const k = (endurance + cible_s - volume) / endurance;

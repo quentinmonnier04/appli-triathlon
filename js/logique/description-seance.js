@@ -4,7 +4,8 @@
 // Méthode : le texte est normalisé, les intensités (watts, %, allures, bpm, zones) deviennent des marques "@z4", "@w250"...
 // pour ne pas être prises pour des durées, puis le texte est coupé en morceaux lus un par un.
 
-import { cibleParDefaut, dureeTexte, validerSeance } from './seance.js';
+import { cibleParDefaut, dureeLisible, validerSeance } from './seance.js';
+import { allureValide } from './allures.js';
 import { barresSeance } from './graphique-seance.js';
 
 const BLOCS_MAX_SEANCE = 40;
@@ -142,33 +143,35 @@ function lireIntensite(t, { sport, reglages: r }) {
   const v = Object.fromEntries([...t.matchAll(/@([a-z])(\d+)/g)].reverse().map((m) => [m[1], Number(m[2])]));
   const bornes = (zones, defaut) => (zones?.length >= 4 ? zones : defaut);
   let manque = null;
+  // F-169 : une allure au km reste l'allure exacte de l'étape ; la zone ne sert plus qu'au graphique.
+  const exacte = sport === 'CAP' && v.k && allureValide(v.k) ? { allure_s: v.k } : {};
   const cible = 'w' in v || 'f' in v || 'p' in v ? 'POWER' : 'k' in v || 'c' in v || 'l' in v || 'r' in v || 's' in v || 'v' in v ? 'PACE' : 'b' in v || 'h' in v ? 'HR' : null;
-  if ('z' in v) return { zone: v.z, cible, manque };
+  if ('z' in v) return { zone: v.z, cible, manque, ...exacte };
   if ('w' in v) {
-    if (r?.ftp_w > 0) return { zone: zoneSelon((v.w / r.ftp_w) * 100, bornes(r.zones_puissance, BORNES.f)), cible, manque };
+    if (r?.ftp_w > 0) return { zone: zoneSelon((v.w / r.ftp_w) * 100, bornes(r.zones_puissance, BORNES.f)), cible, manque, ...exacte };
     manque = 'FTP';
   }
-  if ('f' in v) return { zone: zoneSelon(v.f, bornes(r?.zones_puissance, BORNES.f)), cible, manque: null };
-  if ('p' in v) return { zone: zoneSelon(v.p, BORNES.p), cible, manque: null };
+  if ('f' in v) return { zone: zoneSelon(v.f, bornes(r?.zones_puissance, BORNES.f)), cible, manque: null, ...exacte };
+  if ('p' in v) return { zone: zoneSelon(v.p, BORNES.p), cible, manque: null, ...exacte };
   if ('k' in v || 'c' in v) {
     if (r?.allure_seuil_ms > 0) {
       const ms = 'k' in v ? 1000 / v.k : 100 / v.c;
-      return { zone: zoneSelon((ms / r.allure_seuil_ms) * 100, bornes(r.zones_allure, BORNES.s)), cible, manque: null };
+      return { zone: zoneSelon((ms / r.allure_seuil_ms) * 100, bornes(r.zones_allure, BORNES.s)), cible, manque: null, ...exacte };
     }
     manque = sport === 'NATATION' ? 'CSS' : 'allure seuil';
   }
-  if ('l' in v) return { zone: v.l <= 5 ? 4 : 3, cible, manque: null };
-  if ('r' in v) return { zone: v.r <= 5 ? 4 : 5, cible, manque: null };
-  if ('s' in v) return { zone: zoneSelon(v.s, bornes(r?.zones_allure, BORNES.s)), cible, manque: null };
-  if ('v' in v) return { zone: zoneSelon(v.v, BORNES.v), cible, manque: null };
+  if ('l' in v) return { zone: v.l <= 5 ? 4 : 3, cible, manque: null, ...exacte };
+  if ('r' in v) return { zone: v.r <= 5 ? 4 : 5, cible, manque: null, ...exacte };
+  if ('s' in v) return { zone: zoneSelon(v.s, bornes(r?.zones_allure, BORNES.s)), cible, manque: null, ...exacte };
+  if ('v' in v) return { zone: zoneSelon(v.v, BORNES.v), cible, manque: null, ...exacte };
   const mot = MOTS.find(([, motif]) => motif.test(t));
-  if (mot) return { zone: mot[0], cible, manque };
-  if ('h' in v) return { zone: zoneSelon(v.h, BORNES.h), cible, manque };
+  if (mot) return { zone: mot[0], cible, manque, ...exacte };
+  if ('h' in v) return { zone: zoneSelon(v.h, BORNES.h), cible, manque, ...exacte };
   if ('b' in v) {
-    if (r?.zones_fc?.length >= 4) return { zone: zoneSelon(v.b, r.zones_fc), cible, manque };
+    if (r?.zones_fc?.length >= 4) return { zone: zoneSelon(v.b, r.zones_fc), cible, manque, ...exacte };
     manque = 'zones de FC';
   }
-  return { zone: null, cible, manque };
+  return { zone: null, cible, manque, ...exacte };
 }
 
 // --- Découpage et lecture des morceaux ---
@@ -377,6 +380,7 @@ function assembler(texte, contexte, dureeConnue) {
     suppositions.add(`Intensité non précisée : zone ${zone} choisie d'après la durée de l'effort.`);
     return zone;
   };
+  const precise = (i) => (i.allure_s ? { allure_s: i.allure_s } : {}); // F-169
   const recupParDefaut = (e, zone) => {
     if (natation) return zone >= 3 || dureeEtape(e) <= 90 ? 20 : 30;
     const d = dureeEtape(e);
@@ -391,19 +395,20 @@ function assembler(texte, contexte, dureeConnue) {
       const i = intensite(etapes[0].texte);
       const repos = recup?.e ?? { duree_s: natation ? 20 : 60 };
       if (!recup?.e) suppositions.add(`Récupération non précisée : ${dureeLisible(repos.duree_s)}.`);
-      return etapes.flatMap((x, k) => [...(k ? [continu(repos, natation && repos.duree_s ? null : 1)] : []), continu(x.e, zoneEffort(i, x.e), i.cible ?? cibleSeance)]);
+      return etapes.flatMap((x, k) => [...(k ? [continu(repos, natation && repos.duree_s ? null : 1)] : []), continu({ ...x.e, ...precise(i) }, zoneEffort(i, x.e), i.cible ?? cibleSeance)]);
     }
     const lues = etapes.map((x, k) => {
       const i = intensite(x.texte);
-      return { ...x.e, zone: k ? i.zone ?? 1 : zoneEffort(i, x.e), cible: i.cible };
+      return { ...x.e, zone: k ? i.zone ?? 1 : zoneEffort(i, x.e), ...precise(i), cible: i.cible };
     });
     const cible = lues.find((x) => x.cible)?.cible ?? cibleSeance;
     const propre = ({ cible: _, ...e }) => e;
     if (devine) suppositions.add(`Sans unité, j'ai lu ${devine.distance_m ? `${devine.distance_m} m` : dureeLisible(devine.duree_s)} par répétition.`);
     let tour;
     if (lues.length === 1) {
-      let r = recup?.e ? { ...recup.e, zone: intensite(recup.texte).zone } : null;
-      if (r) r = natation && r.duree_s ? etapeRecup(recup.e) : { ...recup.e, zone: Math.min(r.zone ?? 1, 2) };
+      const lue = recup?.e ? intensite(recup.texte) : null;
+      let r = lue && { ...recup.e, zone: lue.zone, ...precise(lue) };
+      if (r) r = natation && r.duree_s ? etapeRecup(recup.e) : { ...r, zone: Math.min(r.zone ?? 1, 2) };
       else if (n > 1) {
         const s = recupParDefaut(lues[0], lues[0].zone);
         r = etapeRecup({ duree_s: s });
@@ -476,12 +481,12 @@ function assembler(texte, contexte, dureeConnue) {
       const type = x.role ?? (doux && !blocs.length && (premiereSerie > k || items.length > 1) ? 'ECHAUFFEMENT' : doux && dernier && blocs.length ? 'RETOUR_CALME' : 'CONTINU');
       // Un échauffement ou un retour au calme reste facile, même si le texte y cite un effort bref.
       const zone = type === 'RETOUR_CALME' ? Math.min(i.zone ?? 1, 2) : type === 'ECHAUFFEMENT' ? Math.min(i.zone ?? 2, 2) : doux ? i.zone ?? 2 : zoneEffort(i, x.e);
-      blocs.push({ type, cible: i.cible ?? cibleSeance, etape: { ...x.e, zone } });
+      blocs.push({ type, cible: i.cible ?? cibleSeance, etape: { ...x.e, zone, ...precise(i) } });
     } else if (x.role === 'ECHAUFFEMENT') echauffementVide = true;
     else if (x.role === 'RETOUR_CALME') retourVide = true;
     else if (x.base || lireIntensite(x.texte, contexte).zone) base ??= Math.min(lireIntensite(x.texte, contexte).zone ?? 2, 2);
   }
-  if (finale) blocs.push(continu(finale.e, zoneEffort(intensite(finale.texte), finale.e)));
+  if (finale) { const i = intensite(finale.texte); blocs.push(continu({ ...finale.e, ...precise(i) }, zoneEffort(i, finale.e))); }
   if (!blocs.length) return null;
 
   // Ce que le texte annonce sans durée, et le temps qui reste jusqu'à la durée totale.
@@ -558,33 +563,4 @@ function lireItems(texte, sport) {
   }
   // Un échauffement annoncé sans durée avant une étape plus longue garde sa place ; le texte sans rapport est ignoré.
   return items;
-}
-
-// --- Affichage ---
-
-// 90 -> "1 min 30", 5400 -> "1 h 30".
-export function dureeLisible(s) {
-  const brut = dureeTexte(s).match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
-  const [h, m, sec] = [brut[1], brut[2], brut[3]];
-  if (h) return `${h} h${m ? ` ${m.padStart(2, '0')}` : ''}`;
-  if (m) return `${m} min${sec ? ` ${sec.padStart(2, '0')}` : ''}`;
-  return `${sec ?? 0} s`;
-}
-
-const etapeLisible = (e, sport) => {
-  const quantite = !e.distance_m ? dureeLisible(e.duree_s) : sport !== 'NATATION' && e.distance_m >= 1000
-    ? `${String(e.distance_m / 1000).replace('.', ',')} km` : `${e.distance_m} m`;
-  return `${quantite}${e.zone ? ` en Z${e.zone}` : ''}`;
-};
-const NOMS = { ECHAUFFEMENT: 'Échauffement', RETOUR_CALME: 'Retour au calme' };
-
-// Blocs -> lignes à lire : [{ nom, detail }].
-export function resumeEtapes(blocs, sport) {
-  return blocs.map((b) => {
-    if (b.type === 'REPETITIONS') {
-      return { nom: `${b.repetitions} fois`, detail: `${etapeLisible(b.effort, sport)}${b.recup ? `, puis ${etapeLisible(b.recup, sport)}${b.recup.zone > 1 ? '' : ' de récupération'}` : ''}` };
-    }
-    const repos = b.type === 'CONTINU' && (!b.etape.zone || b.etape.zone === 1);
-    return { nom: NOMS[b.type] ?? (repos ? 'Récupération' : 'Effort continu'), detail: etapeLisible(b.etape, sport) };
-  });
 }

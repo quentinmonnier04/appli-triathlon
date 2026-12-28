@@ -69,6 +69,7 @@ const FICHIERS = [
   './js/logique/ics.js',
   './js/logique/lien-calendrier.js',
   './js/logique/seance.js',
+  './js/logique/allures.js',
   './js/logique/description-seance.js',
   './js/logique/renforcement.js',
   './js/logique/seance-faite.js',
