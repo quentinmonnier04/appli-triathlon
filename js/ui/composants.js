@@ -72,13 +72,15 @@ export function stat(etiquette, valeur) {
 // Sport dans la bande de l'Agenda (F-33, D-66) : icône entourée d'un anneau (part du temps total), kilomètres et nom ;
 // un sport sans distance (renfo) garde sa durée (D-67).
 // l : ligne de totauxParSport. L'anneau utilise des attributs SVG (pas de style en ligne, CSP).
-export function anneauSport(l) {
+// prevu : anneau en 20 tirets, pour distinguer le prévu du réalisé (F-32, D-81) ; un tiret coloré par tranche de 5 % du temps.
+export function anneauSport(l, { prevu = false } = {}) {
   const libelle = echapperHtml(sport(l.sport).libelle);
   const duree = formaterDureeLongue(l.duree_s);
   const km = formaterKmCourt(l.distance_m);
-  const arc = l.pct > 0 ? `<circle class="anneau-part" cx="22" cy="22" r="19.5" pathLength="100" stroke-dasharray="${l.pct} ${100 - l.pct}" transform="rotate(-90 22 22)"/>` : '';
+  const tirets = prevu ? `${'3 2 '.repeat(Math.max(1, Math.round(l.pct / 5)))}0 100` : `${l.pct} ${100 - l.pct}`;
+  const arc = l.pct > 0 ? `<circle class="anneau-part" cx="22" cy="22" r="19.5" pathLength="100" stroke-dasharray="${tirets}" transform="rotate(-90 22 22)"/>` : '';
   return `<li class="anneau-sport sport-${l.sport}" aria-label="${libelle} : ${km ? `${km}, ` : ''}${duree}, ${l.pct} % du temps">
-    <span class="anneau" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="anneau-fond" cx="22" cy="22" r="19.5"/>${arc}</svg>${iconeSport(l.sport)}</span>
+    <span class="anneau${prevu ? ' anneau-prevu' : ''}" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="anneau-fond" cx="22" cy="22" r="19.5" pathLength="100"${prevu ? ' stroke-dasharray="3 2" transform="rotate(-90 22 22)"' : ''}/>${arc}</svg>${iconeSport(l.sport)}</span>
     <strong>${km ?? duree}</strong><span class="doux">${libelle}</span></li>`;
 }
 

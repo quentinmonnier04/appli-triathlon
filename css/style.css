@@ -653,6 +653,7 @@ a.aujourdhui:active { transform: scale(0.99); }
 .anneau .icone { width: 20px; height: 20px; }
 .anneau-fond { stroke: var(--carte-2); }
 .anneau-part { stroke: var(--couleur-sport); stroke-linecap: round; }
+.anneau-prevu .anneau-part { stroke-linecap: butt; }
 
 /* Grille du mois (F-30) : cases d'au moins 44 px (ENF-17) */
 .grille-agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin: 4px 0 8px; }

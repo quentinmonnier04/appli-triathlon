@@ -49,7 +49,7 @@ function blocTotauxPrevus(prevues, vitesses) {
     ${stat('Distance', formaterKm(t.distance_m))}
     ${stat('Séances', String(t.nombre))}
   </div>
-  <ul class="totaux-sports" aria-label="Prévu par sport">${totauxParSport(seances).map(anneauSport).join('')}</ul>
+  <ul class="totaux-sports" aria-label="Prévu par sport">${totauxParSport(seances).map((l) => anneauSport(l, { prevu: true })).join('')}</ul>
   ${estimee ? '<p class="doux petit-texte">Km estimés avec ta vitesse moyenne quand la séance est en durée.</p>' : ''}</div>`;
 }
 
