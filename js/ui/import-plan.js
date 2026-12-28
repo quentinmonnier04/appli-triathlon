@@ -4,7 +4,7 @@
 
 import { lireObjectif, enregistrerObjectif } from '../api/objectif.js';
 import { lirePreparation, importerPreparation } from '../api/preparation.js';
-import { lireAlluresSeuil } from '../api/profil.js';
+import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
 import { lirePlanClaude, apercuImport, consigneClaude, TEXTE_MAX } from '../logique/import-plan.js';
 import { REGLAGES_PAR_DEFAUT, dureeOccupee_s, alluresCompletes, estSansCourse, reglagesPourObjectif } from '../logique/plan.js';
 import { placerSurCreneauxLibres } from '../logique/repartition.js';
@@ -13,7 +13,7 @@ import { formaterTemps } from '../logique/progression.js';
 import { jourISO } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDate } from '../logique/format.js';
-import { message, messageErreurApi, squelette, boutonIcone, groupeChoix, brancherChoix, pastilleSport, surveillerReseau, graphiqueSeance } from './composants.js';
+import { message, messageErreurApi, squelette, boutonIcone, groupeChoix, brancherChoix, pastilleSport, surveillerReseau, graphiqueSeance, chargerLectureDescription } from './composants.js';
 import { monterRepartition, disponibilitesAJour } from './repartition.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -76,8 +76,10 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
   let preparation;
   let allures;
   let disponibilites;
+  let reglagesSports;
+  let lecture;
   try {
-    [objectif, preparation, allures, disponibilites] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), disponibilitesAJour()]);
+    [objectif, preparation, allures, disponibilites, reglagesSports, lecture] = await Promise.all([lireObjectif(), lirePreparation(), lireAlluresSeuil(), disponibilitesAJour(), lireReglagesSports(), chargerLectureDescription()]);
   } catch (e) {
     if (!zone.isConnected) return;
     zone.innerHTML = `${messageErreurApi(e)}<div class="pile"><button type="button" class="bouton" id="reessayer">Réessayer</button></div>`;
@@ -130,7 +132,8 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
 
   function lire() {
     $('#zone-apercu').innerHTML = '';
-    const { plan, erreurs } = lirePlanClaude($('#texte-plan').value, aujourdhui);
+    const { plan, erreurs, lues } = lirePlanClaude($('#texte-plan').value, aujourdhui,
+      lecture && ((texte, s) => lecture.blocsDepuisDescription(texte, { ...s, reglages: reglagesSports[s.sport] })));
     if (!plan) {
       const suite = erreurs.length > 6 ? [...erreurs.slice(0, 6), `et ${erreurs.length - 6} autres points.`] : erreurs;
       $('#resultat-lecture').innerHTML = `${suite.map((t) => message('erreur', t)).join('')}
@@ -143,7 +146,8 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
       });
       return;
     }
-    $('#resultat-lecture').innerHTML = '';
+    // F-168 : séances dont les étapes viennent de la description.
+    $('#resultat-lecture').innerHTML = lues.length ? message('info', `Étapes créées d'après la description pour ${pluriel(lues.length, 'séance')} : ${lues.slice(0, 5).join(', ')}${lues.length > 5 ? '...' : ''}. Tu peux les corriger dans Mes séances.`) : '';
     montrer(plan);
   }
 

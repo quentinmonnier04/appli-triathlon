@@ -173,7 +173,7 @@ function lireExercices(s) {
   return { blocs };
 }
 
-function lireSeance(s, i, erreurs) {
+function lireSeance(s, i, erreurs, lireDescription) {
   const titre = texteCourt(s?.titre, 80);
   const nom = titre ? `Séance "${titre}"` : `Séance ${i + 1}`;
   const code = lireSport(s?.sport);
@@ -196,6 +196,9 @@ function lireSeance(s, i, erreurs) {
     return { ...base, blocs, description: description || null };
   }
   const q = lireQuantite(s);
+  // F-168 : des intervalles décrits en toutes lettres deviennent des étapes ; le texte reste dans les consignes.
+  const lu = lireDescription?.(description, { sport: code, titre: base.titre, duree_s: q?.duree_s });
+  if (lu) return { ...base, blocs: lu.blocs, description: description || null, etapes_lues: true };
   if (!q) erreurs.push(`${nom} : indique une durée, une distance ou des étapes.`);
   return { ...base, ...(q ?? {}), description: description || null };
 }
@@ -264,7 +267,9 @@ function lireObjectif(o, aujourdhui, erreurs) {
 
 // Texte collé -> { plan, erreurs }. plan = { objectif | null, affutage | null, seances, blocs } ; seanceId d'un emplacement
 // = rang de la séance dans la liste (remplacé par son identifiant à l'enregistrement). Une erreur empêche l'import.
-export function lirePlanClaude(texte, aujourdhui) {
+// lireDescription : lecture des étapes dans une description (F-168, logique/description-seance.js), facultative ; lues = titres
+// des séances concernées.
+export function lirePlanClaude(texte, aujourdhui, lireDescription = null) {
   const { objet, erreur } = extraireJson(texte);
   if (erreur) return { plan: null, erreurs: [erreur] };
   const erreurs = [];
@@ -276,7 +281,7 @@ export function lirePlanClaude(texte, aujourdhui) {
   if (brutsBlocs.length > BLOCS_MAX) erreurs.push(`Trop de blocs (${BLOCS_MAX} au plus).`);
   if (erreurs.length) return { plan: null, erreurs };
 
-  const seances = brutes.map((s, i) => lireSeance(s, i, erreurs));
+  const seances = brutes.map((s, i) => lireSeance(s, i, erreurs, lireDescription));
   const refs = seances.filter(Boolean).map((s) => s.ref);
   const doubles = [...new Set(refs.filter((r, i) => refs.indexOf(r) !== i))];
   if (doubles.length) erreurs.push(`Deux séances portent le même id : ${doubles.join(', ')}.`);
@@ -290,7 +295,7 @@ export function lirePlanClaude(texte, aujourdhui) {
   if (estSansCourse(objectif)) affutage = null; // F-164 : pas d'affûtage, celui qui est enregistré reste pour une autre fois
   if (!erreurs.length) erreurs.push(...Object.values(validerBlocs(blocs)));
   if (erreurs.length) return { plan: null, erreurs: [...new Set(erreurs)] };
-  return { plan: { objectif, affutage, seances: seances.map(({ ref, ...s }) => s), blocs }, erreurs };
+  return { plan: { objectif, affutage, seances: seances.map(({ ref, etapes_lues, ...s }) => s), blocs }, erreurs, lues: seances.filter((s) => s.etapes_lues).map((s) => s.titre) };
 }
 
 // --- Aperçu avant l'import ---
@@ -395,7 +400,7 @@ Règles :
 - "seances" est la liste des séances différentes, chacune avec un "id" unique. "blocs" les place dans la semaine par leur "id". ${SEANCES_MAX} séances et ${BLOCS_MAX} blocs au plus.
 - "sport" : ${SPORTS_IMPORT.join(', ')}. CAP = course à pied, RENFO = renforcement ou musculation. Un enchaînement vélo puis course = deux séances le même jour.
 - "type" (facultatif), selon le sport : ${types}.
-- "etapes" : ECHAUFFEMENT, CONTINU, REPETITIONS ou RETOUR_CALME, dans l'ordre. Chaque étape a "duree_min", "duree_s" ou "distance_m" (une seule), et une "zone" de 1 (très facile) à 5 (très dur).
+- "etapes" : ECHAUFFEMENT, CONTINU, REPETITIONS ou RETOUR_CALME, dans l'ordre, obligatoires dès qu'une séance contient des intervalles. Chaque étape a "duree_min", "duree_s" ou "distance_m" (une seule), et une "zone" de 1 (très facile) à 5 (très dur).
 - RENFO : "etapes" contient des blocs EXERCICES. Chaque exercice a "nom", "series" (1 à 20) et soit "repetitions" (1 à 200), soit "duree_s" (1 à 3600), jamais les deux. Facultatifs : "charge_kg", "repos_s" (entre les séries), "par_cote": true. Pour un circuit, mets "tours" et "repos_tours_s" sur le bloc. N'invente pas de charge : demande-la-moi ou ne la mets pas.
 - "cible" : FC, ALLURE ou PUISSANCE, pour toute la séance ou étape par étape.
 - "description" (facultatif, tous les sports) : les consignes que les étapes ne disent pas (watts, allure précise, matériel, éducatifs, nutrition).

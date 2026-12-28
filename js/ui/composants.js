@@ -208,6 +208,12 @@ export function graphiqueSeance(seance, allures = {}, { compact = false } = {}) 
     ${rectangles.map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.largeur}" height="${r.hauteur}" class="${r.classe}"></rect>`).join('')}</svg>`;
 }
 
+// F-168 : lecture des étapes dans une description, chargée à part : ses expressions régulières (lookbehind) demandent
+// Safari 16.4 ; sur un appareil plus ancien, null et le reste de l'appli marche normalement.
+export function chargerLectureDescription() {
+  return import('../logique/description-seance.js').catch(() => null);
+}
+
 // --- Mode lecture et modification des formulaires (D-27) ---
 // Après un enregistrement, un formulaire passe en lecture : champs figés, boutons masqués, un petit crayon seul.
 // Le crayon ouvre la modification : Enregistrer les modifications (actif seulement après un changement et en ligne),

@@ -77,6 +77,19 @@ export async function lireReglagesSport(code) {
   return reglages.find((r) => r.sport === code) ?? null;
 }
 
+// Réglages de tous les sports, par code ({} si le profil est inconnu et le réseau absent) : zones des étapes lues dans une
+// description (F-168).
+export async function lireReglagesSports() {
+  const profil = await lireProfilEnCache().catch(() => null);
+  let reglages = profil?.reglages;
+  if (!reglages) {
+    try {
+      reglages = reglagesTries(((await requeteAuthentifiee('/athlete/0/sport-settings')) ?? []).map(convertirReglagesSport));
+    } catch { return {}; }
+  }
+  return Object.fromEntries(reglages.map((r) => [r.sport, r]));
+}
+
 // F-124 : enregistre des seuils ou des zones modifiés dans l'appli. Les réglages complets du sport sont relus puis
 // renvoyés avec les seuls champs modifiés (PUT /api/v1/athlete/{id}/sport-settings/{id}, corps SportSettings), pour ne
 // rien effacer d'autre. Le profil en cache est vidé (rechargé ensuite).

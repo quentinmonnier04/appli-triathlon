@@ -33,10 +33,10 @@ import { MESSAGES } from '../logique/messages.js';
 import { echapperHtml, formaterDureeLongue, formaterDistance } from '../logique/format.js';
 import {
   message, messageErreurApi, squelette, graphiqueSeance, boutonIcone, boutonCrayon, boutonAnnuler, brancherEdition, listeExercices,
-  groupeChoix, brancherChoix,
+  groupeChoix, brancherChoix, chargerLectureDescription,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
-import { lireAlluresSeuil } from '../api/profil.js';
+import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
 import { typesProposes, libelleType } from '../logique/types-seance.js';
 import { JOURS } from './blocs.js';
 import { idAthleteValide } from '../logique/coach.js';
@@ -280,6 +280,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
             <button type="button" class="bouton principal" id="valider-deplacement">Déplacer</button></div>
           <a class="bouton action-edition" href="#/seance/nouvelle?depuis=${encodeURIComponent(id)}${athleteId ? `&athlete=${encodeURIComponent(athleteId)}` : ''}">Dupliquer</a>
           <button type="button" class="bouton danger action-edition" id="supprimer">Supprimer</button>` : ''}
+        ${id ? '<button type="button" class="bouton principal seulement-lecture" id="enregistrer-etapes" hidden>Enregistrer ce plan structuré</button>' : ''}
         ${id ? boutonAnnuler() : ''}
       </div>
     </form>`;
@@ -304,7 +305,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const enLigne = navigator.onLine;
     $('#hors-ligne').innerHTML = enLigne ? '' : message('info', MESSAGES['M-04']);
     // Le bouton Enregistrer est géré par le mode lecture et modification (brancherEdition, D-27).
-    form.querySelectorAll('#deplacer, #valider-deplacement, #supprimer').forEach((b) => { b.disabled = !enLigne; });
+    form.querySelectorAll('#deplacer, #enregistrer-etapes, #valider-deplacement, #supprimer').forEach((b) => { b.disabled = !enLigne; });
   }
   window.addEventListener('online', majReseau);
   window.addEventListener('offline', majReseau);
@@ -432,8 +433,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
             <input id="distance" inputmode="decimal" value="${etat.distance_m ? (etat.sport === 'NATATION' ? etat.distance_m : String(etat.distance_m / 1000).replace('.', ',')) : ''}"></div>
         </div>
         <div class="champ"><label for="description">${faite ? 'Commentaire (facultatif)' : 'Description'}</label><textarea id="description" rows="5" placeholder="Contenu de la séance">${echapperHtml(etat.description)}</textarea>
-          ${faite ? '' : '<div class="aide">Un texte en lignes du type "- 10m Z2" part aussi structuré sur la montre.</div>'}</div>
-      </div>`;
+          ${faite ? '' : '<div class="aide">Décris tes intervalles, par exemple "15 min échauffement, 5 x 3 min à 250 W, récup 2 min" : l\'appli crée les étapes.</div>'}</div>
+      </div><div id="zone-etapes" aria-live="polite"></div>`;
+      majEtapesLues();
       return;
     }
     if (estSeanceExercices(etat)) { // F-160, F-161 : en lecture, seule la liste des exercices reste affichée
@@ -455,6 +457,36 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         <pre class="apercu" id="apercu"></pre><p class="doux" id="duree-estimee"></p></div>`;
     majApercu();
   }
+
+  // F-168 : étapes lues dans la description d'une séance simple, montrées pendant la saisie et enregistrées avec elle,
+  // sauf si l'utilisateur garde le texte simple. Les seuils d'un athlète que je coache ne sont pas connus ici.
+  let reglagesSports = {};
+  let lecture = null; // logique/description-seance.js
+  const dejaPassee = Boolean(id) && !modeType && etat.date < aujourdhui;
+  let texteSimple = false;
+  let etapesLues = null;
+  function majEtapesLues() {
+    const zone = $('#zone-etapes');
+    etapesLues = !zone || !lecture || structuree || faite || dejaPassee ? null
+      : lecture.blocsDepuisDescription(etat.description, { sport: etat.sport, titre: $('#titre').value, duree_s: etat.duree_s > 0 ? etat.duree_s : null, reglages: reglagesSports[etat.sport] });
+    if ($('#enregistrer-etapes')) $('#enregistrer-etapes').hidden = !etapesLues;
+    if (!zone) return;
+    if (!etapesLues) { zone.innerHTML = ''; return; }
+    if (texteSimple) {
+      zone.innerHTML = `<div class="carte seulement-edition"><p class="doux">La séance sera enregistrée en texte simple, sans étapes sur la montre.</p>
+        <button type="button" class="lien-action" data-etapes="oui">Créer le plan structuré</button></div>`;
+      return;
+    }
+    zone.innerHTML = `<div class="carte"><div class="etiquette-carte">Plan structuré</div>
+      ${graphiqueSeance({ sport: etat.sport, blocs: etapesLues.blocs }, allures)}
+      <ol class="etapes-lues">${lecture.resumeEtapes(etapesLues.blocs, etat.sport).map((l) => `<li><strong>${echapperHtml(l.nom)}</strong><span>${echapperHtml(l.detail)}</span></li>`).join('')}</ol>
+      ${etapesLues.suppositions.length ? `<p class="doux">À vérifier :</p><ul class="etapes-suppositions">${etapesLues.suppositions.map((t) => `<li>${echapperHtml(t)}</li>`).join('')}</ul>` : ''}
+      <p class="doux seulement-edition">Ces étapes seront enregistrées avec la séance. Ta description reste dans les consignes.</p>
+      <div class="pile seulement-edition"><button type="button" class="bouton" data-etapes="modifier">Modifier les étapes</button>
+        <button type="button" class="lien-action" data-etapes="non">Garder le texte simple</button></div></div>`;
+  }
+  chargerLectureDescription().then((m) => { if (form.isConnected) { lecture = m; majEtapesLues(); } });
+  if (!athleteId) lireReglagesSports().then((r) => { if (form.isConnected) { reglagesSports = r; majEtapesLues(); } });
 
   // F-137 : consignes libres d'une séance structurée ; une séance d'exercices déjà faite a son commentaire à la place.
   const champConsignes = () => (faite ? '' : `<div class="carte"><div class="champ"><label for="description">Consignes (facultatif)</label>
@@ -532,6 +564,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     if (ev.target.id === 'type-seance') majChoixType();
     if (['commentaire', 'duree-reelle', 'description'].includes(ev.target.id)) lireChampsSimples(); // gardés quand l'écran se redessine
     if (ev.target.id === 'description' && structuree) majApercu();
+    if (['description', 'titre', 'duree'].includes(ev.target.id) && !structuree) { lireChampsSimples(); majEtapesLues(); } // F-168
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });
   form.addEventListener('change', (ev) => {
@@ -565,9 +598,14 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       if (cibleParDefaut(ancien) !== cibleParDefaut(etat.sport)) etat.blocs.forEach((bl) => { if (bl.cible === cibleParDefaut(ancien)) bl.cible = cibleParDefaut(etat.sport); });
       if (etat.sport === 'REPOS' && !etat.titre) { etat.titre = 'Repos'; $('#titre').value = 'Repos'; }
       rendreContenu();
+    } else if (d.etapes) { // F-168
+      lireChampsSimples();
+      texteSimple = d.etapes === 'non';
+      if (d.etapes === 'modifier' && etapesLues) { etat.blocs = etapesLues.blocs; structuree = true; rendreContenu(); } else majEtapesLues();
     } else if (d.structure) {
       lireChampsSimples();
       structuree = d.structure === 'oui';
+      if (structuree && !etat.blocs.length && etapesLues) etat.blocs = etapesLues.blocs; // F-168
       if (structuree && !etat.blocs.length) etat.blocs = modeleDepart();
       rendreContenu();
     } else if (d.ajouter) {
@@ -666,7 +704,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     lireChampsSimples();
-    const seance = { ...etat, blocs: structuree && etat.sport !== 'REPOS' ? blocsPropres(etat.blocs) : [] };
+    majEtapesLues(); // F-168 : d'après le texte exactement enregistré
+    const lues = etapesLues && !texteSimple ? etapesLues.blocs : [];
+    const seance = { ...etat, blocs: structuree && etat.sport !== 'REPOS' ? blocsPropres(etat.blocs) : lues };
     if (faite && !seance.titre) seance.titre = sport(seance.sport).libelle;
     const erreurs = { ...validerSeance(seance), ...(faite ? validerSeanceFaite(seance, jourISO()) : {}) };
     if (modeType) delete erreurs.date; // une séance type a un jour, pas de date
@@ -794,6 +834,11 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         ${a.modifiable ? `<div class="pile"><a class="bouton principal" href="#/seance/nouvelle?activite=${encodeURIComponent(a.id)}">Modifier ce que j'ai fait</a></div>` : ''}`;
     }).catch(() => {});
   }
+
+  $('#enregistrer-etapes')?.addEventListener('click', () => {
+    $('#resultat').innerHTML = message('info', 'Enregistrement...'); // ENF-10
+    form.requestSubmit();
+  }); // F-168 : séance déjà enregistrée en texte
 
   if (id && modeType) {
     // F-88, D-27 : supprimer une séance de Mes séances ; si des blocs l'utilisent, elle y reste (et dans le plan).
