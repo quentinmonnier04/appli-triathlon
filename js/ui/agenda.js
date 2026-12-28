@@ -1,15 +1,16 @@
 // Écran E-04 "Agenda" : vues mois (F-30), semaine (F-31) et 30 jours (F-35), prévu en contour et réalisé
 // en plein (F-32), totaux de la période (F-33), détail d'un jour (F-34). Cache d'abord (5.5, ENF-06, ENF-11).
 
-import { lirePeriodeEnCache, rafraichirPeriode } from '../api/agenda.js';
+import { lirePeriodeEnCache, rafraichirPeriode, lireVitessesEnCache, rafraichirVitesses } from '../api/agenda.js';
 import { VUES, periodeAgenda, deplacerPeriode, libellePeriode, elementsParJour, joursAffiches } from '../logique/agenda.js';
 import { totauxPeriode } from '../logique/totaux.js';
 import { totauxParSport } from '../logique/profil.js';
+import { volumePrevu } from '../logique/volume-prevu.js';
 import { estPerime } from '../logique/activites.js';
 import { grilleMois, jourISO } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import {
-  echapperHtml, formaterDateHeure, formaterDistance, formaterDureeLongue, formaterEntier,
+  echapperHtml, formaterDateHeure, formaterDistance, formaterDureeLongue, formaterEntier, formaterKm,
 } from '../logique/format.js';
 import {
   bandeauHorsLigne, carteActivite, carteSeancePrevue, messageErreurApi, squelette, stat, boutonIcone, anneauSport,
@@ -36,6 +37,20 @@ function blocTotaux(activites) {
     ${stat('Activités', String(t.nombre))}
   </div>
   ${parSport.length ? `<ul class="totaux-sports" aria-label="Par sport">${parSport.map(anneauSport).join('')}</ul>` : ''}</div>`;
+}
+
+// F-33, D-79 : période à venir, même récap calculé sur les séances prévues.
+function blocTotauxPrevus(prevues, vitesses) {
+  const { seances, estimee } = volumePrevu(prevues, vitesses);
+  if (!seances.length) return '';
+  const t = totauxPeriode(seances);
+  return `<div class="carte"><div class="etiquette-carte">Prévu</div><div class="stats totaux-agenda totaux-prevus">
+    ${stat('Durée', formaterDureeLongue(t.duree_s))}
+    ${stat('Distance', formaterKm(t.distance_m))}
+    ${stat('Séances', String(t.nombre))}
+  </div>
+  <ul class="totaux-sports" aria-label="Prévu par sport">${totauxParSport(seances).map(anneauSport).join('')}</ul>
+  ${estimee ? '<p class="doux petit-texte">Km estimés avec ta vitesse moyenne quand la séance est en durée.</p>' : ''}</div>`;
 }
 
 // Prévu puis réalisé d'un jour (F-31, F-34) ; activités cliquables vers leur détail.
@@ -79,6 +94,7 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
   const vue = VUES.some((v) => v.code === params.vue) ? params.vue : 'mois';
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date ?? '') ? params.date : aujourdhui;
   const { debut, fin } = periodeAgenda(vue, date);
+  const aVenir = debut > aujourdhui; // le récap porte alors sur le prévu (D-79)
   const contientAujourdhui = aujourdhui >= debut && aujourdhui <= fin;
   // Mois : jour choisi = paramètre "jour" s'il est dans le mois, sinon aujourd'hui s'il y est.
   const jourDemande = /^\d{4}-\d{2}-\d{2}$/.test(params.jour ?? '') && params.jour >= debut && params.jour <= fin ? params.jour : null;
@@ -143,6 +159,8 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
   const finGlissement = () => { if (aRedessiner && conteneur.contains(contenu)) afficher(); };
   // F-152 : la semaine montre aussi les créneaux occupés ; allures pour la durée des séances en distance.
   let [disponibilites, allures] = vue === 'semaine' ? await Promise.all([lireDisponibilites(), lireAlluresSeuil().catch(() => ({}))]) : [null, {}];
+  const vitessesLues = aVenir ? await lireVitessesEnCache().catch(() => null) : null;
+  let vitesses = vitessesLues?.vitesses ?? {};
   if (!conteneur.contains(contenu)) return; // écran quitté entre-temps
 
   // F-34, D-28 : jour touché dans la grille du mois. Un jour occupé est déjà dans la liste sous la grille : on y
@@ -170,7 +188,7 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     if (aRedessiner) return; // F-167 : redessiné au relâchement
     const parJour = elementsParJour(donnees.activites, donnees.prevues);
     const { top: haut } = contenu.getBoundingClientRect();
-    $('#totaux').innerHTML = blocTotaux(donnees.activites);
+    $('#totaux').innerHTML = aVenir ? blocTotauxPrevus(donnees.prevues, vitesses) : blocTotaux(donnees.activites);
     contenu.innerHTML = vue === 'mois'
       ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
       : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;
@@ -231,6 +249,13 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
       if (!change || !conteneur.contains(contenu)) return;
       disponibilites = await lireDisponibilites();
       if (donnees) afficher();
+    }).catch(() => {});
+  }
+  // D-79 : vitesses moyennes relues en arrière-plan ; sans réseau, les dernières connues ou les valeurs par défaut.
+  if (aVenir && vitessesLues?.jour !== aujourdhui) {
+    rafraichirVitesses().then((v) => {
+      vitesses = v;
+      if (donnees && conteneur.contains(contenu)) afficher();
     }).catch(() => {});
   }
   donnees = await lirePeriodeEnCache(debut, fin);
