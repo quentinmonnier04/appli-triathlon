@@ -4,6 +4,8 @@
 import { lireCache, ecrireCache } from '../cache/stockage.js';
 import { chargerActivitesEntre } from './activites.js';
 import { chargerSeancesPrevues } from './evenements.js';
+import { ajouterJours, jourISO } from '../logique/dates.js';
+import { vitessesMoyennes } from '../logique/volume-prevu.js';
 
 const cle = (debut, fin) => `agenda:${debut}:${fin}`;
 
@@ -18,4 +20,16 @@ export async function rafraichirPeriode(debut, fin) {
   const [activites, prevues] = await Promise.all([chargerActivitesEntre(debut, fin), chargerSeancesPrevues(debut, fin)]);
   await ecrireCache(cle(debut, fin), { activites, prevues });
   return { activites, prevues, charge_le: (await lireCache(cle(debut, fin))).charge_le };
+}
+
+// Vitesses moyennes des 90 derniers jours, pour estimer les kilomètres des séances prévues en durée (F-33, D-79).
+// En cache : { jour, vitesses } ou null ; relues une fois par jour au plus (ENF-11).
+export async function lireVitessesEnCache() {
+  return (await lireCache('vitesses'))?.donnees ?? null;
+}
+export async function rafraichirVitesses() {
+  const jour = jourISO();
+  const vitesses = vitessesMoyennes(await chargerActivitesEntre(ajouterJours(jour, -90), jour));
+  await ecrireCache('vitesses', { jour, vitesses });
+  return vitesses;
 }

@@ -9,6 +9,7 @@
     {"nom": "Tous les sports, renforcement avec exercices", "etat": "faite"},
     {"nom": "Noter une séance déjà faite", "etat": "faite"},
     {"nom": "Récap par sport dans l'Agenda", "etat": "faite"},
+    {"nom": "Récap par sport des semaines à venir", "etat": "faite"},
     {"nom": "Périodes multiples et import de captures d'écran", "etat": "faite"},
     {"nom": "Indisponibilités choisies au doigt", "etat": "faite"},
     {"nom": "Plan importé selon mes disponibilités, répartition modifiable", "etat": "faite"},

@@ -33,6 +33,7 @@ const FICHIERS = [
   './js/api/objectif.js',
   './js/api/preparation.js',
   './js/logique/blocs.js',
+  './js/logique/volume-prevu.js',
   './js/logique/montee-charge.js',
   './js/logique/progression.js',
   './js/logique/objectifs-course.js',
