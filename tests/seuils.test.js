@@ -1,4 +1,5 @@
 // Seuils SV1 et SV2, zones, répartition et progression (lot LS : F-170 à F-175, D-83). Données inventées.
+import { ajouterJours } from '../js/logique/dates.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -6,7 +7,7 @@ import {
   estimerSeuils, testsUtiles,
 } from '../js/logique/seuils.js';
 import {
-  bornesCinqZones, lignesZones, tempsTroisZones, repartition, repartitionSemaines, evolutionSeuils, intensiteAFcEgale,
+  bornesCinqZones, lignesZones, tempsTroisZones, repartition, repartitionSemaines, evolutionSeuils, pointsEvolution, changementNet, intensiteAFcEgale,
   formaterIntensiteSport, plageIntensite,
 } from '../js/logique/intensites.js';
 import { entrainement, flux, hasard, PROFILS } from './reference/athlete-simule.js';
@@ -186,4 +187,28 @@ test('F-175 progression : seuils et allure à FC égale montent quand l\'athlèt
   const e = estimerSeuils(s, 'CAP', JOUR, 188);
   const egale = intensiteAFcEgale(s, 'CAP', e.relation, e.sv1.fc);
   assert.ok(egale.at(-1).x > egale[0].x * 1.04);
+});
+
+test('F-175, D-85 évolution : unité choisie, dates incomplètes écartées, changement net seulement hors des marges', () => {
+  const p = (date, x1, x2, m) => ({ date, sv1: { x: x1, marge_x: m, fc: 150, marge_fc: 6 }, sv2: { x: x2, marge_x: m, fc: 170, marge_fc: 6 } });
+  const evolution = [p('2025-01-01', 3, 3.6, 0.1), { date: '2025-02-01', sv1: { x: null, fc: 151, marge_fc: 6 }, sv2: { x: null, fc: 171, marge_fc: 6 } }, p('2026-01-01', 3.3, 4, 0.1)];
+  assert.deepEqual(pointsEvolution(evolution, 'x').map((q) => q.jour), ['2025-01-01', '2026-01-01']);
+  assert.equal(pointsEvolution(evolution, 'fc').length, 3);
+  assert.equal(changementNet(pointsEvolution(evolution, 'x')), true);
+  assert.equal(changementNet(pointsEvolution(evolution, 'fc')), false);
+  assert.equal(changementNet([]), false);
+});
+
+test('D-85 : lire tout l\'historique ne change pas l\'estimation du jour, et l\'évolution garde 40 points au plus', () => {
+  const recent = resumer(entrainement('CAP', JOUR).seances);
+  // Le même cycle d'entraînement répété pendant 8 ans ; FC max plus haute à l'époque.
+  const anciens = (fcHaute) => Array.from({ length: 30 }, (_, k) => recent.map((x) => ({
+    ...x, date: ajouterJours(x.date, -100 * (k + 1)), resume: { ...x.resume, fc_haute: fcHaute ?? x.resume.fc_haute },
+  }))).flat();
+  const plusUnAn = anciens(205).filter((x) => x.date <= ajouterJours(JOUR, -365));
+  assert.deepEqual(estimerSeuils([...recent, ...plusUnAn], 'CAP', JOUR, 188), estimerSeuils(recent, 'CAP', JOUR, 188));
+  const evolution = evolutionSeuils([...recent, ...anciens()], 'CAP', JOUR, 188);
+  assert.ok(evolution.length > 25 && evolution.length <= 40, String(evolution.length));
+  assert.equal(evolution.at(-1).date, JOUR);
+  assert.deepEqual(evolutionSeuils([], 'CAP', JOUR), []);
 });

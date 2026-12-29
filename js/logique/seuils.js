@@ -357,7 +357,8 @@ function mettreEnForme(r, p, indices, confiance) {
 // sv1 et sv2 à null si rien ne permet de les estimer.
 export function estimerSeuils(seances, sport, jour, fcMaxReglage = null) {
   const p = PARAMS[sport];
-  const passees = seances.filter((s) => s.sport === sport && s.resume && s.date <= jour);
+  // 12 mois avant ce jour au plus : la FC max baisse avec l'âge, et l'estimation du jour ne dépend pas de l'historique lu.
+  const passees = seances.filter((s) => s.sport === sport && s.resume && s.date <= jour && s.date > ajouterJours(jour, -365));
   const fenetre = passees.filter((s) => s.date > ajouterJours(jour, -JOURS_FENETRE));
   const fcMax = fcMaxRetenue(passees, fcMaxReglage);
   const points = fenetre.flatMap((s) => s.resume.paliers ?? []);

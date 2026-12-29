@@ -7,7 +7,7 @@ import { occupationsDuJour, fusionnerOccupations, conflits, placeOccupation } fr
 import { dureeOccupee_s } from '../logique/plan.js';
 import { ajouterJours, libelleJourCourt } from '../logique/dates.js';
 import { echapperHtml } from '../logique/format.js';
-import { message, flecheLien } from './composants.js';
+import { message } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { ouvrir } from './navigation.js';
 
@@ -52,10 +52,10 @@ export function grilleSemaine({ lundi, parJour, disponibilites, allures = {}, au
             <span class="grille-bloc-heure">${echapperHtml(b.seance.heure)}</span><span class="grille-bloc-titre">${echapperHtml(b.seance.titre)}</span></span></a>`).join('')}</div>`).join('')}
       </div></div>
       <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span><span class="legende-occupe">Occupé</span></div>
-      <p class="doux">Garde le doigt appuyé sur une séance prévue pour la déplacer. Touche une heure pour en programmer une, ou en ajouter une déjà faite si le jour est passé.</p></div>
+      <p class="doux">Appui long sur une séance : la déplacer. Toucher une heure : ajouter une séance.</p></div>
     ${alertes.length ? message('info', `${alertes.join('. ')}.`) : ''}
-    <a class="carte carte-lien" href="#/disponibilites"><div class="etiquette-carte">Mes disponibilités</div>${flecheLien()}
-      <p class="doux">Travail, cours et calendriers importés.</p></a>`;
+    <a class="rappel ligne-lien" href="#/disponibilites"><span>Mes disponibilités</span>
+      <span class="lien-fleche-ligne">${icone('fleche')}</span></a>`;
 }
 
 // Positions (CSP : pas de style dans le HTML, element.style est permis) et toucher d'une heure libre ou occupée.

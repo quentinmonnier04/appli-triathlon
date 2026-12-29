@@ -8,7 +8,7 @@ import { lireReglagesSport } from '../api/profil.js';
 import { lireMesSports } from '../api/session.js';
 import { estimerSeuils, testsUtiles, JOURS_FENETRE } from '../logique/seuils.js';
 import {
-  ZONES_TROIS, lignesZones, repartitionSemaines, repartitionRecente, evolutionSeuils, intensiteAFcEgale,
+  ZONES_TROIS, lignesZones, repartitionSemaines, repartitionRecente, evolutionSeuils, pointsEvolution, changementNet, intensiteAFcEgale,
   formaterIntensiteSport, plageIntensite,
 } from '../logique/intensites.js';
 import { seuilsAffichables } from '../logique/profil.js';
@@ -31,6 +31,9 @@ const FORMES = {
   facile: ['Presque tout en facile', 'Très peu de temps au-dessus de SV1 : il manque le travail difficile du modèle polarisé.'],
   melange: ['Mixte', 'Le facile et le difficile sont présents, mais il n\'y a pas assez de facile, ou trop de modéré, pour parler de modèle polarisé.'],
 };
+
+// D-85 : carte repliée, pour ce qu'on ne regarde pas à chaque visite.
+const repli = (titre, contenu, code) => `<details class="carte carte-repliee sport-${code}"><summary>${echapperHtml(titre)}</summary>${contenu}</details>`;
 
 // --- F-172 : les deux seuils ---
 function blocSeuil(nom, detail, s, code) {
@@ -66,13 +69,13 @@ function carteSeuils(e, reglages) {
   const regles = reglages ? seuilsAffichables(reglages).map((s) => `${s.etiquette} ${s.valeur}`).join(' · ') : '';
   return `<div class="carte sport-${e.sport}"><h2>Tes seuils estimés</h2>
     <div class="seuils-duo">${blocSeuil('SV1', 'Limite haute de l\'endurance', e.sv1, e.sport)}${blocSeuil('SV2', 'Effort soutenu le plus dur à tenir', e.sv2, e.sport)}</div>
-    <p class="doux petit-texte">Estimation indirecte, à partir de ${e.nb} séance${e.nb > 1 ? 's' : ''} des ${JOURS_FENETRE} derniers jours. Seul un test avec mesure des gaz respiratoires donne tes vrais seuils ventilatoires.</p>
-    ${regles ? `<p class="doux petit-texte">Réglé dans ton profil : ${echapperHtml(regles)}. Ces réglages ne changent pas.</p>` : ''}
+    <p class="doux petit-texte">Estimation indirecte, pas une mesure : ${e.nb} séance${e.nb > 1 ? 's' : ''} sur ${JOURS_FENETRE} jours.</p>
     <details class="aide-dispo"><summary>D'où viennent ces chiffres ?</summary>
       ${e.sv1 ? `<h3>SV1</h3><ul class="indices">${e.sv1.indices.map((i) => texteIndice(i, e.sport)).join('')}</ul>` : ''}
       <h3>SV2</h3><ul class="indices">${e.sv2.indices.map((i) => texteIndice(i, e.sport)).join('')}</ul>
       ${e.fcMax ? `<p class="doux petit-texte">FC max utilisée : ${echapperHtml(formaterEntier(e.fcMax.fc))} bpm (${e.fcMax.source === 'profil' ? 'celle de ton profil' : 'la plus haute vue dans tes séances, elle peut être plus élevée en vrai'}).</p>` : ''}
-      <p class="doux petit-texte">La chaleur, la fatigue, le café ou un capteur au poignet peuvent décaler la FC de plusieurs battements.</p></details></div>`;
+      ${regles ? `<p class="doux petit-texte">Réglé dans ton profil : ${echapperHtml(regles)}. Ces réglages ne changent pas.</p>` : ''}
+      <p class="doux petit-texte">Seul un test avec mesure des gaz respiratoires donne tes vrais seuils ventilatoires. La chaleur, la fatigue, le café ou un capteur au poignet peuvent décaler la FC de plusieurs battements.</p></details></div>`;
 }
 
 // --- F-171 : FC selon l'intensité ---
@@ -92,12 +95,12 @@ function carteRelation(e, largeurDispo) {
     <line class="ligne-seuil" x1="${vx(s.x)}" x2="${vx(s.x)}" y1="18" y2="${bas}"></line>
     <text class="axe-texte nom-seuil" x="${vx(s.x)}" y="12" text-anchor="middle">${nom}</text>
     <text class="axe-texte" x="${vx(s.x)}" y="${hauteur - 6}" text-anchor="middle">${echapperHtml(formaterIntensiteSport(s.x, e.sport))}</text>`;
-  return `<div class="carte sport-${e.sport}"><h2>Ta FC selon ${e.sport === 'VELO' ? 'la puissance' : 'l\'allure'}</h2>
+  return repli(`Ta FC selon ${e.sport === 'VELO' ? 'la puissance' : 'l\'allure'}`, `
     <svg class="graphique-courbe" width="${largeur}" height="${hauteur}" viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="${echapperHtml(`${e.points.length} passages stables de 3 minutes : la FC monte avec l'intensité. SV1 vers ${e.sv1.fc} bpm, SV2 vers ${e.sv2.fc} bpm.`)}">
       ${gy.valeurs.map((v) => `<line class="ligne-grille" x1="${gauche}" x2="${largeur}" y1="${vy(v)}" y2="${vy(v)}"></line><text class="axe-texte" x="0" y="${vy(v) + 3}">${echapperHtml(formaterEntier(v))}</text>`).join('')}
       ${seuil(e.sv1, 'SV1')}${seuil(e.sv2, 'SV2')}
       ${e.points.map(([x, y]) => `<circle class="point-palier" cx="${vx(x)}" cy="${vy(y)}" r="3"></circle>`).join('')}</svg>
-    <p class="doux petit-texte">Un point = 3 min à intensité stable (FC en bpm). Bandes grises : marge d'incertitude.</p></div>`;
+    <p class="doux petit-texte">Un point = 3 min à intensité stable (FC en bpm). Bandes grises : marge d'incertitude.</p>`, e.sport);
 }
 
 // --- F-173 : zones ---
@@ -109,7 +112,7 @@ function carteZones(e) {
     ${ZONES_TROIS.map((g) => `<div class="groupe-zones"><div class="indice-tete"><strong><span class="zone-pastille intensite-${g.numero}" aria-hidden="true"></span> ${echapperHtml(g.nom)}</strong><span class="doux">${g.detail}</span></div>
       ${lignes.filter((l) => l.groupe === g.numero).map((l) => `<div class="ligne-zone-estimee"><strong>Z${l.numero}</strong><span>${echapperHtml(l.nom)}</span>
         <span class="bornes-zone">${l.fc ? `<span>${echapperHtml(l.fc)}</span>` : ''}${l.intensite ? `<span${l.fc ? ' class="doux"' : ''}>${echapperHtml(l.intensite)}</span>` : ''}</span></div>`).join('')}</div>`).join('')}
-    <p class="doux petit-texte">Les limites Z2/Z3 et Z3/Z4 sont SV1 et SV2. Les coupures à l'intérieur du facile et du difficile sont des conventions.${lignes[0].fc ? ' Sur un effort court, la FC monte en retard : fie-toi plutôt à l\'allure, aux watts ou au ressenti.' : ''}</p></div>`;
+    <details class="aide-dispo"><summary>Comment lire ces zones ?</summary><p class="doux petit-texte">Les limites Z2/Z3 et Z3/Z4 sont SV1 et SV2. Les coupures à l'intérieur du facile et du difficile sont des conventions.${lignes[0].fc ? ' Sur un effort court, la FC monte en retard : fie-toi plutôt à l\'allure, aux watts ou au ressenti.' : ''}</p></details></div>`;
 }
 
 // --- F-174 : répartition ---
@@ -126,67 +129,104 @@ function tranches(r, taille, y, h) {
   }).join('');
 }
 
-function carteRepartition(titre, { semaines, nonClassees }) {
+// dejaDite : forme déjà expliquée sur la carte d'avant, la phrase n'est pas répétée.
+function carteRepartition(titre, { semaines, nonClassees }, dejaDite = null) {
   const recent = repartitionRecente(semaines);
   if (!recent) return `<div class="carte"><h2>${titre}</h2><p class="doux">Pas de séance à classer sur les 4 dernières semaines.</p></div>`;
   const [nom, phrase] = FORMES[recent.forme];
   return `<div class="carte"><h2>${titre}</h2><p class="phrase-repartition"><strong>${nom}</strong> <span class="doux">sur 4 semaines, ${echapperHtml(formaterDureeLongue(recent.total))}</span></p>
     ${barreTrois(recent)}
     <div class="legende-trois">${ZONES_TROIS.map((z, i) => `<span><span class="zone-pastille intensite-${z.numero}" aria-hidden="true"></span> ${echapperHtml(z.nom)} <strong>${recent.pct[i]} %</strong></span>`).join('')}</div>
-    <p class="doux">${phrase}</p>
-    <h3>Semaine par semaine</h3>
+    ${recent.forme === dejaDite ? '' : `<p class="doux">${phrase}</p>`}
+    <details class="aide-dispo"><summary>Semaine par semaine</summary>
     <div class="semaines-trois">${[...semaines].reverse().map((s) => `<div class="semaine-trois"><span class="doux">${formaterJourMois(s.lundi)}</span>
       ${s.repartition ? `${barreTrois(s.repartition)}<span>${s.repartition.pct.join(' / ')}</span>` : '<span class="doux">Aucune séance</span><span></span>'}</div>`).join('')}</div>
-    <p class="doux petit-texte">Pourcentages du temps : facile / modéré / difficile. ${recent.indice !== null ? `Indice de polarisation sur 4 semaines : ${echapperHtml(String(recent.indice).replace('.', ','))} (polarisé au-dessus de 2). ` : ''}Calculé avec tes seuils d'aujourd'hui, d'après la FC (l'allure en natation). ${nonClassees ? `${nonClassees} séance${nonClassees > 1 ? 's' : ''} sans donnée utilisable non comptée${nonClassees > 1 ? 's' : ''}. ` : ''}Le renfo n'est pas compté.</p></div>`;
+    <p class="doux petit-texte">Pourcentages du temps : facile / modéré / difficile. ${recent.indice !== null ? `Indice de polarisation sur 4 semaines : ${echapperHtml(String(recent.indice).replace('.', ','))} (polarisé au-dessus de 2). ` : ''}Calculé avec tes seuils d'aujourd'hui, d'après la FC (l'allure en natation). ${nonClassees ? `${nonClassees} séance${nonClassees > 1 ? 's' : ''} sans donnée utilisable non comptée${nonClassees > 1 ? 's' : ''}. ` : ''}Le renfo n'est pas compté.</p></details></div>`;
 }
 
 // --- F-175 : progression ---
-function courbes(series, { largeurDispo, format, libelle, dates }) {
+const moisCourt = (iso) => `${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+// Cadre commun des courbes : échelle des dates et des valeurs, lignes de repère.
+function cadre({ largeurDispo, hauteur, dates, min, max, format, droite }) {
   const largeur = Math.max(260, Math.round(largeurDispo));
-  const hauteur = 150;
   const gauche = 46;
-  const ys = series.flatMap((s) => s.points.flatMap((p) => [p.y - (p.m ?? 0), p.y + (p.m ?? 0)]));
-  const [min, max] = [Math.min(...ys), Math.max(...ys)];
   const jeu = (max - min) * 0.08 || max * 0.02;
   const total = joursEntre(dates[0], dates[1]) || 1;
-  const vx = (d) => Math.round((gauche + 6 + (joursEntre(dates[0], d) / total) * (largeur - gauche - 44)) * 10) / 10;
-  const vy = (y) => Math.round((hauteur - 8 - ((y - min + jeu) / (max - min + 2 * jeu)) * (hauteur - 16)) * 10) / 10;
-  return `<svg class="graphique-courbe" width="${largeur}" height="${hauteur}" viewBox="0 0 ${largeur} ${hauteur}" role="img" aria-label="${echapperHtml(libelle)}">
-    ${[min, (min + max) / 2, max].map((v) => `<line class="ligne-grille" x1="${gauche}" x2="${largeur}" y1="${vy(v)}" y2="${vy(v)}"></line><text class="axe-texte" x="0" y="${vy(v) + 3}">${echapperHtml(format(v).split(' ')[0])}</text>`).join('')}
-    ${series.map((s) => {
-    const pts = s.points;
-    const aire = pts[0].m && pts.length > 1 ? `<path class="marge-seuil" d="M${pts.map((p) => `${vx(p.jour)},${vy(p.y + p.m)}`).join('L')}L${[...pts].reverse().map((p) => `${vx(p.jour)},${vy(p.y - p.m)}`).join('L')}Z"></path>` : '';
-    const dernier = pts[pts.length - 1];
-    return `${aire}<path class="trace-ligne" d="M${pts.map((p) => `${vx(p.jour)},${vy(p.y)}`).join('L')}"></path>
-      ${pts.map((p) => `<circle class="point-courbe" cx="${vx(p.jour)}" cy="${vy(p.y)}" r="4"><title>${echapperHtml(`${formaterJourMois(p.jour)} : ${format(p.y)}`)}</title></circle>`).join('')}
-      ${s.nom ? `<text class="axe-texte nom-seuil" x="${vx(dernier.jour) + 8}" y="${vy(dernier.y) + 4}">${echapperHtml(s.nom)}</text>` : ''}`;
-  }).join('')}</svg>
-    <div class="axe-x"><span>${formaterJourMois(dates[0])}</span><span>${formaterJourMois(dates[1])}</span></div>`;
+  return {
+    largeur, gauche, fin: largeur - droite,
+    vx: (d) => Math.round((gauche + 6 + (joursEntre(dates[0], d) / total) * (largeur - gauche - 6 - droite)) * 10) / 10,
+    vy: (y) => Math.round((hauteur - 8 - ((y - min + jeu) / (max - min + 2 * jeu)) * (hauteur - 16)) * 10) / 10,
+    lignes(vy) {
+      return [min, (min + max) / 2, max].map((v) => `<line class="ligne-grille" x1="${gauche}" x2="${largeur}" y1="${vy(v)}" y2="${vy(v)}"></line><text class="axe-texte" x="0" y="${vy(v) + 3}">${echapperHtml(format(v).split(' ')[0])}</text>`).join('');
+    },
+    axe: `<div class="axe-x"><span>${moisCourt(dates[0])}</span><span>${moisCourt(dates[1])}</span></div>`,
+  };
+}
+const svgCourbe = (c, hauteur, libelle, contenu) => `<svg class="graphique-courbe" width="${c.largeur}" height="${hauteur}" viewBox="0 0 ${c.largeur} ${hauteur}" role="img" aria-label="${echapperHtml(libelle)}">${contenu}</svg>${c.axe}`;
+
+// D-85 : les trois zones dans le temps ; SV1 et SV2 sont leurs limites, avec leur marge en gris.
+function graphiqueZones(points, { largeurDispo, format, libelle }) {
+  const hauteur = 210;
+  const dates = [points[0].jour, points[points.length - 1].jour];
+  const c = cadre({
+    largeurDispo, hauteur, dates, format, droite: 38,
+    min: Math.min(...points.map((p) => p.sv1 - p.marge1)), max: Math.max(...points.map((p) => p.sv2 + p.marge2)),
+  });
+  const ligne = (y) => points.map((p) => `${c.vx(p.jour)},${c.vy(y(p))}`);
+  const aire = (classe, haut, bas) => `<path class="${classe}" d="M${haut.join('L')}L${[...bas].reverse().join('L')}Z"></path>`;
+  const bord = (y) => points.map((p) => `${c.vx(p.jour)},${y}`);
+  const [l1, l2] = [ligne((p) => p.sv1), ligne((p) => p.sv2)];
+  const dernier = points[points.length - 1];
+  const trace = (k, l, nom) => `${aire('marge-seuil', ligne((p) => p[k] + p[k === 'sv1' ? 'marge1' : 'marge2']), ligne((p) => p[k] - p[k === 'sv1' ? 'marge1' : 'marge2']))}
+    <path class="limite-zone" d="M${l.join('L')}"></path>
+    ${points.map((p) => `<circle class="point-limite" cx="${c.vx(p.jour)}" cy="${c.vy(p[k])}" r="${points.length > 14 ? 2 : 4}"><title>${echapperHtml(`${nom}, ${formaterJourMois(p.jour)}/${p.jour.slice(0, 4)} : ${format(p[k])}`)}</title></circle>`).join('')}
+    <text class="axe-texte nom-seuil" x="${c.vx(dernier.jour) + 9}" y="${c.vy(dernier[k]) + 4}">${nom}</text>`;
+  return svgCourbe(c, hauteur, libelle, `${c.lignes(c.vy)}
+    <g class="aires-zones">${aire('intensite-3', bord(0), l2)}${aire('intensite-2', l2, l1)}${aire('intensite-1', l1, bord(hauteur))}</g>
+    ${trace('sv1', l1, 'SV1')}${trace('sv2', l2, 'SV2')}`);
 }
 
-function carteProgression(e, seances, jour, fcMaxReglage, largeurDispo) {
-  const evolution = evolutionSeuils(seances, e.sport, jour, fcMaxReglage);
-  const enX = evolution.length > 1 && evolution.every((p) => p.sv1?.x && p.sv2.x);
-  const format = (v) => (enX ? formaterIntensiteSport(v, e.sport) : `${Math.round(v)} bpm`);
-  const valeur = (s) => (enX ? { y: s.x, m: s.marge_x } : { y: s.fc, m: s.marge_fc });
-  const utile = evolution.length > 1 && (enX || evolution.every((p) => p.sv1?.fc && p.sv2.fc));
-  let html = '';
-  if (utile) {
-    const [a, b] = [evolution[0], evolution[evolution.length - 1]];
-    html += `<h3>SV1 et SV2</h3>${courbes(['sv1', 'sv2'].map((k) => ({ nom: k.toUpperCase(), points: evolution.map((p) => ({ jour: p.date, ...valeur(p[k]) })) })), {
-      largeurDispo, format, dates: [a.date, b.date],
-      libelle: `SV1 de ${format(valeur(a.sv1).y)} à ${format(valeur(b.sv1).y)}, SV2 de ${format(valeur(a.sv2).y)} à ${format(valeur(b.sv2).y)}`,
-    })}<p class="doux petit-texte">Bandes grises : marge. Tant que les bandes se recouvrent, le changement peut n'être que du bruit.</p>`;
-  }
+function courbeSimple(points, { largeurDispo, format, libelle }) {
+  const hauteur = 130;
+  const ys = points.map((p) => p.y);
+  const c = cadre({ largeurDispo, hauteur, dates: [points[0].jour, points[points.length - 1].jour], format, droite: 10, min: Math.min(...ys), max: Math.max(...ys) });
+  return svgCourbe(c, hauteur, libelle, `${c.lignes(c.vy)}<path class="trace-ligne" d="M${points.map((p) => `${c.vx(p.jour)},${c.vy(p.y)}`).join('L')}"></path>
+    ${points.map((p) => `<circle class="point-courbe" cx="${c.vx(p.jour)}" cy="${c.vy(p.y)}" r="${points.length > 14 ? 2.5 : 4}"><title>${echapperHtml(`${moisCourt(p.jour)} : ${format(p.y)}`)}</title></circle>`).join('')}`);
+}
+
+// F-175, D-85 : évolution des zones, en allure ou puissance d'abord (la FC des seuils bouge peu), sur 12 mois ou depuis
+// la première séance.
+function carteEvolution(evolution, code, { unite, complet, largeurDispo }) {
+  const series = { x: pointsEvolution(evolution, 'x'), fc: pointsEvolution(evolution, 'fc') };
+  const possibles = ['x', 'fc'].filter((u) => series[u].length > 1);
+  const u = possibles.includes(unite) ? unite : possibles[0];
+  const remonter = complet ? '' : '<button type="button" class="bouton" id="remonter">Voir depuis mes débuts</button><p class="doux petit-texte">La première fois, c\'est long : toutes tes séances sont lues.</p>';
+  if (!u) return `<div class="carte"><h2>Évolution de tes zones</h2><p class="doux">Il faut des efforts à fond à plusieurs mois d'écart pour montrer une évolution. Les tests en bas de page aident.</p>${remonter}</div>`;
+  const points = series[u];
+  const format = (v) => (u === 'x' ? formaterIntensiteSport(v, code) : `${Math.round(v)} bpm`);
+  const [a, b] = [points[0], points[points.length - 1]];
+  const ligne = (k) => `<span><strong>${k.toUpperCase()}</strong> ${echapperHtml(format(a[k]).split(' ')[0])} → <strong>${echapperHtml(format(b[k]))}</strong></span>`;
+  return `<div class="carte sport-${code}"><h2>Évolution de tes zones</h2>
+    ${possibles.length > 1 ? `<div class="bascule" role="group" aria-label="Unité">${possibles.map((x) => `<button type="button" data-unite="${x}" class="${x === u ? 'actif' : ''}" aria-pressed="${x === u}">${x === 'fc' ? 'FC' : code === 'VELO' ? 'Puissance' : 'Allure'}</button>`).join('')}</div>` : ''}
+    <p class="phrase-evolution"><span class="doux">Depuis ${libelleMois(a.jour)}</span>${ligne('sv1')}${ligne('sv2')}</p>
+    ${graphiqueZones(points, { largeurDispo, format, libelle: `De ${libelleMois(a.jour)} à ${libelleMois(b.jour)} : SV1 de ${format(a.sv1)} à ${format(b.sv1)}, SV2 de ${format(a.sv2)} à ${format(b.sv2)}` })}
+    <div class="legende-trois">${ZONES_TROIS.map((z) => `<span><span class="zone-pastille intensite-${z.numero}" aria-hidden="true"></span> ${echapperHtml(z.nom)}</span>`).join('')}</div>
+    ${changementNet(points) ? '' : '<p class="doux petit-texte">L\'écart reste dans la marge (en gris) : ce n\'est pas encore une évolution sûre.</p>'}
+    <details class="aide-dispo"><summary>Voir les chiffres</summary><table class="intervalles tableau-evolution"><thead><tr><th scope="col">Date</th><th scope="col">SV1</th><th scope="col">SV2</th></tr></thead>
+      <tbody>${[...points].reverse().map((p) => `<tr><th scope="row">${moisCourt(p.jour)}</th><td>${echapperHtml(format(p.sv1))}</td><td>${echapperHtml(format(p.sv2))}</td></tr>`).join('')}</tbody></table>
+      <p class="doux petit-texte">Chaque point est estimé avec les ${JOURS_FENETRE} jours de séances d'avant.</p></details>
+    ${remonter}</div>`;
+}
+
+function carteFcEgale(e, seances, largeurDispo) {
   const egale = intensiteAFcEgale(seances, e.sport, e.relation, e.sv1?.fc);
-  if (egale.length > 1) {
-    const [a, b] = [egale[0], egale[egale.length - 1]];
-    const f = (v) => formaterIntensiteSport(v, e.sport);
-    html += `<h3>À ${e.sv1.fc} bpm, tu tiens...</h3><p class="phrase-repartition"><strong>${echapperHtml(f(b.x))}</strong> <span class="doux">en ${libelleMois(`${b.mois}-01`)}, contre ${echapperHtml(f(a.x))} en ${libelleMois(`${a.mois}-01`)}</span></p>
-      ${courbes([{ points: egale.map((p) => ({ jour: `${p.mois}-01`, y: p.x })) }], { largeurDispo, format: f, dates: [`${a.mois}-01`, `${b.mois}-01`], libelle: `À ${e.sv1.fc} bpm : de ${f(a.x)} à ${f(b.x)}` })}
-      <p class="doux petit-texte">Plus d'intensité pour la même FC : ton endurance progresse. En été, la chaleur fait paraître moins bon.</p>`;
-  }
-  return `<div class="carte sport-${e.sport}"><h2>Ta progression</h2>${html || '<p class="doux">Pas encore assez de séances pour montrer une évolution.</p>'}</div>`;
+  if (egale.length < 2) return '';
+  const [a, b] = [egale[0], egale[egale.length - 1]];
+  const f = (v) => formaterIntensiteSport(v, e.sport);
+  return repli(`Ce que tu tiens à ${e.sv1.fc} bpm`, `<p class="phrase-repartition"><strong>${echapperHtml(f(b.x))}</strong> <span class="doux">en ${libelleMois(`${b.mois}-01`)}, contre ${echapperHtml(f(a.x))} en ${libelleMois(`${a.mois}-01`)}</span></p>
+    ${courbeSimple(egale.map((p) => ({ jour: `${p.mois}-01`, y: p.x })), { largeurDispo, format: f, libelle: `À ${e.sv1.fc} bpm : de ${f(a.x)} à ${f(b.x)}` })}
+    <p class="doux petit-texte">Plus d'intensité pour la même FC : ton endurance progresse. En été, la chaleur fait paraître moins bon.</p>`, e.sport);
 }
 
 // --- F-172 : tests de terrain ---
@@ -200,9 +240,9 @@ function carteTests(e) {
   };
   const tests = testsUtiles(e);
   if (!tests.length) return '';
-  return `<div class="carte"><h2>Pour affiner</h2><p class="doux">Ces séances donneraient les indices qui manquent. Elles sont reconnues toutes seules une fois synchronisées.</p>
+  return repli('Tests pour affiner', `<p class="doux">Ces séances donneraient les indices qui manquent. Elles sont reconnues toutes seules une fois synchronisées.</p>
     <ul class="indices">${tests.map((t) => `<li><span class="indice-tete"><strong>${TESTS[t][0]}</strong><span class="doux">pour ${TESTS[t][2]}</span></span><span class="doux">${echapperHtml(TESTS[t][1])}</span></li>`).join('')}</ul>
-    <p class="doux petit-texte">Les tests à fond se font reposé et en bonne santé, jamais avec une douleur ou un problème cardiaque connu sans avis médical.</p></div>`;
+    <p class="doux petit-texte">Les tests à fond se font reposé et en bonne santé, jamais avec une douleur ou un problème cardiaque connu sans avis médical.</p>`, e.sport);
 }
 
 export async function afficherSeuils(conteneur, segments, params = {}) {
@@ -220,14 +260,16 @@ export async function afficherSeuils(conteneur, segments, params = {}) {
     <div id="seuils">${squelette()}${squelette()}</div>`;
   const $ = (sel) => conteneur.querySelector(sel);
   const zone = $('#seuils');
+  let unite = 'x'; // unité de la courbe d'évolution (D-85)
 
-  async function charger(forcer = false) {
+  async function charger(forcer = false, complet = false) {
     const bouton = $('#rafraichir');
     bouton?.classList.add('tourne');
     try {
       const donnees = await seancesPourSeuils({
         forcer,
-        surProgres: (fait, total) => { if (conteneur.contains(zone)) zone.innerHTML = `<div class="carte" aria-live="polite"><p><strong>Lecture de tes séances : ${fait} / ${total}</strong></p><p class="doux">C'est long la première fois (12 mois de séances). Ensuite, seules les nouvelles sont lues.</p></div>`; },
+        complet,
+        surProgres: (fait, total) => { if (conteneur.contains(zone)) zone.innerHTML = `<div class="carte" aria-live="polite"><p><strong>Lecture de tes séances : ${fait} / ${total}</strong></p><p class="doux">C'est long la première fois${complet ? ' : tout ton historique' : ' (12 mois de séances)'}. Tu peux quitter cet écran, pas l'appli. Ensuite, seules les nouvelles sont lues.</p></div>`; },
       });
       const reglages = Object.fromEntries(await Promise.all(SPORTS_SEUILS.map(async (s) => [s, await lireReglagesSport(s)])));
       if (!conteneur.contains(zone)) return;
@@ -237,15 +279,25 @@ export async function afficherSeuils(conteneur, segments, params = {}) {
       const largeur = (zone.clientWidth || 340) - 34;
       $('#etat').innerHTML = (donnees.horsLigne ? bandeauHorsLigne(donnees.charge_le) : '')
         + (donnees.echecs ? message('info', `${donnees.echecs} séances n'ont pas pu être lues : touche Rafraîchir pour reprendre.`) : '');
+      let formeDite = null;
       if (!e.sv2) {
         zone.innerHTML = `<div class="carte"><h2>Pas encore d'estimation</h2><p class="doux">${e.nb ? 'Tes séances récentes n\'ont ni FC ni intensité utilisable.' : `Aucune séance de ce sport dans les ${JOURS_FENETRE} derniers jours.`}</p></div>${carteTests(e)}`;
       } else {
-        zone.innerHTML = carteSeuils(e, reglages[code]) + carteZones(e)
-          + carteRepartition(`Répartition : ${echapperHtml(sport(code).libelle)}`, repartitionSemaines(donnees.seances, { [code]: e }, jour))
-          + carteRelation(e, largeur) + carteProgression(e, donnees.seances, jour, reglages[code]?.fc_max, largeur) + carteTests(e);
+        const parSemaine = repartitionSemaines(donnees.seances, { [code]: e }, jour);
+        formeDite = repartitionRecente(parSemaine.semaines)?.forme ?? null;
+        const evolution = evolutionSeuils(donnees.seances, code, jour, reglages[code]?.fc_max);
+        const dessiner = () => carteEvolution(evolution, code, { unite, complet: donnees.complet, largeurDispo: largeur });
+        zone.innerHTML = `${carteSeuils(e, reglages[code])}<div id="evolution">${dessiner()}</div>${carteZones(e)}`
+          + carteRepartition(`Répartition : ${echapperHtml(sport(code).libelle)}`, parSemaine)
+          + `<div id="apres-repartition"></div>${carteFcEgale(e, donnees.seances, largeur)}${carteRelation(e, largeur)}${carteTests(e)}`;
+        $('#evolution').addEventListener('click', (ev) => {
+          const u = ev.target.closest('[data-unite]')?.dataset.unite;
+          if (u) { unite = u; $('#evolution').innerHTML = dessiner(); $(`#evolution [data-unite="${u === 'fc' ? 'fc' : 'x'}"]`)?.focus(); }
+          else if (ev.target.closest('#remonter')) charger(true, true);
+        });
       }
       // Le modèle polarisé se juge sur tout l'entraînement d'endurance, pas sport par sport.
-      if (sports.length > 1) zone.insertAdjacentHTML('beforeend', carteRepartition('Répartition : tous tes sports', repartitionSemaines(donnees.seances, estimations, jour)));
+      if (sports.length > 1) ($('#apres-repartition') ?? zone).insertAdjacentHTML('beforeend', carteRepartition('Répartition : tous tes sports', repartitionSemaines(donnees.seances, estimations, jour), formeDite));
     } catch (e) {
       if (conteneur.contains(zone)) zone.innerHTML = messageErreurApi(e);
     } finally {

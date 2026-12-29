@@ -1,6 +1,6 @@
 // Zones tirées de SV1 et SV2, répartition des intensités et progression (lot LS : F-173 à F-175, D-83). Fonctions pures.
 
-import { ajouterJours, lundiDe } from './dates.js';
+import { ajouterJours, joursEntre, lundiDe } from './dates.js';
 import { PARAMS, estimerSeuils, mediane } from './seuils.js';
 import { allureDepuisVitesse } from './profil.js';
 
@@ -95,13 +95,33 @@ export function repartitionRecente(semaines, nb = 4) {
 
 // --- F-175 : progression ---
 
-// Estimations refaites tous les 30 jours sur un an, chacune avec ses 90 jours de séances. Une estimation qui ne repose que
-// sur les repères généraux n'apparaît pas : elle ne dirait rien de la progression.
-export function evolutionSeuils(seances, sport, jour, fcMaxReglage = null, nb = 10) {
-  return Array.from({ length: nb }, (_, k) => ajouterJours(jour, -30 * (nb - 1 - k)))
+// Estimations refaites à intervalle régulier depuis la première séance lue (D-85), chacune avec ses 90 jours de séances :
+// tous les 30 jours, ou plus espacées pour garder 40 points au plus. Une estimation qui ne repose que sur les repères
+// généraux n'apparaît pas : elle ne dirait rien de la progression.
+export function evolutionSeuils(seances, sport, jour, fcMaxReglage = null, nbMax = 40) {
+  const dates = seances.filter((s) => s.sport === sport && s.resume && s.date <= jour).map((s) => s.date).sort();
+  if (!dates.length) return [];
+  const mois = Math.floor(Math.max(0, joursEntre(dates[0], jour) - 60) / 30); // 60 jours de séances avant le premier point
+  const pas = 30 * Math.max(1, Math.ceil((mois + 1) / nbMax));
+  const nb = Math.floor((mois * 30) / pas) + 1;
+  return Array.from({ length: nb }, (_, k) => ajouterJours(jour, -pas * (nb - 1 - k)))
     .map((date) => ({ date, e: estimerSeuils(seances, sport, date, fcMaxReglage) }))
     .filter(({ e }) => e.sv2?.indices.some((i) => i.code !== 'repere'))
     .map(({ date, e }) => ({ date, sv1: e.sv1, sv2: e.sv2 }));
+}
+
+// Points à tracer pour une unité : "x" (allure ou puissance) ou "fc". Seules les dates qui ont les deux seuils comptent.
+export function pointsEvolution(evolution, unite) {
+  const marge = unite === 'x' ? 'marge_x' : 'marge_fc';
+  return evolution.filter((p) => p.sv1?.[unite] && p.sv2?.[unite])
+    .map((p) => ({ jour: p.date, sv1: p.sv1[unite], sv2: p.sv2[unite], marge1: p.sv1[marge], marge2: p.sv2[marge] }));
+}
+
+// SV2 a-t-il vraiment bougé entre le premier et le dernier point ? Faux tant que les deux marges se recouvrent.
+export function changementNet(points) {
+  if (points.length < 2) return false;
+  const [a, b] = [points[0], points[points.length - 1]];
+  return Math.abs(b.sv2 - a.sv2) > a.marge2 + b.marge2;
 }
 
 // Intensité tenue à une même FC, par mois : chaque palier est ramené à la FC de référence avec la pente de la relation,

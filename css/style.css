@@ -540,7 +540,6 @@ a.aujourdhui:active { transform: scale(0.99); }
 .aujourdhui .graphique-seance rect.barre-estimee { fill-opacity: 0.4; stroke: var(--sur-sport); }
 @media (max-width: 380px) { .aujourdhui-titre, .aujourdhui-duree { font-size: 36px; } }
 
-.seance-du-jour { color: inherit; }
 .description-seance {
   margin: 10px 0 0;
   color: var(--texte-2);
@@ -1550,3 +1549,21 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .nom-seuil { font-weight: 800; fill: var(--texte); }
 .point-palier { fill: var(--couleur-sport); fill-opacity: 0.55; }
 .point-courbe { fill: var(--couleur-sport); stroke: var(--carte); stroke-width: 2; }
+
+/* D-85 : écrans allégés (détails repliés) et évolution des zones */
+.ligne-lien { justify-content: space-between; border: 1px solid var(--filet); background: var(--carte); font-weight: 700; }
+.detail-seance { margin: -6px 0 var(--espace); padding: 0 16px; }
+.detail-seance summary { min-height: var(--tactile); display: flex; align-items: center; color: var(--texte-2); font-size: 14px; font-weight: 700; cursor: pointer; }
+.detail-seance[open] { padding-bottom: 12px; }
+li .detail-seance { flex-basis: 100%; margin: 0; padding: 0; }
+.detail-seance summary::after, .carte-repliee summary::after, .aide-dispo summary:not(.bouton)::after { content: ''; width: 7px; height: 7px; margin-left: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.detail-seance[open] summary::after, .carte-repliee[open] > summary::after, .aide-dispo[open] > summary:not(.bouton)::after { transform: translateY(2px) rotate(225deg); }
+.consignes-completes { margin: 6px 0 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.carte-repliee { padding-top: 6px; padding-bottom: 6px; }
+.carte-repliee[open] { padding-bottom: 16px; }
+.carte-repliee summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--tactile); font-weight: 800; cursor: pointer; }
+.phrase-evolution { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 10px; font-variant-numeric: tabular-nums; }
+.aires-zones path { fill-opacity: 0.28; }
+.limite-zone { fill: none; stroke: var(--texte); stroke-width: 2; stroke-linejoin: round; }
+.point-limite { fill: var(--texte); stroke: var(--carte); stroke-width: 1; }
+#remonter { margin-top: 12px; }
