@@ -315,6 +315,19 @@ But : que l'appli serve aussi à quelqu'un qui ne fait pas de triathlon, par exe
 | F-164 | Programme sans course : l'objectif est une date de fin, sans affûtage ni semaine de course | M | LG |
 | F-165 | Noter une séance déjà faite (renfo avec exercices, ou autre sport avec durée et distance) : date, durée réelle, RPE, commentaire ; bouton « Je l'ai faite » sur une séance prévue, dont on ajuste le contenu ; modification (D-77) et suppression d'une séance ajoutée ainsi | M | LG |
 
+### P. Seuils SV1 et SV2 (ajouté le 29/12/2026, D-83)
+
+But : passer de l'historique des séances à un modèle personnel de l'endurance, qui s'affine avec les nouvelles séances. Les seuils sont toujours présentés comme des estimations indirectes, avec une marge et une confiance : la FC et les performances ne mesurent pas les seuils ventilatoires.
+
+| ID | Fonction | Prio | Lot |
+|---|---|---|---|
+| F-170 | Lecture des séances des 12 derniers mois (natation, vélo, course) : FC, allure ou puissance nettoyées (pics, capteur figé, FC calée sur la cadence), résumé léger gardé par séance | M | LS |
+| F-171 | Passages stables de 3 min, relation entre FC et allure ou puissance, dérive cardiaque des longues sorties | M | LS |
+| F-172 | Estimation de SV1 et SV2 par sport en croisant plusieurs indices, avec marge, confiance et détail des indices ; tests de terrain proposés quand un indice manque | M | LS |
+| F-173 | Trois zones (sous SV1, entre les deux, au-dessus de SV2) divisées en cinq, en bpm et en min/km, min/100 m ou W | M | LS |
+| F-174 | Temps dans les trois zones, forme de la répartition (polarisée, pyramidale...) sur 4 semaines et par semaine, par sport et tous sports réunis | M | LS |
+| F-175 | Progression : SV1 et SV2 tous les 30 jours avec leur marge, allure ou puissance tenue à FC égale par mois | S | LS |
+
 ---
 
 ## 3. Exigences non fonctionnelles
@@ -522,6 +535,7 @@ flowchart LR
 | **LCO Coach** | Programmer les séances de mon père en surveillant sa charge ; il les voit dans son écran Entraîneur | F-140 à F-146 | ENF-07, 11, 13 |
 | **LD Disponibilités** | Caler mes séances autour du travail et des cours | F-150 à F-159, F-166, F-167 | ENF-02, 12, 17, 24 |
 | **LG Tous les sports** | Une appli générale, avec de vraies séances de renfo | F-160 à F-165 | ENF-05, 07, 24 |
+| **LS Seuils** | Estimer SV1 et SV2, en tirer des zones et vérifier le modèle polarisé | F-170 à F-175 | ENF-09, 11, 24 |
 
 **Mise en ligne (GitHub Pages)** : quand je le décide, après L2 au plus tôt. Nécessaire pour installer l'appli sur mon téléphone.
 
@@ -553,6 +567,7 @@ flowchart LR
 | RPE | Effort perçu, de 1 (très facile) à 10 (maximal) |
 | SuuntoPlus Guides | Fonction Suunto qui affiche sur la montre les séances envoyées par Intervals.icu |
 | PWA | Application web installable, qui fonctionne hors ligne |
+| SV1 / SV2 | Premier et second seuil ventilatoire : limite haute de l'endurance facile / effort soutenu le plus dur à tenir ; estimés ici, pas mesurés |
 | CORS | Règle des navigateurs qui autorise ou non un site à appeler une API |
 
 ---
@@ -582,6 +597,7 @@ flowchart LR
 | E-17 | Mes disponibilités (ouvert depuis la semaine de l'agenda ou le Profil) | `#/disponibilites` | LD |
 | E-19 | Importer des captures (ouvert depuis Mes disponibilités) | `#/importer-captures` | LD |
 | E-20 | Répartition des semaines (ouvert depuis l'aperçu du plan) | `#/repartition` | L8 |
+| E-21 | Seuils SV1 et SV2 (ouvert depuis le Profil) | `#/seuils?sport=CAP\|VELO\|NATATION` | LS |
 | E-10 | Mes séances (banque de séances par sport et par type, ouverte depuis le Profil) | `#/seances?sport=CODE` (filtre facultatif) ; l'éditeur ouvert d'ici revient ici (`?retour=seances`) | L8 |
 
 **Navigation (D-76)** : un lien est un `<a href="#/...">` ; dans le code, `ouvrir`, `terminerVers` (après une action) ou `noterAdresse` (même écran) de `ui/navigation.js`, jamais `location.hash =` ni `history` directement. Bouton retour : `boutonIcone('retour', ..., { href: écran parent })`.
@@ -653,6 +669,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LC3 | Zones, meilleurs efforts et records calculés par l'appli correspondent à ceux d'Intervals.icu sur mes vraies séances |
 | LP | Mes courbes de puissance, d'allure et de FC et mes meilleurs efforts correspondent à ceux d'Intervals.icu pour chaque période ; la comparaison de deux périodes est lisible sur mon téléphone |
 | LCO | Mon père me désigne comme coach : il apparaît sur mon écran Coach avec sa forme et sa charge ; une séance que je lui programme arrive dans son calendrier Intervals.icu, sur sa montre et dans son écran Entraîneur ; une semaine trop chargée déclenche l'alerte |
+| LS | Sur mes vraies séances, SV1 et SV2 de chaque sport sont plausibles et cohérents avec mes sensations et mes tests ; les zones et la répartition des semaines se comprennent sans aide |
 | L8 | Je définis ma course et mes objectifs, je construis mes blocs avec Mes séances, l'aperçu montre le volume qui monte de bloc en bloc, les séances arrivent dans Intervals.icu puis sur ma montre, et une régénération ne touche pas mes séances manuelles |
 
 ---
@@ -661,6 +678,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 
 | N° | Date | Décision |
 |---|---|---|
+| D-83 | 29/12/2026 | Lot LS (F-170 à F-175), à ma demande : estimer SV1 et SV2 sans mesure de lactate ni de gaz. **Lecture seule** : les seuils et zones du Profil ne sont pas remplacés (ils servent à la charge et aux cibles envoyées à la montre). Fenêtre de 90 jours, 12 mois lus. SV2 : intensité critique (efforts maximaux de 3 à 20 min), effort maximal de 20 à 60 min ramené à 40 min, FC de cet effort, et repère de 91 % de la FC max. Un effort ne compte comme maximal que si la FC atteint 93 % de la FC max (90 % jusqu'à 5 min) et si la séance n'a pas continué à la même intensité ; sinon il ne donne qu'un minimum. SV1 : part habituelle de SV2 (course 82 %, méta-analyse de 26 études ; vélo 70 %, tiré de deux études ; natation 93 %, étude d'élite élargie), dérive cardiaque (limite de 5 %, repère d'usage non validé : indice faible), et repère de 80 % de la FC max. Indices combinés selon leur précision ; la marge s'élargit quand ils se contredisent et ne vise qu'un ordre de grandeur (environ 8 chances sur 10). Vérifié sur des athlètes simulés dont les seuils sont connus (`tests/reference/athlete-simule.js`), pas contre un test de laboratoire. Pas de point de cassure de la FC (méthode Conconi, contestée). Temps par zone d'après la FC, l'allure en natation. Indice de polarisation : Treff 2019. Vélo sans capteur de puissance : FC seulement. Un résumé par séance (`seuils:{id}`, `VERSION_SEUILS`), flux non gardés, deux téléchargements à la fois (D-49). Numéros F-168, F-169, D-78 et D-80 réservés à une autre branche. Nouveaux fichiers : `logique/seuils.js`, `logique/intensites.js`, `api/seuils.js`, `ui/seuils.js`. |
 | D-82 | 29/12/2026 | F-32 complété, à ma demande : une activité faite remplace la séance prévue au lieu de s'afficher à côté, dans l'agenda (mois, semaine, 30 jours) et dans la Séance du jour de l'accueil. Lien donné par Intervals.icu (`paired_event_id`) d'abord ; il peut manquer : sinon même jour et même sport, la plus proche en durée puis en heure, une activité par séance, et au moins un tiers de la durée prévue (un court trajet à vélo ne remplace pas une sortie longue). Sous l'activité, un lien « Prévu : ... » ouvre la séance prévue. Rien n'est supprimé ni modifié dans Intervals.icu. La course objectif et le repos gardent leur place. Les volumes « réalisé sur prévu » (accueil, bilan) ne changent pas. Écran Coach : la séance du jour déjà faite n'est plus comptée deux fois dans la charge ; écran Entraîneur : même règle pour « faite ». `rapprocher` remplace `marquerFaites` (`logique/seance-faite.js`). |
 | D-81 | 28/12/2026 | Agenda (F-32, F-33, complète D-79), à ma demande : les ronds par sport du récap d'une période à venir sont en pointillé, pour dire que c'est prévu ; le réalisé garde un trait plein. Vingt tirets, un tiret coloré par tranche de 5 % du temps. |
 | D-79 | 28/12/2026 | F-33 complété, à ma demande : une semaine à venir (ou un mois, ou 30 jours) affiche le même récap que la semaine en cours, calculé sur les séances prévues : durée, distance, nombre de séances et bulles par sport en km. Une séance ou une étape en durée n'a pas de km : ils sont estimés avec ma vitesse moyenne réelle du sport sur 90 jours (relue une fois par jour), sinon une vitesse par défaut, et l'écran le dit ; en natation, une récupération en durée compte sans distance. Une distance totale donnée par Intervals.icu est gardée si elle compte aussi les étapes en durée. Pas de dénivelé prévu. La période en cours garde le réalisé. D-78 est réservé à F-168. Nouveau fichier : `logique/volume-prevu.js`. |
@@ -767,6 +785,7 @@ Pour chaque lot, la commande `/recette Lx` produit le tableau des tests du lot :
 | LP | Codé (F-110 à F-116 ; records de tous les temps en tableaux, sans graphiques des courbes ni comparaison de périodes, D-35, D-38) ; recette PC faite le 27/11/2026 (Intervals.icu simulé) ; test réel à faire |
 | LCO | Codé (F-140 à F-146) ; recette PC faite le 01/12/2026 (Intervals.icu simulé : écran Coach, envoi d'une séance dans le calendrier de l'athlète avec l'étiquette coach-, écran Entraîneur, carte de l'accueil) ; test réel à faire avec le compte de mon père |
 | LD | Codé (F-150 à F-159, F-166, F-167) ; recette PC faite le 21/12/2026 (données simulées) ; test réel à faire avec mon emploi du temps de Nantes et mon Google Agenda |
+| LS | Codé (F-170 à F-175) ; recette PC faite le 29/12/2026 (Intervals.icu et athlètes simulés) ; test réel à faire |
 
 **Mise en ligne :** faite le 26/11/2026 sur GitHub Pages (https://quentinmonnier04.github.io/appli-triathlon/).
 
