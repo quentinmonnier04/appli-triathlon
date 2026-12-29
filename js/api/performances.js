@@ -11,7 +11,7 @@ import { lireCache, ecrireCache } from '../cache/stockage.js';
 import { estPerime } from '../logique/activites.js';
 import { jourISO } from '../logique/dates.js';
 import {
-  SPORTS_PERF, DUREES_RECORDS, DISTANCES_RECORDS, DUREES_FC, codeCourbe, pointsAuxDurees, tempsAuxDistances, activiteDuRecord,
+  SPORTS_PERF, DUREES_RECORDS, DISTANCES_RECORDS, codeCourbe, pointsAuxDurees, tempsAuxDistances, activiteDuRecord,
   pointsCourbe, serieEftp,
 } from '../logique/performances.js';
 import { ajouterJours } from '../logique/dates.js';
@@ -38,16 +38,13 @@ export async function lirePerformances(sportCode, periode, { forcer = false } = 
   if (cache && !forcer && !estPerime(cache.charge_le)) return { ...cache.donnees, charge_le: cache.charge_le };
   const sport = SPORTS_PERF.find((s) => s.code === sportCode) ?? SPORTS_PERF[0];
   try {
-    // F-113 : GET /athlete/{id}/hr-curves{ext} (type, curves) -> DataCurveSetHRCurve (secs, values en bpm).
-    const [puissance, allure, fc] = await Promise.all([
+    const [puissance, allure] = await Promise.all([
       sport.puissance ? chargerCourbe('power-curves', sport.type, periode) : null,
       sport.allure ? chargerCourbe('pace-curves', sport.type, periode) : null,
-      chargerCourbe('hr-curves', sport.type, periode).catch(() => null),
     ]);
     const p = convertirRecords(puissance, 'puissance', sport.code);
     const a = convertirRecords(allure, 'allure', sport.code);
-    const f = fc?.list?.[0] ? pointsAuxDurees(fc.list[0], DUREES_FC) : [];
-    const donnees = { puissance: p.records, allure: a.records, fc: f, poids_kg: p.poids_kg };
+    const donnees = { puissance: p.records, allure: a.records, poids_kg: p.poids_kg };
     await ecrireCache(cle, donnees);
     return { ...donnees, charge_le: (await lireCache(cle)).charge_le };
   } catch (e) {
