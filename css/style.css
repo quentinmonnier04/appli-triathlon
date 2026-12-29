@@ -696,6 +696,9 @@ a.aujourdhui:active { transform: scale(0.99); }
 .jour-agenda .titre-jour.aujourdhui { color: var(--texte); }
 .jour-vide { margin: 8px 4px; }
 
+/* Ce qui était prévu, sous l'activité qui le remplace (D-82) */
+.lien-prevu { display: flex; align-items: center; min-height: var(--tactile); margin: -6px 4px 4px; padding: 0 12px; color: var(--texte-2); font-size: 14px; text-decoration: none; overflow-wrap: anywhere; }
+
 /* Séance prévue en contour (F-32) : bord pointillé à la couleur du sport, fond transparent */
 .carte-prevue { display: block; color: inherit; text-decoration: none; background: transparent; border: 2px dashed var(--couleur-sport, var(--filet-fort)); }
 .pastille-contour { color: var(--couleur-sport); }

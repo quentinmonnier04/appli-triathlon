@@ -110,8 +110,38 @@ export function champsNonGardes(corps, brut) {
     ? String(brut?.[c] ?? '').trim() !== corps[c].trim() : nombre(brut?.[c]) !== nombre(corps[c]))).map((c) => LIBELLES[c]);
 }
 
-// Séances prévues, avec faite = true pour celles auxquelles une activité est rattachée.
-export function marquerFaites(prevues, activites) {
-  const faites = new Set(activites.map((a) => a.seance_prevue_id).filter(Boolean));
-  return prevues.map((p) => (faites.has(p.id) ? { ...p, faite: true } : p));
+// --- L'activité faite remplace la séance prévue (F-32, D-82) ---
+
+// En dessous de cette part de la durée prévue, une activité du même sport n'est pas la séance (ex. trajet à vélo).
+const PART_MINI = 1 / 3;
+
+// Écart entre une séance prévue et une activité, en minutes ; la durée compte plus que l'heure, qui change souvent.
+function ecart(p, a) {
+  const minutes = (h) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  const duree = p.duree_s && a.duree_s ? Math.abs(p.duree_s - a.duree_s) / 60 : 60;
+  const heure = p.heure && a.heure ? Math.abs(minutes(p.heure) - minutes(a.heure)) / 10 : 0;
+  return duree + heure;
+}
+
+// Séances prévues faites : Map id de la séance prévue -> activité. D'abord le lien donné par Intervals.icu
+// (paired_event_id) ; il manque pour certaines activités : sinon même jour et même sport, une activité par séance,
+// la plus proche d'abord. La course objectif et le repos gardent leur place.
+export function rapprocher(prevues, activites) {
+  const faites = new Map();
+  const seances = prevues.filter((p) => !p.objectif && p.sport !== 'REPOS');
+  for (const p of seances) {
+    const liee = activites.find((a) => a.seance_prevue_id === p.id);
+    if (liee) faites.set(p.id, liee);
+  }
+  const prises = new Set();
+  const paires = seances.filter((p) => !faites.has(p.id)).flatMap((p) => activites
+    .filter((a) => !a.seance_prevue_id && a.date === p.date && a.sport === p.sport
+      && !(p.duree_s && a.duree_s && a.duree_s < p.duree_s * PART_MINI))
+    .map((a) => ({ p, a, ecart: ecart(p, a) }))).sort((x, y) => x.ecart - y.ecart);
+  for (const { p, a } of paires) {
+    if (faites.has(p.id) || prises.has(a)) continue;
+    faites.set(p.id, a);
+    prises.add(a);
+  }
+  return faites;
 }

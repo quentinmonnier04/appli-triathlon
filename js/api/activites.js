@@ -11,13 +11,14 @@
 // L'identifiant athlète "0" désigne le propriétaire de la clé (5.4).
 
 import { requeteAuthentifiee } from './client.js';
+import { chargerSeancesPrevues } from './evenements.js';
 import { lireCache, ecrireCache, supprimerCachePrefixe } from '../cache/stockage.js';
 import { sportDepuisType, sport } from '../logique/sports.js';
 import { fusionnerActivites, estPerime as estPerimeLocal } from '../logique/activites.js';
 import { effortsAChercher, barresHistogramme } from '../logique/analyse.js';
 import { courbeDeLActivite } from '../logique/performances.js';
 import { decouperSegments, alleger } from '../logique/carte.js';
-import { separerExercices, assemblerDescription, versActivite, champsACompleter, versModification, champsNonGardes, PREFIXE_FAITE } from '../logique/seance-faite.js';
+import { separerExercices, assemblerDescription, versActivite, champsACompleter, versModification, champsNonGardes, rapprocher, PREFIXE_FAITE } from '../logique/seance-faite.js';
 
 // Nombre d'activités par page du fil (F-10).
 export const TAILLE_PAGE = 20;
@@ -246,9 +247,11 @@ export async function supprimerSeanceFaite(id) {
   await oublierActivite(id);
 }
 
-// Activité rattachée à une séance prévue, cherchée du jour prévu à aujourd'hui (14 jours au plus) ; null sinon.
+// Activité qui correspond à une séance prévue, cherchée du jour prévu à aujourd'hui (14 jours au plus) ; null sinon.
+// Sans lien donné par Intervals.icu, c'est celle que l'agenda montre à la place de la séance (D-82).
 export async function activiteDeLaSeance(prevueId, debut, fin) {
-  return (await chargerActivitesEntre(debut, fin)).find((a) => a.seance_prevue_id === String(prevueId)) ?? null;
+  const [activites, prevues] = await Promise.all([chargerActivitesEntre(debut, fin), chargerSeancesPrevues(debut, debut)]);
+  return activites.find((a) => a.seance_prevue_id === String(prevueId)) ?? rapprocher(prevues, activites).get(String(prevueId)) ?? null;
 }
 
 // MapData (Intervals.icu) -> tracé interne : segments de points [lat, lng], allégés pour la carte (F-70).
