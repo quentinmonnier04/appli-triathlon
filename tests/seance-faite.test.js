@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  separerExercices, assemblerDescription, dureeFaite_s, validerSeanceFaite, versActivite, champsACompleter, marquerFaites, externalIdFaite,
+  separerExercices, assemblerDescription, dureeFaite_s, validerSeanceFaite, versActivite, champsACompleter, rapprocher, externalIdFaite,
   versModification, versEditeur, champsNonGardes,
 } from '../js/logique/seance-faite.js';
 import { convertirActivite, versRessenti } from '../js/api/activites.js';
@@ -59,7 +59,22 @@ test('champs ignorés à la création : renvoyés par une modification', () => {
 });
 
 test('séance prévue marquée faite', () => {
-  assert.deepEqual(marquerFaites([{ id: '42' }, { id: '43' }], [{ seance_prevue_id: '42' }, { seance_prevue_id: null }]), [{ id: '42', faite: true }, { id: '43' }]);
+  const liee = { seance_prevue_id: '42', date: '2026-12-22', sport: 'VELO' };
+  assert.deepEqual([...rapprocher([{ id: '42', date: '2026-12-21', sport: 'CAP' }, { id: '43', date: '2026-12-22', sport: 'VELO' }], [liee])], [['42', liee]]);
+});
+
+test('sans lien : même jour et même sport, la plus proche, une activité par séance (D-82)', () => {
+  const p = (id, x = {}) => ({ id, date: '2026-12-21', sport: 'VELO', duree_s: 3600, heure: null, ...x });
+  const a = (id, x = {}) => ({ id, date: '2026-12-21', sport: 'VELO', duree_s: 3600, heure: '18:00', seance_prevue_id: null, ...x });
+  const ids = (prevues, activites) => [...rapprocher(prevues, activites)].map(([k, v]) => [k, v.id]).sort();
+  assert.deepEqual(ids([p('1')], [a('x')]), [['1', 'x']]);
+  assert.deepEqual(ids([p('1')], [a('x', { date: '2026-12-22' }), a('y', { sport: 'CAP' })]), []);
+  assert.deepEqual(ids([p('1'), p('2', { duree_s: 7200 })], [a('long', { duree_s: 7000 }), a('court', { duree_s: 3500 })]), [['1', 'court'], ['2', 'long']]);
+  assert.deepEqual(ids([p('1', { heure: '07:00' }), p('2', { heure: '18:30' })], [a('x')]), [['2', 'x']]);
+  assert.deepEqual(ids([p('1', { duree_s: 10800 })], [a('trajet', { duree_s: 900 })]), []); // trop court
+  assert.deepEqual(ids([p('1', { duree_s: null })], [a('x')]), [['1', 'x']]);
+  assert.deepEqual(ids([p('1', { objectif: true }), p('2', { sport: 'REPOS' })], [a('x'), a('y', { sport: 'REPOS' })]), []);
+  assert.deepEqual(ids([p('1')], [a('x', { seance_prevue_id: '99' })]), []); // déjà liée à une autre séance
 });
 
 test('modifier une séance faite : seuls les champs changés partent (D-77)', () => {

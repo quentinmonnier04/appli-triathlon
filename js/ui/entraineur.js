@@ -86,7 +86,7 @@ export async function carteEntraineurProfil() {
 export async function carteProchaineSeanceCoach() {
   const jour = jourISO();
   const d = await donneesEntraineur(jour);
-  const s = d ? prochaineSeanceCoach(d.seances, jour) : null;
+  const s = d ? prochaineSeanceCoach(d.seances, jour, d.faites) : null;
   if (!s) return '';
   return `<div class="etiquette-carte titre-coach">De ton coach · ${echapperHtml(s.date === jour ? "aujourd'hui" : formaterDate(s.date))}
     · <a href="#/entraineur">tout voir</a></div>${carteSeancePrevue(s)}`;

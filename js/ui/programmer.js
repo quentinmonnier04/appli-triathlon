@@ -846,6 +846,11 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     const limite = ajouterJours(etat.date, 14);
     activiteDeLaSeance(id, etat.date, limite < aujourdhui ? limite : aujourdhui).then((a) => {
       if (!a || !$('#faite')) return;
+      if (!a.seance_prevue_id) { // D-82 : rapprochée par le jour et le sport ; « Je l'ai faite » reste possible si ce n'est pas elle
+        $('#info-faite').innerHTML = `${message('info', "Une activité du même sport a été faite ce jour-là : elle remplace cette séance dans l'agenda.")}
+          <div class="pile"><a class="bouton" href="#/activite/${encodeURIComponent(a.id)}">Voir l'activité</a></div>`;
+        return;
+      }
       $('#faite').href = `#/activite/${encodeURIComponent(a.id)}`;
       $('#faite').textContent = 'Séance faite : voir le détail';
       // D-77 : ici on ne change que le prévu ; ce qui a été fait se corrige sur la séance faite.

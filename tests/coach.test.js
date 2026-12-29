@@ -83,6 +83,13 @@ test('F-145 : séances de l\'écran Entraîneur, passées (faite ou non) et à v
   assert.deepEqual(r.passees.map((s) => [s.id, s.faite]), [['2', false], ['1', true]]);
 });
 
+test('D-82 : la séance du jour déjà faite n\'est plus à venir', () => {
+  const seances = [{ id: '3', date: '2026-12-01' }, { id: '4', date: '2026-12-03' }];
+  const r = seancesEntraineur(seances, ['3'], '2026-12-01');
+  assert.deepEqual([r.a_venir.map((s) => s.id), r.passees.map((s) => s.id)], [['4'], ['3']]);
+  assert.equal(prochaineSeanceCoach(seances, '2026-12-01', ['3']).id, '4');
+});
+
 test('F-146 : prochaine séance du coach dans les 7 jours', () => {
   const seances = [{ id: '9', date: '2026-12-09' }, { id: '4', date: '2026-12-03' }, { id: '1', date: '2026-11-30' }];
   assert.equal(prochaineSeanceCoach(seances, '2026-12-01').id, '4');

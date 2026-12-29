@@ -10,7 +10,7 @@ import { estPerime } from '../logique/activites.js';
 import { grilleMois, jourISO } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import {
-  echapperHtml, formaterDateHeure, formaterDistance, formaterDureeLongue, formaterEntier, formaterKm,
+  echapperHtml, formaterDateHeure, formaterDistance, formaterDuree, formaterDureeLongue, formaterEntier, formaterKm,
 } from '../logique/format.js';
 import {
   bandeauHorsLigne, carteActivite, carteSeancePrevue, messageErreurApi, squelette, stat, boutonIcone, anneauSport,
@@ -49,14 +49,20 @@ function blocTotauxPrevus(prevues, vitesses) {
     ${stat('Distance', formaterKm(t.distance_m))}
     ${stat('Séances', String(t.nombre))}
   </div>
-  <ul class="totaux-sports" aria-label="Prévu par sport">${totauxParSport(seances).map(anneauSport).join('')}</ul>
+  <ul class="totaux-sports" aria-label="Prévu par sport">${totauxParSport(seances).map((l) => anneauSport(l, { prevu: true })).join('')}</ul>
   ${estimee ? '<p class="doux petit-texte">Km estimés avec ta vitesse moyenne quand la séance est en durée.</p>' : ''}</div>`;
+}
+
+// D-82 : sous une activité qui remplace une séance prévue, un lien discret vers ce qui était prévu.
+function lienPrevu(p) {
+  const duree = formaterDuree(p.duree_s);
+  return `<a class="lien-prevu" href="#/seance/${encodeURIComponent(p.id)}">Prévu : ${echapperHtml(p.titre)}${duree ? ` · ${echapperHtml(duree)}` : ''}</a>`;
 }
 
 // Prévu puis réalisé d'un jour (F-31, F-34) ; activités cliquables vers leur détail.
 function contenuJour(elements) {
   if (!elements || (!elements.prevues.length && !elements.activites.length)) return '<p class="doux jour-vide">Rien ce jour-là.</p>';
-  return elements.prevues.map(carteSeancePrevue).join('') + elements.activites.map((a) => carteActivite(a)).join('');
+  return elements.prevues.map(carteSeancePrevue).join('') + elements.activites.map((a) => carteActivite(a) + (a.prevue ? lienPrevu(a.prevue) : '')).join('');
 }
 
 // F-30 : grille du mois ; points pleins = activités, cercles = séances prévues (F-32).

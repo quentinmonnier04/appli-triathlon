@@ -10,7 +10,7 @@ import { estPerime } from '../logique/activites.js';
 import { comparaisonMois, sportsParJour, volumeSemaine, totauxSemaine } from '../logique/totaux.js';
 import { phraseForme, positionJauge } from '../logique/forme.js';
 import { activitesSansRpe } from '../logique/ressenti.js';
-import { marquerFaites } from '../logique/seance-faite.js';
+import { rapprocher } from '../logique/seance-faite.js';
 import { cheminCourbe, progression } from '../logique/graphique.js';
 import {
   grilleMois, libelleMois, lundiDe, memeJourMoisPrecedent, joursEntre, jourISO, numeroSemaine, libelleJourCourt, ajouterJours,
@@ -39,22 +39,25 @@ const HAUTEUR_COURBE = 34;
 const SEGMENTS_FORME = ['Fatigue', 'En charge', 'Équilibré', 'Frais'];
 
 // F-20 : bloc "Aujourd'hui" (design E) : fond à la couleur du sport, titre en grand et durée à droite,
-// détail de la séance dessous ; "Repos" si rien n'est prévu (ouvre la semaine en cours dans l'Agenda).
+// détail de la séance dessous ; une fois faite, l'activité prend sa place (D-82) ; "Repos" si rien n'est prévu (ouvre la semaine en cours dans l'Agenda).
 function widgetSeanceDuJour(prevues, activites, jour, allures) {
-  const duJour = marquerFaites(prevues, activites).filter((s) => s.date === jour && !s.objectif); // la course du jour a son propre widget (F-80)
+  const faites = rapprocher(prevues, activites);
+  const duJour = prevues.filter((s) => s.date === jour && !s.objectif); // la course du jour a son propre widget (F-80)
   if (!duJour.length) {
     return `<a class="aujourdhui sport-REPOS" href="#/agenda?vue=semaine&date=${jour}" aria-label="Séance du jour : repos. Ouvrir l'agenda de la semaine">
       <div class="aujourdhui-tete"><span>Aujourd'hui · Repos</span>${iconeSport('REPOS', 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">Repos</span></div>
       <span class="aujourdhui-detail">Rien n'est prévu aujourd'hui.</span></a>`;
   }
-  return duJour.map((s) => {
+  return duJour.map((prevue) => {
+    const activite = faites.get(prevue.id);
+    const s = activite ? { ...activite, blocs: null } : prevue;
     const sp = sport(s.sport);
     const details = [s.heure, formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
     const detail = (s.blocs?.length ? graphiqueSeance(s, allures, { compact: true }) : '')
       + (s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''); // consignes (F-137)
-    return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/seance/${encodeURIComponent(s.id)}">
-      <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${s.faite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
+    return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/${activite ? 'activite' : 'seance'}/${encodeURIComponent(s.id)}">
+      <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${activite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>
         ${s.duree_s ? `<span class="aujourdhui-duree">${formaterDureeSaisie(s.duree_s)}</span>` : ''}</div>
       ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>`;

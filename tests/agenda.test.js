@@ -32,11 +32,18 @@ test('libellé de la période (jj/mm/aaaa)', () => {
 test('séances prévues et activités regroupées par jour (F-31, F-34)', () => {
   const r = elementsParJour(
     [{ id: 'a1', date: '2026-11-20', heure: '18:00' }, { id: 'a2', date: '2026-11-20', heure: '07:00' }],
-    [{ id: 'p1', date: '2026-11-20' }, { id: 'p2', date: '2026-11-21' }],
+    [{ id: 'p1', date: '2026-11-20', sport: 'VELO' }, { id: 'p2', date: '2026-11-21' }],
   );
   assert.deepEqual(r['2026-11-20'].activites.map((a) => a.id), ['a2', 'a1']);
   assert.deepEqual(r['2026-11-20'].prevues.map((p) => p.id), ['p1']);
   assert.deepEqual(r['2026-11-21'], { prevues: [{ id: 'p2', date: '2026-11-21' }], activites: [] });
+});
+
+test("une activité faite remplace la séance prévue du jour (D-82)", () => {
+  const prevues = [{ id: 'p1', date: '2026-11-20', sport: 'CAP' }, { id: 'p2', date: '2026-11-20', sport: 'VELO' }];
+  const r = elementsParJour([{ id: 'a1', date: '2026-11-20', heure: '18:00', sport: 'CAP', seance_prevue_id: null }], prevues);
+  assert.deepEqual(r['2026-11-20'].prevues.map((p) => p.id), ['p2']);
+  assert.equal(r['2026-11-20'].activites[0].prevue.id, 'p1');
 });
 
 test('totaux de la période (F-33) : valeurs absentes = 0', () => {

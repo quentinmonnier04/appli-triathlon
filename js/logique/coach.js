@@ -77,18 +77,18 @@ export function alertesCoach({ semaines, tsb = null }) {
 }
 
 // F-145 : séances du coach réparties en "à venir" (aujourd'hui compris, dans l'ordre) et "passées" (la plus récente
-// d'abord), chacune marquée faite si une activité y est associée (idsFaites : paired_event_id des activités).
+// d'abord), chacune marquée faite si une activité lui correspond (idsFaites, D-82) ; celle du jour passe avec elles une fois faite.
 export function seancesEntraineur(seances, idsFaites, jour) {
   const faites = new Set((idsFaites ?? []).map(String));
   const triees = [...seances].sort((a, b) => a.date.localeCompare(b.date));
   return {
-    a_venir: triees.filter((s) => s.date >= jour),
-    passees: triees.filter((s) => s.date < jour).reverse().map((s) => ({ ...s, faite: faites.has(String(s.id)) })),
+    a_venir: triees.filter((s) => s.date >= jour && !faites.has(String(s.id))),
+    passees: triees.map((s) => ({ ...s, faite: faites.has(String(s.id)) })).filter((s) => s.date < jour || s.faite).reverse(),
   };
 }
 
-// F-146 : prochaine séance du coach entre aujourd'hui et dans 6 jours, ou null.
-export function prochaineSeanceCoach(seances, jour) {
+// F-146 : prochaine séance du coach entre aujourd'hui et dans 6 jours, pas encore faite, ou null.
+export function prochaineSeanceCoach(seances, jour, idsFaites = []) {
   const fin = ajouterJours(jour, 6);
-  return [...seances].filter((s) => s.date >= jour && s.date <= fin).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
+  return [...seances].filter((s) => s.date >= jour && s.date <= fin && !idsFaites.includes(String(s.id))).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null;
 }
