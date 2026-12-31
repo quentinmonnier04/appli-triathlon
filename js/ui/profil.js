@@ -35,6 +35,12 @@ function lienPerformances() {
     ${flecheLien()}<p class="doux">Tes records par sport : puissance, course et natation.</p></a>`;
 }
 
+// Lot LS : seuils SV1 et SV2 estimés, zones et répartition (E-21).
+function lienSeuils() {
+  return `<a class="carte carte-lien" href="#/seuils"><div class="etiquette-carte">Seuils SV1 et SV2</div>
+    ${flecheLien()}<p class="doux">Estimés avec tes séances : zones, répartition et progression.</p></a>`;
+}
+
 // Lot LC2 : matériel et usure (E-13).
 function lienMateriel() {
   return `<a class="carte carte-lien" href="#/materiel"><div class="etiquette-carte">Matériel</div>
@@ -140,7 +146,7 @@ function cartesSeuils(reglages) {
 }
 
 function rendreProfil(p, montre) {
-  return `${enTete(p.nom, montre)}${lienObjectif()}${lienPerformances()}${lienMateriel()}${lienMesSeances()}${lienDisponibilites()}${carteTotaux(p)}${carteParSport(p.activites)}${cartesSeuils(p.reglages)}`;
+  return `${enTete(p.nom, montre)}${lienObjectif()}${lienPerformances()}${lienSeuils()}${lienMateriel()}${lienMesSeances()}${lienDisponibilites()}${carteTotaux(p)}${carteParSport(p.activites)}${cartesSeuils(p.reglages)}`;
 }
 
 // Largeur des barres (CSP : pas de style inline dans le HTML ; element.style est permis).

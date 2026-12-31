@@ -540,7 +540,6 @@ a.aujourdhui:active { transform: scale(0.99); }
 .aujourdhui .graphique-seance rect.barre-estimee { fill-opacity: 0.4; stroke: var(--sur-sport); }
 @media (max-width: 380px) { .aujourdhui-titre, .aujourdhui-duree { font-size: 36px; } }
 
-.seance-du-jour { color: inherit; }
 .description-seance {
   margin: 10px 0 0;
   color: var(--texte-2);
@@ -1526,3 +1525,52 @@ form:not(.en-lecture) .seulement-lecture { display: none !important; } /* F-165 
 .etapes-lues li:first-child { border-top: 0; }
 .etapes-lues strong { flex: 0 0 38%; }
 .etapes-suppositions { margin: 4px 0 12px; padding-left: 18px; color: var(--texte-2); font-size: 14px; }
+/* --- Seuils SV1 et SV2 (E-21, lot LS, D-83) --- */
+.seuils-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 10px 0; }
+.seuil { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 14px; }
+.seuil .etiquette-carte { margin: 0; }
+.chiffre-seuil { font-size: clamp(30px, 10vw, 42px); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.chiffre-seuil .unite { font-size: 14px; font-weight: 700; letter-spacing: 0; }
+.confiance { align-self: flex-start; margin-top: 4px; padding: 2px 8px; border: 1px solid var(--filet-fort); border-radius: var(--rayon); font-size: 12px; font-weight: 700; }
+.confiance-bonne { border-color: var(--texte); }
+.confiance-faible { border-style: dashed; color: var(--texte-2); }
+.indices { list-style: none; margin: 0; padding: 0; }
+.indices li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--filet); font-size: 14px; }
+.indice-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.groupe-zones { padding: 10px 0; border-top: 1px solid var(--filet); }
+.groupe-zones .zone-pastille, .legende-trois .zone-pastille { display: inline-block; vertical-align: -1px; }
+.ligne-zone-estimee { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 8px; padding-top: 8px; font-size: 14px; }
+.bornes-zone { display: flex; flex-direction: column; text-align: right; font-variant-numeric: tabular-nums; }
+.intensite-1 { background: var(--zone-2); fill: var(--zone-2); }
+.intensite-2 { background: var(--zone-3); fill: var(--zone-3); }
+.intensite-3 { background: var(--zone-5); fill: var(--zone-5); }
+.barre-trois { display: block; width: 100%; height: 14px; }
+.legende-trois { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 8px 0; font-size: 14px; }
+.phrase-repartition { margin: 6px 0 8px; }
+.phrase-repartition strong { font-size: 20px; font-weight: 900; }
+.semaine-trois { display: grid; grid-template-columns: 44px minmax(0, 1fr) 92px; gap: 8px; align-items: center; min-height: 26px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.semaine-trois > :last-child { text-align: right; }
+.marge-seuil { fill: var(--texte-2); fill-opacity: 0.18; stroke: none; }
+.ligne-seuil { stroke: var(--texte); stroke-width: 1.5; }
+.ligne-grille { stroke: var(--filet); stroke-width: 1; }
+.nom-seuil { font-weight: 800; fill: var(--texte); }
+.point-palier { fill: var(--couleur-sport); fill-opacity: 0.55; }
+.point-courbe { fill: var(--couleur-sport); stroke: var(--carte); stroke-width: 2; }
+
+/* D-85 : écrans allégés (détails repliés) et évolution des zones */
+.ligne-lien { justify-content: space-between; border: 1px solid var(--filet); background: var(--carte); font-weight: 700; }
+.detail-seance { margin: -6px 0 var(--espace); padding: 0 16px; }
+.detail-seance summary { min-height: var(--tactile); display: flex; align-items: center; color: var(--texte-2); font-size: 14px; font-weight: 700; cursor: pointer; }
+.detail-seance[open] { padding-bottom: 12px; }
+li .detail-seance { flex-basis: 100%; margin: 0; padding: 0; }
+.detail-seance summary::after, .carte-repliee summary::after, .aide-dispo summary:not(.bouton)::after { content: ''; width: 7px; height: 7px; margin-left: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.detail-seance[open] summary::after, .carte-repliee[open] > summary::after, .aide-dispo[open] > summary:not(.bouton)::after { transform: translateY(2px) rotate(225deg); }
+.consignes-completes { margin: 6px 0 0; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+.carte-repliee { padding-top: 6px; padding-bottom: 6px; }
+.carte-repliee[open] { padding-bottom: 16px; }
+.carte-repliee summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--tactile); font-weight: 800; cursor: pointer; }
+.phrase-evolution { display: flex; flex-direction: column; gap: 2px; margin: 8px 0 10px; font-variant-numeric: tabular-nums; }
+.aires-zones path { fill-opacity: 0.28; }
+.limite-zone { fill: none; stroke: var(--texte); stroke-width: 2; stroke-linejoin: round; }
+.point-limite { fill: var(--texte); stroke: var(--carte); stroke-width: 1; }
+#remonter { margin-top: 12px; }

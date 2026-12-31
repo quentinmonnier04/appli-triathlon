@@ -8,7 +8,7 @@ import { lirePerformances, lireEftp } from '../api/performances.js';
 import { lireSourceCalculs } from '../api/charge.js';
 import { resumesAJour } from '../api/efforts.js';
 import { agregerRecords } from '../logique/efforts.js';
-import { SPORTS_PERF as SPORTS_P, DUREES_RECORDS, DISTANCES_RECORDS, DUREES_FC } from '../logique/performances.js';
+import { SPORTS_PERF as SPORTS_P, DUREES_RECORDS, DISTANCES_RECORDS } from '../logique/performances.js';
 import { lireMesSports } from '../api/session.js';
 import { SPORTS_PERF as TOUS_SPORTS_PERF, formaterWkg, resumeEftp, fusionnerRecords } from '../logique/performances.js';
 import { graduations } from '../logique/analyse.js';
@@ -37,14 +37,6 @@ function tableauAllure(records, sportCode) {
     <div class="tableau-defilant"><table class="intervalles tableau-analyse"><thead><tr><th scope="col">Distance</th><th scope="col">Temps</th><th scope="col">Allure</th></tr></thead>
     <tbody>${records.map((r) => `<tr><th scope="row">${echapperHtml(libelleEffort(r))}</th><td>${echapperHtml(formaterDuree(r.temps_s) ?? '')}</td>
       <td>${echapperHtml(formaterVitesse(sportCode, r.distance, r.temps_s) ?? '')}</td></tr>`).join('')}</tbody></table></div></div>`;
-}
-
-// F-113 : FC maximale tenue selon la durée.
-function tableauFc(records) {
-  if (!records?.length) return '';
-  return `<div class="carte"><h2>Fréquence cardiaque</h2>
-    <div class="tableau-defilant"><table class="intervalles tableau-analyse"><thead><tr><th scope="col">Durée</th><th scope="col">FC max tenue</th></tr></thead>
-    <tbody>${records.map((r) => `<tr><th scope="row">${echapperHtml(libelleEffort(r))}</th><td>${echapperHtml(`${formaterEntier(r.valeur)} bpm`)}</td></tr>`).join('')}</tbody></table></div></div>`;
 }
 
 // F-115 : eFTP sur la dernière année : valeur actuelle, écart depuis un an, petite courbe.
@@ -98,13 +90,13 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
       surProgres: (fait, total) => { zone.innerHTML = `<div class="carte"><p class="doux">Calcul de tes records : ${fait} / ${total} séances...</p></div>`; },
     });
     const resumes = r.resumes.filter((x) => x.sport === sportCode);
-    const records = agregerRecords(resumes, { durees: DUREES_RECORDS, dureesFc: DUREES_FC, distances: DISTANCES_RECORDS[sportCode] ?? [] });
+    const records = agregerRecords(resumes, { durees: DUREES_RECORDS, distances: DISTANCES_RECORDS[sportCode] ?? [] });
     const anciens = await lirePerformances(sportCode, 'avant12mois', { forcer }).catch(() => null);
     const puissance = fusionnerRecords(records.puissance, (anciens?.puissance ?? []).map((x) => ({ ...x, poids_kg: anciens.poids_kg })));
     const poids = puissance.find((x) => x.poids_kg > 0)?.poids_kg ?? null;
     return {
       puissance: sport?.puissance ? puissance : [], allure: sport?.allure ? fusionnerRecords(records.allure, anciens?.allure ?? []) : [],
-      fc: fusionnerRecords(records.fc, anciens?.fc ?? []), sansAnciens: !anciens,
+      sansAnciens: !anciens,
       poids_kg: poids, charge_le: r.charge_le, horsLigne: r.horsLigne, appli: true, echecs: r.echecs ?? 0,
     };
   }
@@ -115,7 +107,7 @@ export async function afficherPerformances(conteneur, segments, params = {}) {
       ? `${donnees.sansAnciens ? 'Tes records des 12 derniers mois : les plus anciens n\'ont pas pu être chargés.' : 'Tes records all time.'}${donnees.echecs ? ` ${donnees.echecs} séances n'ont pas pu être analysées : touche Rafraîchir pour reprendre.` : ''}`
       : 'Tes records all time.';
     const html = carteEftp(eftp, sportCode, largeur) + tableauPuissance(donnees.puissance, donnees.poids_kg)
-      + tableauAllure(donnees.allure, sportCode) + tableauFc(donnees.fc);
+      + tableauAllure(donnees.allure, sportCode);
     zone.innerHTML = html || '<div class="carte"><p class="doux">Aucun record pour ce sport.</p></div>';
     $('#etat').innerHTML = donnees.horsLigne ? bandeauHorsLigne(donnees.charge_le) : '';
   }

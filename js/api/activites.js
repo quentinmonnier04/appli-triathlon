@@ -237,7 +237,7 @@ export async function modifierSeanceFaite(activite, s) {
 
 // Activité modifiée ou supprimée : ce qui en est gardé sur l'appareil est à recharger.
 async function oublierActivite(id) {
-  for (const p of ['activite:', 'charge:', 'resume:']) await supprimerCachePrefixe(`${p}${id}`);
+  for (const p of ['activite:', 'charge:', 'resume:', 'seuils:']) await supprimerCachePrefixe(`${p}${id}`);
   await invaliderListes();
 }
 

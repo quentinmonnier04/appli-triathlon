@@ -82,7 +82,7 @@ function vueMois(date, parJour, jourChoisi, aujourdhui) {
   return `<div class="grille-agenda" role="group" aria-label="Jours du mois">
     ${['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((j) => `<span class="mini-entete" aria-hidden="true">${j}</span>`).join('')}${cases}</div>
     <div class="legende"><span class="legende-plein">Réalisé</span><span class="legende-contour">Prévu</span></div>
-    <p class="doux aide-glisser">Garde le doigt appuyé sur un jour qui a du prévu pour le déplacer vers un autre jour.</p>`;
+    <p class="doux aide-glisser">Appui long sur un jour : déplacer sa séance.</p>`;
 }
 
 // F-31 / F-35, D-28 : liste jour par jour, seulement les jours occupés, du plus récent au plus ancien (toutes les vues).

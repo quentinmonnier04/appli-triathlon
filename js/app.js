@@ -13,6 +13,7 @@ import { afficherProfil } from './ui/profil.js';
 import { afficherBilan } from './ui/bilan.js';
 import { afficherForme } from './ui/forme.js';
 import { afficherPerformances } from './ui/performances.js';
+import { afficherSeuils } from './ui/seuils.js';
 import { afficherControle } from './ui/controle.js';
 import { afficherMateriel } from './ui/materiel.js';
 import { afficherObjectif } from './ui/objectif.js';
@@ -41,6 +42,7 @@ const ROUTES = {
   profil: afficherProfil,
   bilan: afficherBilan,
   performances: afficherPerformances, // E-12, ouvert depuis le Profil (lot LP)
+  seuils: afficherSeuils, // E-21, ouvert depuis le Profil (lot LS)
   controle: afficherControle, // E-14, ouvert depuis Réglages (lot LC1)
   materiel: afficherMateriel, // E-13, ouvert depuis le Profil (lot LC2)
   forme: afficherForme, // historique de la forme, ouvert depuis le widget Forme (F-26)
@@ -102,7 +104,7 @@ async function afficherRoute(haut = null) {
 
   navigation.classList.toggle('masque', !connecte);
   // Le détail dépend de l'onglet Activités ; les Réglages s'ouvrent depuis le Profil (9.1) ; le bilan depuis l'Accueil.
-  const onglet = { disponibilites: 'agenda', 'importer-captures': 'agenda', activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'importer-plan': 'accueil', repartition: 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
+  const onglet = { disponibilites: 'agenda', 'importer-captures': 'agenda', activite: 'activites', reglages: 'profil', seances: 'profil', performances: 'profil', seuils: 'profil', controle: 'profil', materiel: 'profil', coach: 'profil', entraineur: 'profil', bilan: 'accueil', forme: 'accueil', objectif: 'accueil', 'importer-plan': 'accueil', repartition: 'accueil', 'seance-type': 'accueil', placer: 'accueil', emplacement: 'accueil' }[route] ?? route;
   navigation.querySelectorAll('a').forEach((a) => a.classList.toggle('actif', a.dataset.onglet === onglet));
   // Chaque écran a sa propre zone : un écran quitté qui finit de charger n'écrit plus par-dessus le suivant (D-76).
   const zone = document.createElement('div');

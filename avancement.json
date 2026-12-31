@@ -22,6 +22,8 @@
     {"nom": "Plan structuré créé depuis la description", "etat": "faite"},
     {"nom": "Allures de course en min/km dans les séances", "etat": "faite"},
     {"nom": "L'activité faite remplace la séance prévue", "etat": "faite"},
+    {"nom": "Seuils SV1 et SV2, zones et répartition polarisée", "etat": "en_cours"},
+    {"nom": "Écrans allégés et évolution des zones", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
     {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},

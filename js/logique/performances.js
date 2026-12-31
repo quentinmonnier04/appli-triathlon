@@ -179,9 +179,6 @@ export function formaterWkg(watts, poids_kg) {
   return String(Math.round((watts / poids_kg) * 100) / 100).replace('.', ',');
 }
 
-// --- F-113 : FC maximale tenue selon la durée ---
-export const DUREES_FC = [60, 300, 1200, 3600];
-
 // --- F-115 : évolution de l'eFTP (wellness, sportInfo : type, eftp) ---
 // Wellness[] -> [{ date, eftp }] pour un type de sport (Ride, Run), jours sans eFTP retirés, ordre chronologique.
 export function serieEftp(wellness, type) {

@@ -94,7 +94,7 @@ export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
         <span class="doux">${s.faite ? 'Fait' : 'Prévu'}${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
-    ${estSeanceExercices(s) ? listeExercices(s) : ''}${s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''}</a>`;
+    ${noteCourte(s)}</a>${detailSeance(s)}`;
 }
 
 // Carte de la course objectif dans l'agenda (F-80) : elle ouvre l'écran Objectif.
@@ -196,10 +196,27 @@ export function listeExercices(seance) {
   }).join('')}</span>`;
 }
 
+// D-85 : une séance n'affiche que l'essentiel ; ses exercices et ses consignes se déplient au toucher. Une note d'une
+// ligne reste visible : la replier ne ferait pas gagner de place.
+const estNoteCourte = (s) => !estSeanceExercices(s) && s.description?.length <= 60 && !s.description.includes('\n');
+export function noteCourte(s) {
+  return estNoteCourte(s) ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : '';
+}
+export function detailSeance(s) {
+  const exercices = estSeanceExercices(s);
+  if (!exercices && (!s.description || estNoteCourte(s))) return '';
+  return `<details class="detail-seance"><summary>${exercices ? resumeExercices(s) : 'Voir les consignes'}</summary>
+    ${exercices ? listeExercices(s) : ''}${s.description ? `<p class="consignes-completes">${echapperHtml(s.description)}</p>` : ''}</details>`;
+}
+export function resumeExercices(s) {
+  const nb = s.blocs.reduce((n, b) => n + normaliserBloc(b).exercices.length, 0);
+  return `${nb} exercice${nb > 1 ? 's' : ''}`;
+}
+
 // Graphique des blocs d'une séance (F-41, F-84, F-20) : une barre par étape, largeur = durée, hauteur et
 // couleur = zone ; barre en pointillés = durée estimée (étape en distance sans allure seuil). '' si rien à dessiner.
 export function graphiqueSeance(seance, allures = {}, { compact = false } = {}) {
-  if (estSeanceExercices(seance)) return listeExercices(seance);
+  if (estSeanceExercices(seance)) return compact ? detailSeance({ blocs: seance.blocs }) : listeExercices(seance); // D-85
   const largeur = 300;
   const hauteur = compact ? 40 : 80;
   const barres = barresSeance(seance, allures);

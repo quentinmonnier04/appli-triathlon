@@ -17,11 +17,12 @@ import {
 } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import { formaterDureeSaisie } from '../logique/seance.js';
+import { estSeanceExercices } from '../logique/renforcement.js';
 import {
   echapperHtml, formaterDistance, formaterDuree, formaterDureeLongue, formaterEntier, formaterDate, formaterJourMois,
 } from '../logique/format.js';
 import {
-  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, boutonIcone, flecheLien,
+  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, detailSeance, noteCourte, boutonIcone, flecheLien,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { afficherCarteParcours } from './carte.js';
@@ -54,13 +55,12 @@ function widgetSeanceDuJour(prevues, activites, jour, allures) {
     const s = activite ? { ...activite, blocs: null } : prevue;
     const sp = sport(s.sport);
     const details = [s.heure, formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
-    const detail = (s.blocs?.length ? graphiqueSeance(s, allures, { compact: true }) : '')
-      + (s.description ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : ''); // consignes (F-137)
+    const detail = (s.blocs?.length && !estSeanceExercices(s) ? graphiqueSeance(s, allures, { compact: true }) : '') + noteCourte(s);
     return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/${activite ? 'activite' : 'seance'}/${encodeURIComponent(s.id)}">
       <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${activite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>
         ${s.duree_s ? `<span class="aujourdhui-duree">${formaterDureeSaisie(s.duree_s)}</span>` : ''}</div>
-      ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>`;
+      ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>${detailSeance(s)}`; // exercices et consignes (F-137) repliés (D-85)
   }).join('');
 }
 
@@ -117,9 +117,8 @@ function widgetUsure(arbre) {
 
 // F-62 : accès au bilan du jour.
 function lienBilan(jour) {
-  return `<a class="carte carte-lien" href="#/bilan?date=${jour}">
-    <div class="etiquette-carte">Bilan du jour</div>${flecheLien()}
-    <p class="doux">Fatigue, sommeil, douleurs, poids : note ta journée.</p></a>`;
+  return `<a class="rappel ligne-lien" href="#/bilan?date=${jour}"><span>Bilan du jour</span>
+    <span class="lien-fleche-ligne">${icone('fleche')}</span></a>`;
 }
 
 // F-21 : dernière activité, qui ouvre son détail ; petite carte du parcours dessous quand elle en a un (F-71, D-29).

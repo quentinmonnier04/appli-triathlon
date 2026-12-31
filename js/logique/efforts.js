@@ -122,7 +122,7 @@ export function resumeEfforts(flux, { durees, dureesFc, distances }) {
 
 // Records d'une période à partir des résumés de chaque séance : meilleure valeur par durée ou distance, et l'activité
 // (pour les W/kg avec son poids). seances : [{ id, poids_kg, resume }].
-export function agregerRecords(seances, { durees, dureesFc, distances }) {
+export function agregerRecords(seances, { durees, dureesFc = [], distances }) {
   const meilleur = (cleFamille, cle, plusGrand) => {
     let r = null;
     for (const s of seances) {
