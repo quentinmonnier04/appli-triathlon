@@ -3,9 +3,11 @@
 //   - une étape commence par "- " ; le texte placé avant la durée devient le libellé de l'étape (ex. "- Récup 2m Z1") ;
 //   - durées : 1h, 10m, 30s, 1m30s ("m" = minutes) ; distances : 1km, 400mtr ("mtr" = mètres) ;
 //   - cibles : Z4 = zone de puissance, Z4 HR = zone de FC, Z4 Pace = zone d'allure ;
+//   - cadence à vélo : après la cible, "- 10m 75% 90rpm" (guide officiel, sujet 123701 ; F-176) ;
 //   - répétition : une ligne de titre finissant par "Nx" suivie des étapes, avec une ligne vide avant et après.
 
-import { allureTexte, allureValide, plageAllure } from './allures.js';
+import { allureTexte, allureValide, zoneEtape } from './allures.js';
+import { cadenceValide, cibleZone } from './cibles.js';
 import { estBlocExercices, estSeanceExercices, blocExercicesVersTexte, texteVersBlocExercices, validerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Types de bloc (F-41) et leur titre dans le texte.
@@ -61,7 +63,8 @@ export function cibleTexte(zone, cible) {
 function etapeTexte(etape, cible, sportCode, libelle = '') {
   const quantite = etape.distance_m ? distanceTexte(etape.distance_m, sportCode) : dureeTexte(etape.duree_s ?? 0);
   const intensite = etape.allure_s ? `${allureTexte(etape.allure_s)}/km Pace` : cibleTexte(etape.zone, cible); // F-169
-  return ['-', libelle, quantite, intensite].filter(Boolean).join(' ');
+  const cadence = sportCode === 'VELO' && etape.cadence ? `${etape.cadence}rpm` : ''; // F-176
+  return ['-', libelle, quantite, intensite, cadence].filter(Boolean).join(' ');
 }
 
 // Blocs -> texte de séance Intervals.icu (F-42) ; une ligne vide sépare les blocs.
@@ -83,9 +86,9 @@ export function blocsVersTexte(blocs, sportCode) {
 
 const CIBLE_SUFFIXE = { '': 'POWER', HR: 'HR', Pace: 'PACE' };
 
-// "- [Récup ]quantité[ Zn[ HR|Pace] | m:ss/km Pace]" -> { recup, etape, cible } ou null.
+// "- [Récup ]quantité[ Zn[ HR|Pace] | m:ss/km Pace][ 90rpm]" -> { recup, etape, cible } ou null.
 function lireEtape(ligne) {
-  const m = ligne.match(/^- (Récup )?(\S+)(?: Z([1-5])(?: (HR|Pace))?| (\d{1,2}):([0-5]\d)\/km Pace)?$/);
+  const m = ligne.match(/^- (Récup )?(\S+)(?: Z([1-5])(?: (HR|Pace))?| (\d{1,2}):([0-5]\d)\/km Pace)?(?: (\d{2,3})rpm)?$/);
   if (!m) return null;
   const quantite = m[2];
   let etape;
@@ -97,6 +100,7 @@ function lireEtape(ligne) {
   else if (duree && quantite) etape = { duree_s: Number(duree[1] ?? 0) * 3600 + Number(duree[2] ?? 0) * 60 + Number(duree[3] ?? 0) };
   else return null;
   etape.zone = m[3] ? Number(m[3]) : null;
+  if (m[7]) etape.cadence = Number(m[7]);
   if (m[5]) {
     etape.allure_s = Number(m[5]) * 60 + Number(m[6]);
     return { recup: Boolean(m[1]), etape, cible: 'PACE' };
@@ -162,17 +166,18 @@ export function dureeLisible(s) {
   return `${sec ?? 0} s`;
 }
 
-// Blocs -> lignes à lire : [{ nom, detail }]. En course, l'allure est dite en min/km : celle de l'étape, sinon celles de sa
-// zone selon le profil (reglages), quand la cible est l'allure.
+// Blocs -> lignes à lire : [{ nom, detail }]. Chaque zone est chiffrée selon le sport et le profil (reglages, F-176) : allure
+// en course et en natation, watts à vélo ; une allure ou une cadence précise de l'étape est dite telle quelle.
 const NOMS_ETAPES = { ECHAUFFEMENT: 'Échauffement', RETOUR_CALME: 'Retour au calme' };
+function etapeLisible(e, cible, sportCode, reglages) {
+  const quantite = !e.distance_m ? dureeLisible(e.duree_s) : sportCode !== 'NATATION' && e.distance_m >= 1000
+    ? `${String(e.distance_m / 1000).replace('.', ',')} km` : `${e.distance_m} m`;
+  if (e.allure_s) return `${quantite} à ${allureTexte(e.allure_s)} /km`;
+  const cibles = [cibleZone(e.zone, cible, sportCode, reglages), sportCode === 'VELO' && e.cadence ? `${e.cadence} tr/min` : ''].filter(Boolean).join(', ');
+  return `${quantite}${e.zone ? ` en Z${e.zone}` : ''}${cibles ? ` (${cibles})` : ''}`;
+}
 export function resumeEtapes(blocs, sportCode, reglages = null) {
-  const lisible = (e, cible) => {
-    const quantite = !e.distance_m ? dureeLisible(e.duree_s) : sportCode !== 'NATATION' && e.distance_m >= 1000
-      ? `${String(e.distance_m / 1000).replace('.', ',')} km` : `${e.distance_m} m`;
-    if (e.allure_s) return `${quantite} à ${allureTexte(e.allure_s)} /km`;
-    const allures = sportCode === 'CAP' && cible === 'PACE' ? plageAllure(e.zone, reglages) : '';
-    return `${quantite}${e.zone ? ` en Z${e.zone}` : ''}${allures ? ` (${allures})` : ''}`;
-  };
+  const lisible = (e, cible) => etapeLisible(e, cible, sportCode, reglages);
   return blocs.map((b) => {
     if (b.type === 'REPETITIONS') {
       return { nom: `${b.repetitions} fois`, detail: `${lisible(b.effort, b.cible)}${b.recup ? `, puis ${b.recup.zone > 1 ? '' : 'récupération : '}${lisible(b.recup, b.cible)}` : ''}` };
@@ -180,6 +185,16 @@ export function resumeEtapes(blocs, sportCode, reglages = null) {
     const repos = b.type === 'CONTINU' && !b.etape.allure_s && (!b.etape.zone || b.etape.zone === 1);
     return { nom: NOMS_ETAPES[b.type] ?? (repos ? 'Récupération' : 'Effort continu'), detail: lisible(b.etape, b.cible) };
   });
+}
+
+// L'étape la plus dure (à zone égale, la plus longue), en une ligne : "5 x 4 min en Z4 (225 à 262 W)" ; '' sans étape chiffrable.
+export function etapePrincipale(seance, reglages = null) {
+  if (!seance.blocs?.length || estSeanceExercices(seance)) return '';
+  const poids = ({ e, n }) => (zoneEtape(e, reglages?.allure_seuil_ms) ?? (e.allure_s ? 5 : 0)) * 1e6 + n * (e.duree_s ?? e.distance_m / 3);
+  const etapes = seance.blocs.map((b) => ({ e: b.effort ?? b.etape, n: b.repetitions ?? 1, cible: b.cible }));
+  const { e, n, cible } = etapes.reduce((a, b) => (poids(b) > poids(a) ? b : a));
+  if (!e.zone && !e.allure_s) return '';
+  return `${n > 1 ? `${n} x ` : ''}${etapeLisible(e, cible, seance.sport, reglages)}`;
 }
 
 // --- Saisie et contrôles ---
@@ -280,6 +295,7 @@ export function validerSeance(s) {
     && (e.zone === null || e.zone === undefined || (Number.isInteger(e.zone) && e.zone >= 1 && e.zone <= 5));
   (s.blocs ?? []).forEach((b, i) => {
     if ([b.etape, b.effort, b.recup].some((e) => e && !allureValide(e.allure_s))) { erreurs[`blocs.${i}`] = 'Allure attendue en min/km, par exemple 4:30.'; return; } // F-169
+    if ([b.etape, b.effort, b.recup].some((e) => e && !cadenceValide(e.cadence))) { erreurs[`blocs.${i}`] = 'Cadence attendue entre 30 et 150 tr/min.'; return; } // F-176
     if (estBlocExercices(b)) { // F-160
       const erreur = s.sport !== 'RENFO' || !estSeanceExercices(s)
         ? "Les exercices vont dans une séance de renfo, sans bloc d'endurance." : validerBlocExercices(b);

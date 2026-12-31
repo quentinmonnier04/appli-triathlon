@@ -13,7 +13,7 @@ import { formaterTemps } from '../logique/progression.js';
 import { jourISO } from '../logique/dates.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDate } from '../logique/format.js';
-import { message, messageErreurApi, squelette, boutonIcone, groupeChoix, brancherChoix, pastilleSport, surveillerReseau, graphiqueSeance, chargerLectureDescription } from './composants.js';
+import { message, messageErreurApi, squelette, boutonIcone, groupeChoix, brancherChoix, pastilleSport, surveillerReseau, graphiqueSeance, ligneCible, chargerLectureDescription } from './composants.js';
 import { monterRepartition, disponibilitesAJour } from './repartition.js';
 
 const jjmm = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -24,14 +24,14 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 let brouillon = '';
 
 // Un bloc : sa durée, ses temps, et les séances de sa semaine.
-function apercuBloc(bloc, resume, plan, allures) {
+function apercuBloc(bloc, resume, plan, allures, reglagesSports) {
   const temps = (s) => formaterTemps(s / 60);
   const montee = resume.premiere_s === resume.derniere_s ? temps(resume.premiere_s) : `${temps(resume.premiere_s)} à ${temps(resume.derniere_s)}`;
   const lignes = [...bloc.emplacements].sort((a, b) => a.jour - b.jour || ((a.heure ?? '') < (b.heure ?? '') ? -1 : 1)).map((e) => {
     const s = plan.seances[Number(e.seanceId)];
     return `<li>${pastilleSport(s.sport)}<span>${JOURS[e.jour - 1]}${e.heure ? ` ${echapperHtml(e.heure)}` : ''}</span>
       <span class="seance-type-titre">${echapperHtml(s.titre)}</span><span class="doux">${dureeOccupee_s(s, allures) > 0 ? echapperHtml(temps(dureeOccupee_s(s, allures))) : ''}</span>
-      ${graphiqueSeance(s, allures, { compact: true })}</li>`;
+      ${graphiqueSeance(s, allures, { compact: true })}${ligneCible(s, reglagesSports)}</li>`;
   }).join('');
   return `<details class="semaine-plan"><summary><span class="semaine-corps"><span class="semaine-texte">
       <span><strong>${echapperHtml(bloc.nom)}</strong></span><span>${echapperHtml(montee)}</span></span>
@@ -40,7 +40,7 @@ function apercuBloc(bloc, resume, plan, allures) {
 }
 
 // Aperçu en trois cartes : le plan et les choix, la répartition des semaines (F-136, remplie par ui/repartition.js), l'import.
-function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, changeObjectif, choix }) {
+function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, reglagesSports, changeObjectif, choix }) {
   const { vue, debut, passees, libres } = apercu;
   const nb = vue.semaines.length;
   const infos = [];
@@ -60,7 +60,7 @@ function sectionApercu({ plan, objectif, blocsActuels, apercu, allures, changeOb
     { valeur: 'REMPLACER', libelle: 'Les remplacer' }, { valeur: 'AJOUTER', libelle: 'Ajouter à la suite' },
   ], choix.ajouter ? 'AJOUTER' : 'REMPLACER') : ''}
     <h3 class="sous-titre">Contenu des blocs</h3>
-    <div class="liste-semaines">${plan.blocs.map((b, i) => apercuBloc(b, vue.blocs[i], plan, allures)).join('')}</div></div>
+    <div class="liste-semaines">${plan.blocs.map((b, i) => apercuBloc(b, vue.blocs[i], plan, allures, reglagesSports)).join('')}</div></div>
     ${debut ? '<div class="carte"><h2>Répartition des semaines</h2><div id="repartition-import"></div></div>' : ''}
     <div class="carte"><div id="resultat-enregistrement" aria-live="polite"></div>
     <div class="pile"><button type="button" class="bouton principal ecriture" id="enregistrer-plan">Importer ce plan</button></div></div>`;
@@ -173,7 +173,7 @@ export async function afficherImportPlan(conteneur, segments = [], params = {}) 
     }
     const carte = $('#zone-apercu');
     carte.innerHTML = sectionApercu({
-      plan: lu, objectif, blocsActuels, allures, changeObjectif, choix,
+      plan: lu, objectif, blocsActuels, allures, reglagesSports, changeObjectif, choix,
       apercu: apercuImport({ ...lu, affutage: choix.ajouter ? null : lu.affutage }, { reglages: actuels, objectif: vise, allures: alluresCompletes(allures), aujourdhui }),
     });
     if (vise) monterRepartition(carte.querySelector('#repartition-import'), donnees, (blocs) => { plan = { ...plan, blocs }; });

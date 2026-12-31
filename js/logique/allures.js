@@ -29,15 +29,3 @@ export function zoneEtape(e, seuil_ms) {
   const i = BORNES.findIndex((b) => pct <= b);
   return i === -1 ? 5 : i + 1;
 }
-
-// Allures d'une zone (1 à 5) selon le profil (r : réglages du sport), telles que la montre les reçoit :
-// "4:10 à 4:25 /km", "plus lent que 5:23 /km" ; '' sans allure seuil ou sans zones d'allure.
-export function plageAllure(zone, r) {
-  const bornes = r?.zones_allure;
-  if (!zone || !(r?.allure_seuil_ms > 0) || !(bornes?.length >= zone)) return '';
-  const allure = (pct) => allureTexte(100000 / (r.allure_seuil_ms * pct));
-  const haut = bornes[zone - 1];
-  if (zone === 1) return `plus lent que ${allure(haut)} /km`;
-  if (haut >= 999) return `plus rapide que ${allure(bornes[zone - 2])} /km`; // 999 = sans limite
-  return `${allure(haut)} à ${allure(bornes[zone - 2])} /km`;
-}

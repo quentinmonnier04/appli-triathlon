@@ -4,20 +4,21 @@
 
 import { lireEntraineurEnCache, rafraichirEntraineur } from '../api/coach.js';
 import { seancesEntraineur, prochaineSeanceCoach } from '../logique/coach.js';
+import { lireReglagesSports } from '../api/profil.js';
 import { estPerime } from '../logique/activites.js';
 import { jourISO } from '../logique/dates.js';
 import { echapperHtml, formaterDate } from '../logique/format.js';
 import { bandeauHorsLigne, messageErreurApi, squelette, boutonIcone, carteSeancePrevue, flecheLien } from './composants.js';
 
-function rendre(donnees, jour) {
+function rendre(donnees, jour, reglages) {
   const { a_venir: aVenir, passees } = seancesEntraineur(donnees.seances, donnees.faites, jour);
   if (!aVenir.length && !passees.length) {
     return '<div class="carte"><p class="doux">Aucune séance de ton coach sur les 14 derniers et les 14 prochains jours.</p></div>';
   }
   const venir = aVenir.length
-    ? aVenir.map((s) => carteSeancePrevue(s, { mention: formaterDate(s.date) })).join('')
+    ? aVenir.map((s) => carteSeancePrevue(s, { mention: formaterDate(s.date), reglages })).join('')
     : '<div class="carte"><p class="doux">Rien de prévu pour l\'instant.</p></div>';
-  const passe = passees.map((s) => carteSeancePrevue(s, { mention: `${formaterDate(s.date)} · ${s.faite ? 'faite' : 'non faite'}` })).join('');
+  const passe = passees.map((s) => carteSeancePrevue(s, { mention: `${formaterDate(s.date)} · ${s.faite ? 'faite' : 'non faite'}`, reglages })).join('');
   return `<h2 class="titre-section">À venir</h2>${venir}${passees.length ? `<h2 class="titre-section">Les 14 derniers jours</h2>${passe}` : ''}`;
 }
 
@@ -32,6 +33,7 @@ export async function afficherEntraineur(conteneur) {
   const $ = (sel) => conteneur.querySelector(sel);
   const zone = $('#entraineur');
   let donnees = null;
+  const reglages = await lireReglagesSports(); // F-176
 
   async function rafraichir() {
     const bouton = $('#rafraichir');
@@ -41,7 +43,7 @@ export async function afficherEntraineur(conteneur) {
       if (!conteneur.contains(zone)) return;
       donnees = { ...frais.donnees, charge_le: frais.charge_le };
       $('#etat').innerHTML = '';
-      zone.innerHTML = rendre(donnees, jour);
+      zone.innerHTML = rendre(donnees, jour, reglages);
     } catch (e) {
       if (!conteneur.contains(zone)) return;
       if (donnees && e.type !== 'IDENTIFIANTS') {
@@ -60,7 +62,7 @@ export async function afficherEntraineur(conteneur) {
   const cache = await lireEntraineurEnCache();
   if (cache && cache.donnees.jour === jour) {
     donnees = { ...cache.donnees, charge_le: cache.charge_le };
-    zone.innerHTML = rendre(donnees, jour);
+    zone.innerHTML = rendre(donnees, jour, reglages);
     if (!estPerime(cache.charge_le)) return;
   }
   await rafraichir();
@@ -89,5 +91,5 @@ export async function carteProchaineSeanceCoach() {
   const s = d ? prochaineSeanceCoach(d.seances, jour, d.faites) : null;
   if (!s) return '';
   return `<div class="etiquette-carte titre-coach">De ton coach · ${echapperHtml(s.date === jour ? "aujourd'hui" : formaterDate(s.date))}
-    · <a href="#/entraineur">tout voir</a></div>${carteSeancePrevue(s)}`;
+    · <a href="#/entraineur">tout voir</a></div>${carteSeancePrevue(s, { reglages: await lireReglagesSports() })}`;
 }

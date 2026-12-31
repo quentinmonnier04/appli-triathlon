@@ -1574,3 +1574,7 @@ li .detail-seance { flex-basis: 100%; margin: 0; padding: 0; }
 .limite-zone { fill: none; stroke: var(--texte); stroke-width: 2; stroke-linejoin: round; }
 .point-limite { fill: var(--texte); stroke: var(--carte); stroke-width: 1; }
 #remonter { margin-top: 12px; }
+
+/* F-176 : cible chiffrée de l'étape principale d'une séance */
+.ligne-cible { display: block; flex-basis: 100%; margin-top: 6px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.detail-seance .etapes-lues { margin-bottom: 0; }

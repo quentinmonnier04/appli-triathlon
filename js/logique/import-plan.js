@@ -10,6 +10,7 @@ import { BLOC_PAR_DEFAUT, ORDRE_SPORTS, PROGRESSIONS, TEMPS_MAX_MIN } from './pr
 import { titreVariante, validerBlocs, vueDuPlan } from './blocs.js';
 import { lundiSuivant, estSansCourse, reglagesPourObjectif } from './plan.js';
 import { lireAllure } from './allures.js';
+import { lireCadence } from './cibles.js';
 import { joursEntre } from './dates.js';
 import { normaliserBloc, validerBlocExercices } from './renforcement.js';
 import { resumeOccupations, semainesJusqua } from './repartition.js';
@@ -127,8 +128,9 @@ function lireEtape(e, codeSport) {
   const zone = absent(e.zone) ? null : entier(String(e.zone).replace(/^z/i, ''), 1, 5);
   if (!absent(e.zone) && zone === null) return null;
   const allure_s = codeSport === 'CAP' ? lireAllure(e.allure) : null; // F-169
-  if (Number.isNaN(allure_s)) return null;
-  return { ...(q.distance_m ? { distance_m: q.distance_m } : { duree_s: q.duree_s }), zone, ...(allure_s ? { allure_s } : {}) };
+  const cadence = codeSport === 'VELO' ? lireCadence(e.cadence) : null; // F-176
+  if (Number.isNaN(allure_s) || Number.isNaN(cadence)) return null;
+  return { ...(q.distance_m ? { distance_m: q.distance_m } : { duree_s: q.duree_s }), zone, ...(allure_s ? { allure_s } : {}), ...(cadence ? { cadence } : {}) };
 }
 
 const TYPES_ETAPE = Object.fromEntries(TYPES_BLOC.flatMap((t) => [[t.code, t.code], [cle(t.libelle), t.code]]));
@@ -195,7 +197,7 @@ function lireSeance(s, i, erreurs, lireDescription) {
   }
   if (etapes.length) {
     const blocs = lireEtapes(s.etapes, code, s.cible);
-    if (!blocs) erreurs.push(`${nom} : une étape est incomplète (type, durée ou distance, zone de 1 à 5, allure comme 4:30).`);
+    if (!blocs) erreurs.push(`${nom} : une étape est incomplète (type, durée ou distance, zone de 1 à 5, allure comme 4:30, cadence de 30 à 150).`);
     return { ...base, blocs, description: description || null };
   }
   const q = lireQuantite(s);
@@ -405,6 +407,7 @@ Règles :
 - "type" (facultatif), selon le sport : ${types}.
 - "etapes" : ECHAUFFEMENT, CONTINU, REPETITIONS ou RETOUR_CALME, dans l'ordre, obligatoires dès qu'une séance contient des intervalles. Chaque étape a "duree_min", "duree_s" ou "distance_m" (une seule), et une "zone" de 1 (très facile) à 5 (très dur).
 - CAP : ajoute "allure" en min/km ("4:30") à chaque étape dont l'allure est connue, en plus de la "zone". Je raisonne en min/km pour la course.
+- VELO : ajoute "cadence" en tr/min (90) aux étapes où elle compte ; laisse-la absente ailleurs.
 - RENFO : "etapes" contient des blocs EXERCICES. Chaque exercice a "nom", "series" (1 à 20) et soit "repetitions" (1 à 200), soit "duree_s" (1 à 3600), jamais les deux. Facultatifs : "charge_kg", "repos_s" (entre les séries), "par_cote": true. Pour un circuit, mets "tours" et "repos_tours_s" sur le bloc. N'invente pas de charge : demande-la-moi ou ne la mets pas.
 - "cible" : FC, ALLURE ou PUISSANCE, pour toute la séance ou étape par étape.
 - "description" (facultatif, tous les sports) : les consignes que les étapes ne disent pas (watts, matériel, éducatifs, nutrition).

@@ -1,7 +1,8 @@
 // Allures de course en min/km dans les séances structurées (F-169). Séances inventées.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { lireAllure, allureTexte, zoneEtape, plageAllure } from '../js/logique/allures.js';
+import { lireAllure, allureTexte, zoneEtape } from '../js/logique/allures.js';
+import { cibleZone } from '../js/logique/cibles.js';
 import { blocsVersTexte, texteVersBlocs, validerSeance, resumeEtapes } from '../js/logique/seance.js';
 import { blocsDepuisDescription } from '../js/logique/description-seance.js';
 import { barresSeance } from '../js/logique/graphique-seance.js';
@@ -20,12 +21,12 @@ test('allure saisie et affichée', () => {
 });
 
 test('zones dites en min/km selon le profil', () => {
-  assert.equal(plageAllure(1, CAP), 'plus lent que 5:23 /km');
-  assert.equal(plageAllure(4, CAP), '4:10 à 4:25 /km');
-  assert.equal(plageAllure(5, CAP), '4:02 à 4:10 /km');
-  assert.equal(plageAllure(5, { ...CAP, zones_allure: [78, 88, 94, 100, 999] }), 'plus rapide que 4:10 /km');
-  assert.equal(plageAllure(4, { zones_allure: CAP.zones_allure }), '');
-  assert.equal(plageAllure(null, CAP), '');
+  assert.equal(cibleZone(1, 'PACE', 'CAP', CAP), 'plus lent que 5:23 /km');
+  assert.equal(cibleZone(4, 'PACE', 'CAP', CAP), '4:10 à 4:25 /km');
+  assert.equal(cibleZone(5, 'PACE', 'CAP', CAP), '4:02 à 4:10 /km');
+  assert.equal(cibleZone(5, 'PACE', 'CAP', { ...CAP, zones_allure: [78, 88, 94, 100, 999] }), 'plus rapide que 4:10 /km');
+  assert.equal(cibleZone(4, 'PACE', 'CAP', { zones_allure: CAP.zones_allure }), '');
+  assert.equal(cibleZone(null, 'PACE', 'CAP', CAP), '');
 });
 
 test('allure décrite : gardée telle quelle, envoyée et relue', () => {

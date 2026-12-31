@@ -6,6 +6,7 @@
 
 import { cibleParDefaut, dureeLisible, validerSeance } from './seance.js';
 import { allureValide } from './allures.js';
+import { cadenceValide } from './cibles.js';
 import { barresSeance } from './graphique-seance.js';
 
 const BLOCS_MAX_SEANCE = 40;
@@ -24,7 +25,9 @@ function normaliser(texte, sport) {
   t = t.split(/(?<=[.\n])(?=\s|$)|\n/).filter((p) => !/mywhoosh|zwift|nutrition|glucides|\bboire\b|^\s*sinon\b|\bne pas\b|(?<!\br\s*|recup\w*\s*)=/.test(p)).join('\n');
   t = t.replace(/(?<![\d.,x])(\d{1,2}) (\d{3})(?=\s*m\b)/g, '$1$2') // "1 500 m"
     .replace(/~\s*\d+(?:[.,]\d+)?\s*km\b(?!\/)/g, ' ') // total annoncé
-    .replace(/(?:cadence\s*)?\d+(?:\s*-\s*\d+)?\s*(?:tr\/min|tr\b|rpm)|cadence\s*\d+(?:\s*-\s*\d+)?/g, ' cadence ')
+    // Cadence : marque "@t90" à vélo (F-176, le milieu d'une plage) ; ailleurs elle reste seulement dans les consignes.
+    .replace(/(?:a\s+)?(?:(?:cadence|velocite)\s*(?:de\s+|a\s+)?)?(\d+)(?:\s*(?:-|a)\s*(\d+))?\s*(?:tr\/min|tr\b|rpm)|(?:cadence|velocite)\s*(?:de\s+|a\s+)?(\d+)(?:\s*(?:-|a)\s*(\d+))?/g,
+      (m, a, b, c, d) => (sport === 'VELO' ? ` cadence @t${Math.round(moyenne(a ?? c, b ?? d))} ` : ' cadence '))
     .replace(/(?:departs?\s+)?(?:toutes?|tous)\s+les\s+\d+\S*(?:\s*(?:min|sec|s|m)\b)?/g, ' ')
     .replace(/(?:en\s+)?(?:moins|plus)\s+de\s+\d+\S*(?:\s*(?:min|sec|s)\b)?/g, ' ');
   // En natation, "200 nl, 100 souple" : des mètres.
@@ -144,7 +147,7 @@ function lireIntensite(t, { sport, reglages: r }) {
   const bornes = (zones, defaut) => (zones?.length >= 4 ? zones : defaut);
   let manque = null;
   // F-169 : une allure au km reste l'allure exacte de l'étape ; la zone ne sert plus qu'au graphique.
-  const exacte = sport === 'CAP' && v.k && allureValide(v.k) ? { allure_s: v.k } : {};
+  const exacte = { ...(sport === 'CAP' && v.k && allureValide(v.k) ? { allure_s: v.k } : {}), ...(v.t && cadenceValide(v.t) ? { cadence: v.t } : {}) };
   const cible = 'w' in v || 'f' in v || 'p' in v ? 'POWER' : 'k' in v || 'c' in v || 'l' in v || 'r' in v || 's' in v || 'v' in v ? 'PACE' : 'b' in v || 'h' in v ? 'HR' : null;
   if ('z' in v) return { zone: v.z, cible, manque, ...exacte };
   if ('w' in v) {
@@ -380,7 +383,7 @@ function assembler(texte, contexte, dureeConnue) {
     suppositions.add(`Intensité non précisée : zone ${zone} choisie d'après la durée de l'effort.`);
     return zone;
   };
-  const precise = (i) => (i.allure_s ? { allure_s: i.allure_s } : {}); // F-169
+  const precise = (i) => ({ ...(i.allure_s ? { allure_s: i.allure_s } : {}), ...(i.cadence ? { cadence: i.cadence } : {}) }); // F-169, F-176
   const recupParDefaut = (e, zone) => {
     if (natation) return zone >= 3 || dureeEtape(e) <= 90 ? 20 : 30;
     const d = dureeEtape(e);

@@ -12,6 +12,7 @@ import { lireAthlete } from './athlete.js';
 import { sportDepuisType } from '../logique/sports.js';
 import { reglagesTries } from '../logique/profil.js';
 import { jourISO } from '../logique/dates.js';
+import { estPerime } from '../logique/activites.js';
 
 const ou = (v) => (v === undefined ? null : v);
 
@@ -78,13 +79,19 @@ export async function lireReglagesSport(code) {
 }
 
 // Réglages de tous les sports, par code ({} si le profil est inconnu et le réseau absent) : zones des étapes lues dans une
-// description (F-168).
+// description (F-168), cibles chiffrées des zones (F-176).
 export async function lireReglagesSports() {
   const profil = await lireProfilEnCache().catch(() => null);
   let reglages = profil?.reglages;
   if (!reglages) {
+    // Profil jamais ouvert : gardés un jour (clé en "profil" : effacée avec lui quand un seuil change).
+    const cache = await lireCache('profil-sports').catch(() => null);
+    if (cache && !estPerime(cache.charge_le, Date.now() - 24 * 3600 * 1000)) reglages = cache.donnees;
+  }
+  if (!reglages) {
     try {
       reglages = reglagesTries(((await requeteAuthentifiee('/athlete/0/sport-settings')) ?? []).map(convertirReglagesSport));
+      await ecrireCache('profil-sports', reglages);
     } catch { return {}; }
   }
   return Object.fromEntries(reglages.map((r) => [r.sport, r]));

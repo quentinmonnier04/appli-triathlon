@@ -4,12 +4,12 @@
 // Paramètres de l'adresse vérifiés avant usage (D-21). Écriture en ligne seulement (ENF-07).
 
 import { lirePreparation, modifierPreparation } from '../api/preparation.js';
-import { lireAlluresSeuil } from '../api/profil.js';
+import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
 import { ajouterEmplacement, modifierEmplacement, retirerEmplacement, verifierPosition } from '../logique/blocs.js';
 import { volumeSeance_s } from '../logique/plan.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
 import {
-  message, messageErreurApi, squelette, pastilleSport, surveillerReseau, boutonIcone, graphiqueSeance, resumeExercices, boutonCrayon, boutonAnnuler, brancherEdition,
+  message, messageErreurApi, squelette, pastilleSport, surveillerReseau, boutonIcone, graphiqueSeance, ligneCible, listeEtapes, resumeExercices, boutonCrayon, boutonAnnuler, brancherEdition,
 } from './composants.js';
 import { estSeanceExercices } from '../logique/renforcement.js';
 import { JOURS } from './blocs.js';
@@ -25,8 +25,9 @@ async function chargerBloc(conteneur, titre, params) {
   const zone = conteneur.querySelector('#zone-placement');
   let preparation;
   let allures;
+  let reglages; // F-176
   try {
-    [preparation, allures] = await Promise.all([lirePreparation(), lireAlluresSeuil()]);
+    [preparation, allures, reglages] = await Promise.all([lirePreparation(), lireAlluresSeuil(), lireReglagesSports()]);
   } catch (e) {
     zone.innerHTML = messageErreurApi(e);
     return null;
@@ -36,7 +37,7 @@ async function chargerBloc(conteneur, titre, params) {
     terminerVers('#/objectif', zone);
     return null;
   }
-  return { zone, preparation, allures, indexBloc, bloc: preparation.blocs[indexBloc] };
+  return { zone, preparation, allures, reglages, indexBloc, bloc: preparation.blocs[indexBloc] };
 }
 
 async function ecrire(zone, transformer, indexBloc) {
@@ -52,7 +53,7 @@ async function ecrire(zone, transformer, indexBloc) {
 export async function afficherPlacer(conteneur, segments, params = {}) {
   const charge = await chargerBloc(conteneur, 'Placer une séance', params);
   if (!charge || !conteneur.isConnected) return;
-  const { zone, preparation, allures, indexBloc, bloc } = charge;
+  const { zone, preparation, allures, reglages, indexBloc, bloc } = charge;
   const jour = entier(params.jour, 1, 7) ?? 1;
   const heure = HEURE.test(params.heure ?? '') ? params.heure : null;
   const quand = `${JOURS[jour - 1]}${heure ? ` à ${heure}` : ', sans heure'}`;
@@ -67,7 +68,7 @@ export async function afficherPlacer(conteneur, segments, params = {}) {
       <ul class="liste-seances">${choix.map((s) => `<li><button type="button" class="ligne-seance choix-seance ecriture" data-id="${echapperHtml(s.id)}">
         ${pastilleSport(s.sport)}<span class="seance-type-titre">${echapperHtml(s.titre)}</span>
         <span class="doux">${s.sport === 'REPOS' ? '' : echapperHtml(formaterDureeLongue(volumeSeance_s(s, allures)))}</span>
-        ${estSeanceExercices(s) ? `<span class="doux">${resumeExercices(s)}</span>` : graphiqueSeance(s, allures, { compact: true })}</button></li>`).join('')}</ul>` : ''}
+        ${estSeanceExercices(s) ? `<span class="doux">${resumeExercices(s)}</span>` : graphiqueSeance(s, allures, { compact: true }) + ligneCible(s, reglages)}</button></li>`).join('')}</ul>` : ''}
       <div id="resultat" aria-live="polite"></div></div>`;
   zone.querySelectorAll('.choix-seance').forEach((b) => b.addEventListener('click', () => {
     b.disabled = true;
@@ -83,7 +84,7 @@ export async function afficherPlacer(conteneur, segments, params = {}) {
 export async function afficherEmplacement(conteneur, segments, params = {}) {
   const charge = await chargerBloc(conteneur, 'Séance du bloc', params);
   if (!charge || !conteneur.isConnected) return;
-  const { zone, preparation, allures, indexBloc, bloc } = charge;
+  const { zone, preparation, allures, reglages, indexBloc, bloc } = charge;
   const n = entier(params.n, 0, bloc.emplacements.length - 1);
   if (n === null) { terminerVers(`#/objectif?bloc=${indexBloc}&voir=semaine`, conteneur); return; }
   conteneur.querySelector('.entete-retour a')?.setAttribute('href', `#/objectif?bloc=${indexBloc}&voir=semaine`);
@@ -92,7 +93,7 @@ export async function afficherEmplacement(conteneur, segments, params = {}) {
   zone.innerHTML = `<div id="hors-ligne-placement"></div>
     <form class="carte" id="form-emplacement" novalidate><h2>${echapperHtml(bloc.nom)}</h2>${boutonCrayon('Modifier dans ce bloc')}
       ${seance ? `<div class="carte-activite-tete">${pastilleSport(seance.sport)}<strong>${echapperHtml(seance.titre)}</strong></div>
-        ${graphiqueSeance(seance, allures)}`
+        ${graphiqueSeance(seance, allures)}${seance.blocs?.length && !estSeanceExercices(seance) ? `<ol class="etapes-lues">${listeEtapes(seance, reglages)}</ol>` : ''}`
     : message('info', "Cette séance n'existe plus dans ta bibliothèque. Retire-la de ce bloc.")}
         <fieldset class="champs-formulaire"><div class="deux-colonnes">
           <div class="champ"><label for="jour-emplacement">Jour</label><select id="jour-emplacement">

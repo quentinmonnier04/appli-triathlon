@@ -20,7 +20,7 @@ import { grilleSemaine, brancherGrilleSemaine } from './semaine.js';
 import { brancherBalayage, entrerParLeCote } from './balayage.js';
 import { creerDeplaceur, brancherDeplacementSemaine, brancherDeplacementMois, fermerBandeau } from './deplacement.js';
 import { lireDisponibilites, actualiserCalendriers } from '../api/disponibilites.js';
-import { lireAlluresSeuil } from '../api/profil.js';
+import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
 import { noterAdresse, ouvrir } from './navigation.js';
 
 // date = période affichée ; jour = jour choisi dans la vue mois (F-34), facultatif.
@@ -60,9 +60,9 @@ function lienPrevu(p) {
 }
 
 // Prévu puis réalisé d'un jour (F-31, F-34) ; activités cliquables vers leur détail.
-function contenuJour(elements) {
+function contenuJour(elements, reglages) {
   if (!elements || (!elements.prevues.length && !elements.activites.length)) return '<p class="doux jour-vide">Rien ce jour-là.</p>';
-  return elements.prevues.map(carteSeancePrevue).join('') + elements.activites.map((a) => carteActivite(a) + (a.prevue ? lienPrevu(a.prevue) : '')).join('');
+  return elements.prevues.map((s) => carteSeancePrevue(s, { reglages })).join('') + elements.activites.map((a) => carteActivite(a) + (a.prevue ? lienPrevu(a.prevue) : '')).join('');
 }
 
 // F-30 : grille du mois ; points pleins = activités, cercles = séances prévues (F-32).
@@ -86,12 +86,12 @@ function vueMois(date, parJour, jourChoisi, aujourdhui) {
 }
 
 // F-31 / F-35, D-28 : liste jour par jour, seulement les jours occupés, du plus récent au plus ancien (toutes les vues).
-function vueListe(debut, fin, parJour, aujourdhui) {
+function vueListe(debut, fin, parJour, aujourdhui, reglages) {
   const jours = joursAffiches(debut, fin, parJour);
   if (!jours.length) return '<p class="doux jour-vide">Rien sur cette période.</p>';
   return jours.map((d) => `<section class="jour-agenda" id="jour-${d}">
     <h2 class="titre-jour${d === aujourdhui ? ' aujourdhui' : ''}">${echapperHtml(formaterDateHeure(d, null))}${d === aujourdhui ? ' · aujourd\'hui' : ''}</h2>
-    ${contenuJour(parJour[d])}</section>`).join(''); // pas de bouton par jour : le + de la barre suffit
+    ${contenuJour(parJour[d], reglages)}</section>`).join(''); // pas de bouton par jour : le + de la barre suffit
 }
 
 // venuDe (F-159) : période ouverte en glissant { sens, haut, hauteur }, haut = place du contenu à l'écran avant le geste.
@@ -168,6 +168,9 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
   const vitessesLues = aVenir ? await lireVitessesEnCache().catch(() => null) : null;
   let vitesses = vitessesLues?.vitesses ?? {};
   if (!conteneur.contains(contenu)) return; // écran quitté entre-temps
+  // F-176 : cibles chiffrées des zones, ajoutées dès que les seuils sont connus.
+  let reglagesSports = {};
+  lireReglagesSports().then((r) => { reglagesSports = r; if (donnees && conteneur.contains(contenu)) afficher(); }).catch(() => {});
 
   // F-34, D-28 : jour touché dans la grille du mois. Un jour occupé est déjà dans la liste sous la grille : on y
   // descend. Un jour vide affiche un message et le bouton pour y programmer une séance.
@@ -196,8 +199,8 @@ export async function afficherAgenda(conteneur, segments, params = {}, venuDe = 
     const { top: haut } = contenu.getBoundingClientRect();
     $('#totaux').innerHTML = aVenir ? blocTotauxPrevus(donnees.prevues, vitesses) : blocTotaux(donnees.activites);
     contenu.innerHTML = vue === 'mois'
-      ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui)}`
-      : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui)}`;
+      ? `${vueMois(date, parJour, jourChoisi, aujourdhui)}<div id="jour-vide"></div>${vueListe(debut, fin, parJour, aujourdhui, reglagesSports)}`
+      : `${vue === 'semaine' ? grilleSemaine({ lundi: debut, parJour, disponibilites, allures, aujourdhui }) : ''}${vueListe(debut, fin, parJour, aujourdhui, reglagesSports)}`;
     brancherGrilleSemaine(contenu); // F-152
     const bulle = $('#periode-visee');
     if (vue === 'semaine') {

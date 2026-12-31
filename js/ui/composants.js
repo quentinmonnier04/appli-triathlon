@@ -3,7 +3,7 @@
 import {
   echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterKmCourt, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
 } from '../logique/format.js';
-import { formaterDureeSaisie, DUREE_CHAMP_VIDE } from '../logique/seance.js';
+import { formaterDureeSaisie, DUREE_CHAMP_VIDE, resumeEtapes, etapePrincipale } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { sport } from '../logique/sports.js';
 import { barresSeance, rectanglesGraphique } from '../logique/graphique-seance.js';
@@ -85,8 +85,9 @@ export function anneauSport(l, { prevu = false } = {}) {
 }
 
 // Carte d'une séance prévue, dessinée en contour pour la distinguer du réalisé (F-32) ; elle ouvre la modification (F-43).
+// reglages : seuils et zones par sport, pour chiffrer les zones (F-176).
 // href : lien construit par l'appelant (ex. séance d'un athlète coaché, F-144) ; mention : texte ajouté après "Prévu".
-export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
+export function carteSeancePrevue(s, { href = null, mention = '', reglages = {} } = {}) {
   if (s.objectif) return carteObjectif(s);
   const details = [formaterDuree(s.duree_s), formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
   const sp = sport(s.sport);
@@ -94,7 +95,7 @@ export function carteSeancePrevue(s, { href = null, mention = '' } = {}) {
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
         <span class="doux">${s.faite ? 'Fait' : 'Prévu'}${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
-    ${noteCourte(s)}</a>${detailSeance(s)}`;
+    ${ligneCible(s, reglages)}${noteCourte(s)}</a>${detailSeance(s, reglages)}`;
 }
 
 // Carte de la course objectif dans l'agenda (F-80) : elle ouvre l'écran Objectif.
@@ -202,11 +203,23 @@ const estNoteCourte = (s) => !estSeanceExercices(s) && s.description?.length <= 
 export function noteCourte(s) {
   return estNoteCourte(s) ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : '';
 }
-export function detailSeance(s) {
+// F-176 : cible chiffrée d'une séance structurée. L'unité ne se sépare pas de son nombre en fin de ligne.
+const texteCible = (t) => echapperHtml(t).replace(/ (?=\/km|\/100 m|W\b|bpm|tr\/min|km\/h)/g, '\u00a0');
+export function ligneCible(s, reglages = {}) {
+  const t = etapePrincipale(s, reglages[s.sport]);
+  return t ? `<span class="ligne-cible">${texteCible(t)}</span>` : '';
+}
+export function listeEtapes(s, reglages = {}) {
+  return resumeEtapes(s.blocs, s.sport, reglages[s.sport]).map((l) => `<li><strong>${echapperHtml(l.nom)}</strong><span>${texteCible(l.detail)}</span></li>`).join('');
+}
+export function detailSeance(s, reglages = {}) {
   const exercices = estSeanceExercices(s);
-  if (!exercices && (!s.description || estNoteCourte(s))) return '';
-  return `<details class="detail-seance"><summary>${exercices ? resumeExercices(s) : 'Voir les consignes'}</summary>
-    ${exercices ? listeExercices(s) : ''}${s.description ? `<p class="consignes-completes">${echapperHtml(s.description)}</p>` : ''}</details>`;
+  const etapes = !exercices && s.blocs?.length > 0;
+  const consignes = s.description && !estNoteCourte(s);
+  if (!exercices && !etapes && !consignes) return '';
+  const titre = exercices ? resumeExercices(s) : !etapes ? 'Voir les consignes' : consignes ? 'Étapes et consignes' : 'Voir les étapes';
+  return `<details class="detail-seance"><summary>${titre}</summary>
+    ${exercices ? listeExercices(s) : ''}${etapes ? `<ol class="etapes-lues">${listeEtapes(s, reglages)}</ol>` : ''}${consignes ? `<p class="consignes-completes">${echapperHtml(s.description)}</p>` : ''}</details>`;
 }
 export function resumeExercices(s) {
   const nb = s.blocs.reduce((n, b) => n + normaliserBloc(b).exercices.length, 0);

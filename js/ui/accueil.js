@@ -5,7 +5,7 @@ import { lireTableauEnCache, rafraichirTableau } from '../api/tableau.js';
 import { lireAthlete } from '../api/athlete.js';
 import { lireObjectif } from '../api/objectif.js';
 import { tempsTotal } from '../logique/objectifs-course.js';
-import { lireAlluresSeuil } from '../api/profil.js';
+import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
 import { estPerime } from '../logique/activites.js';
 import { comparaisonMois, sportsParJour, volumeSemaine, totauxSemaine } from '../logique/totaux.js';
 import { phraseForme, positionJauge } from '../logique/forme.js';
@@ -22,7 +22,7 @@ import {
   echapperHtml, formaterDistance, formaterDuree, formaterDureeLongue, formaterEntier, formaterDate, formaterJourMois,
 } from '../logique/format.js';
 import {
-  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, detailSeance, noteCourte, boutonIcone, flecheLien,
+  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, detailSeance, noteCourte, ligneCible, boutonIcone, flecheLien,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { afficherCarteParcours } from './carte.js';
@@ -41,7 +41,7 @@ const SEGMENTS_FORME = ['Fatigue', 'En charge', 'Équilibré', 'Frais'];
 
 // F-20 : bloc "Aujourd'hui" (design E) : fond à la couleur du sport, titre en grand et durée à droite,
 // détail de la séance dessous ; une fois faite, l'activité prend sa place (D-82) ; "Repos" si rien n'est prévu (ouvre la semaine en cours dans l'Agenda).
-function widgetSeanceDuJour(prevues, activites, jour, allures) {
+function widgetSeanceDuJour(prevues, activites, jour, allures, reglages) {
   const faites = rapprocher(prevues, activites);
   const duJour = prevues.filter((s) => s.date === jour && !s.objectif); // la course du jour a son propre widget (F-80)
   if (!duJour.length) {
@@ -55,12 +55,12 @@ function widgetSeanceDuJour(prevues, activites, jour, allures) {
     const s = activite ? { ...activite, blocs: null } : prevue;
     const sp = sport(s.sport);
     const details = [s.heure, formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
-    const detail = (s.blocs?.length && !estSeanceExercices(s) ? graphiqueSeance(s, allures, { compact: true }) : '') + noteCourte(s);
+    const detail = (s.blocs?.length && !estSeanceExercices(s) ? graphiqueSeance(s, allures, { compact: true }) : '') + ligneCible(s, reglages) + noteCourte(s);
     return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/${activite ? 'activite' : 'seance'}/${encodeURIComponent(s.id)}">
       <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${activite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>
         ${s.duree_s ? `<span class="aujourdhui-duree">${formaterDureeSaisie(s.duree_s)}</span>` : ''}</div>
-      ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>${detailSeance(s)}`; // exercices et consignes (F-137) repliés (D-85)
+      ${details ? `<span class="aujourdhui-detail">${echapperHtml(details)}</span>` : ''}${detail}</a>${detailSeance(s, reglages)}`; // exercices et consignes (F-137) repliés (D-85)
   }).join('');
 }
 
@@ -200,9 +200,9 @@ function widgetCalendrier(activites, jour) {
     </div></a>`;
 }
 
-function rendreTableau(t, allures) {
+function rendreTableau(t, allures, reglages) {
   return `${rappelRpe(t.activites, t.jour)}
-    ${widgetSeanceDuJour(t.prevues, t.activites, t.jour, allures)}
+    ${widgetSeanceDuJour(t.prevues, t.activites, t.jour, allures, reglages)}
     ${widgetDerniereActivite(t.derniere)}
     ${widgetForme(t.forme, t.jour)}
     <div class="tuiles">${widgetDureeMois(t.activites, t.jour)}${widgetSemaine(t.prevues, t.activites, t.jour)}</div>
@@ -236,6 +236,9 @@ export async function afficherAccueil(conteneur) {
   let tableau = null;
   // Allures seuil du profil en cache : graphique de la Séance du jour (revue I-2, F-20).
   const allures = await lireAlluresSeuil();
+  // F-176 : allures, watts et bpm des zones, sans retarder l'affichage (ENF-09).
+  let reglagesSports = {};
+  lireReglagesSports().then((r) => { reglagesSports = r; if (tableau && conteneur.contains(zone)) afficher(tableau); }).catch(() => {});
   // F-121, F-123 : forme calculée par l'appli si je l'ai choisie (Réglages, Calculs de l'appli).
   const source = await lireSourceCalculs();
   let formeAppli = null;
@@ -255,7 +258,7 @@ export async function afficherAccueil(conteneur) {
 
   function afficher(t) {
     if (formeAppli) t = { ...t, forme: { ...formeAppli } };
-    zone.innerHTML = rendreTableau(t, allures);
+    zone.innerHTML = rendreTableau(t, allures, reglagesSports);
     afficherBilanSemaine(t);
     appliquerBarres(zone);
     // F-71, D-29 : vraie carte (fond de carte) du parcours de la dernière activité, sans interaction.
