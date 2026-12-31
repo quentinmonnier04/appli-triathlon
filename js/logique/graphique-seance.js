@@ -2,6 +2,7 @@
 // Fonctions pures. Les répétitions sont dépliées (effort puis récupération, n fois).
 
 import { zoneEtape } from './allures.js';
+import { niveauAllure } from './cibles.js';
 import { estBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
 // Allures utilisées quand le profil n'a pas d'allure seuil pour le sport (m/s) ; la barre est alors "estimée".
@@ -29,7 +30,7 @@ export function barresSeance(seance, allures = {}) {
   const ajouter = (e, zone) => {
     const d = dureeEtape(e, seance.sport, allures);
     if (!d) return;
-    barres.push({ debut_s: t, duree_s: d.duree_s, zone: zone ?? null, estimee: d.estimee });
+    barres.push({ debut_s: t, duree_s: d.duree_s, zone: zone ?? null, estimee: d.estimee, ...(e.allure_s ? { allure_s: e.allure_s } : {}) });
     t += d.duree_s;
   };
   if (seance.sport === 'REPOS') return { barres, total_s: 0 };
@@ -56,10 +57,11 @@ const arrondi = (v) => Math.round(v * 10) / 10;
 
 // Rectangles SVG du graphique dans un cadre largeur x hauteur : x et largeur en proportion de la durée totale,
 // hauteur = zone / 5 de la hauteur (étape sans zone : 15 %), barre posée en bas ; classe CSS de couleur.
-export function rectanglesGraphique({ barres, total_s }, largeur, hauteur) {
+// reglages : seuils du sport quand l'axe est gradué, pour placer une allure exacte à sa hauteur (F-176).
+export function rectanglesGraphique({ barres, total_s }, largeur, hauteur, reglages = null) {
   if (!total_s) return [];
   return barres.map((b) => {
-    const h = arrondi((b.zone ? b.zone / 5 : 0.15) * hauteur);
+    const h = arrondi((niveauAllure(b.allure_s, reglages) ?? (b.zone ? b.zone / 5 : 0.15)) * hauteur);
     return {
       x: arrondi((b.debut_s / total_s) * largeur),
       largeur: arrondi((b.duree_s / total_s) * largeur),

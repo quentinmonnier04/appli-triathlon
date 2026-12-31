@@ -56,7 +56,7 @@ test('durée, graphique et progression avec une allure sans zone', () => {
   const s = { sport: 'CAP', blocs: [{ type: 'CONTINU', cible: 'PACE', etape: { distance_m: 10000, zone: null, allure_s: 300 } }] };
   assert.equal(volumeSeance_s(s, {}), 3000);
   assert.equal(distanceSansAllure([s], {}), false);
-  assert.deepEqual(barresSeance(s, { CAP: 4 }).barres[0], { debut_s: 0, duree_s: 3000, zone: 2, estimee: false });
+  assert.deepEqual(barresSeance(s, { CAP: 4 }).barres[0], { debut_s: 0, duree_s: 3000, zone: 2, estimee: false, allure_s: 300 });
   assert.equal(zoneEtape({ allure_s: 245 }, 4), 5);
   // En mode VOLUME, un effort à allure rapide ne s'allonge pas : c'est l'échauffement qui prend le temps ajouté.
   const seance = { sport: 'CAP', blocs: [

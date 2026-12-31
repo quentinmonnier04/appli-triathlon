@@ -1579,3 +1579,11 @@ li .detail-seance { flex-basis: 100%; margin: 0; padding: 0; }
 #etapes-lecture h2 { overflow-wrap: anywhere; }
 #etapes-lecture .etapes-lues { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
 .detail-seance .etapes-lues { margin-bottom: 0; }
+
+/* F-176, D-87 : graphique de la séance du jour, axe vertical gradué (une zone = 20 px) */
+.graphique-gradue { display: flex; gap: 8px; margin-top: 26px; }
+.graphique-gradue .graphique-seance { flex: 1; min-width: 0; height: 100px; margin: 0; overflow: visible; }
+.axe-zones { position: relative; flex: none; height: 100px; font-size: 12px; line-height: 20px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.axe-zones span { display: block; height: 20px; transform: translateY(-10px); }
+.axe-zones .axe-unite { position: absolute; left: 0; top: -20px; white-space: nowrap; }
+.graphique-gradue line { stroke: currentColor; stroke-opacity: 0.35; stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }

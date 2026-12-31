@@ -56,6 +56,30 @@ export function cibleZone(zone, cible, sportCode, r) {
   return [...new Set([duSport, cible])].map((m) => mesures[m]).filter(Boolean).join(', ');
 }
 
+// Graduations de l'axe vertical du graphique (F-176, D-87) : limite haute de chaque zone, de Z1 à Z5, dans la mesure du sport
+// (min/km, min/100 m, W). "" pour une zone sans limite ; null si le profil ne permet pas de graduer.
+export function graduationsZones(sportCode, r) {
+  const bornes = sportCode === 'VELO' ? r?.zones_puissance : r?.zones_allure;
+  const seuil = sportCode === 'VELO' ? r?.ftp_w : r?.allure_seuil_ms;
+  const unite = { CAP: 'min/km', NATATION: 'min/100 m', VELO: 'W' }[sportCode];
+  if (!unite || !(seuil > 0) || !(bornes?.length >= 5)) return null;
+  const metres = sportCode === 'NATATION' ? 100 : 1000;
+  const valeur = (pct) => (sportCode === 'VELO' ? String(Math.round((seuil * pct) / 100)) : allureTexte((metres * 100) / (seuil * pct)));
+  return { unite, valeurs: bornes.slice(0, 5).map((pct) => (fini(pct) ? valeur(pct) : '')) };
+}
+
+// Hauteur (0 à 1) d'une allure exacte de course sur cet axe, où chaque zone occupe un cinquième ; null sans allure seuil.
+export function niveauAllure(allure_s, r) {
+  const b = r?.zones_allure;
+  if (!allure_s || !(r?.allure_seuil_ms > 0) || !(b?.length >= 5)) return null;
+  const pct = 100000 / allure_s / r.allure_seuil_ms;
+  const i = b.slice(0, 5).findIndex((haut) => pct <= haut);
+  if (i === -1) return 1;
+  const bas = i ? b[i - 1] : b[0] * 0.75;
+  const haut = fini(b[i]) ? b[i] : bas * 1.15;
+  return Math.min(1, (i + Math.max(0.15, (pct - bas) / (haut - bas))) / 5);
+}
+
 // Seuil qui manque dans le profil pour chiffrer les zones d'un sport, ou null.
 export function seuilManquant(sportCode, r) {
   if (sportCode === 'VELO') return r?.ftp_w > 0 ? null : 'ta FTP';

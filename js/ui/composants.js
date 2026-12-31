@@ -7,6 +7,7 @@ import { formaterDureeSaisie, DUREE_CHAMP_VIDE, resumeEtapes } from '../logique/
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { sport } from '../logique/sports.js';
 import { barresSeance, rectanglesGraphique } from '../logique/graphique-seance.js';
+import { graduationsZones } from '../logique/cibles.js';
 import { estSeanceExercices, normaliserBloc, detailExercice, detailTours } from '../logique/renforcement.js';
 import { icone, iconeSport } from './icones.js';
 
@@ -234,6 +235,24 @@ export function graphiqueSeance(seance, allures = {}, { compact = false } = {}) 
   return `<svg class="graphique-seance${compact ? ' compact' : ''}" viewBox="0 0 ${largeur} ${hauteur}" preserveAspectRatio="none"
     role="img" aria-label="Profil de la séance, ${formaterDuree(barres.total_s)}">
     ${rectangles.map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.largeur}" height="${r.hauteur}" class="${r.classe}"></rect>`).join('')}</svg>`;
+}
+
+// F-176, D-87 : le même graphique avec un axe vertical gradué, une graduation par limite de zone : allure en course et en
+// natation, watts à vélo. Sans seuil dans le profil, le graphique seul.
+export function graphiqueGradue(seance, allures = {}, reglages = {}) {
+  const r = reglages[seance.sport];
+  const axe = graduationsZones(seance.sport, r);
+  const largeur = 300;
+  const hauteur = 100;
+  const barres = barresSeance(seance, allures);
+  const rectangles = rectanglesGraphique(barres, largeur, hauteur, axe && r);
+  if (!rectangles.length || estSeanceExercices(seance)) return '';
+  const lignes = axe ? axe.valeurs.map((v, i) => (v ? `<line x1="0" x2="${largeur}" y1="${(4 - i) * 20}" y2="${(4 - i) * 20}"></line>` : '')).join('') : '';
+  return `<div class="graphique-gradue">${axe ? `<div class="axe-zones" aria-hidden="true"><span class="axe-unite">${echapperHtml(axe.unite)}</span>
+      ${[...axe.valeurs].reverse().map((v) => `<span>${echapperHtml(v)}</span>`).join('')}</div>` : ''}
+    <svg class="graphique-seance" viewBox="0 0 ${largeur} ${hauteur}" preserveAspectRatio="none"
+      role="img" aria-label="Profil de la séance, ${formaterDuree(barres.total_s)}">${lignes}
+      ${rectangles.map((x) => `<rect x="${x.x}" y="${x.y}" width="${x.largeur}" height="${x.hauteur}" class="${x.classe}"></rect>`).join('')}</svg></div>`;
 }
 
 // F-168 : lecture des étapes dans une description, chargée à part : ses expressions régulières (lookbehind) demandent

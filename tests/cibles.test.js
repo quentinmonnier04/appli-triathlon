@@ -1,7 +1,7 @@
 // Cibles chiffrées des zones, selon le sport (F-176). Séances et seuils inventés.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cibleZone, lireCadence, seuilManquant } from '../js/logique/cibles.js';
+import { cibleZone, graduationsZones, lireCadence, niveauAllure, seuilManquant } from '../js/logique/cibles.js';
 import { blocsVersTexte, texteVersBlocs, contenuVersTexte, texteVersContenu, validerSeance, resumeEtapes } from '../js/logique/seance.js';
 import { blocsDepuisDescription } from '../js/logique/description-seance.js';
 import { ajusterGrille } from '../js/logique/progression.js';
@@ -74,4 +74,17 @@ test('F-176 cadence dans un plan importé', () => {
   assert.equal(plan(90).plan.seances[0].blocs[0].etape.cadence, 90);
   assert.equal(plan(undefined).plan.seances[0].blocs[0].etape.cadence, undefined);
   assert.equal(plan(300).plan, null);
+});
+
+test('F-176 axe du graphique gradué selon le sport', () => {
+  assert.deepEqual(graduationsZones('CAP', CAP), { unite: 'min/km', valeurs: ['5:23', '4:45', '4:25', '4:10', '4:02'] });
+  assert.deepEqual(graduationsZones('NATATION', NAT), { unite: 'min/100 m', valeurs: ['2:09', '1:54', '1:46', '1:40', '1:37'] });
+  assert.deepEqual(graduationsZones('VELO', VELO), { unite: 'W', valeurs: ['138', '188', '225', '263', '300'] });
+  assert.equal(graduationsZones('VELO', { ...VELO, zones_puissance: [55, 75, 90, 105, 999] }).valeurs[4], '');
+  assert.deepEqual([graduationsZones('VELO', {}), graduationsZones('CAP', undefined), graduationsZones('AUTRE', CAP)], [null, null, null]);
+  // Une allure exacte se place entre les deux limites de sa zone (Z4 : 4:25 à 4:10).
+  const n = niveauAllure(257, CAP);
+  assert.ok(n > 0.6 && n < 0.8, String(n));
+  assert.equal(niveauAllure(180, CAP), 1);
+  assert.equal(niveauAllure(257, null), null);
 });
