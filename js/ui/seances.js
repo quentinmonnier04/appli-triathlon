@@ -5,29 +5,29 @@
 import { lirePreparation, importerSeance } from '../api/preparation.js';
 import { preparerImport, estZip, extraireZip, bilanImport } from '../logique/import-seance.js';
 import { pauseEntreRequetes } from '../api/client.js';
-import { lireAlluresSeuil, lireReglagesSports } from '../api/profil.js';
+import { lireAlluresSeuil } from '../api/profil.js';
 import { volumeSeance_s } from '../logique/plan.js';
 import { rangerSeances } from '../logique/types-seance.js';
 import { sport } from '../logique/sports.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
-import { messageErreurApi, squelette, boutonIcone, message, ligneCible, surveillerReseau } from './composants.js';
+import { messageErreurApi, squelette, boutonIcone, message, surveillerReseau } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 
 // Une séance : titre et durée estimée.
-function ligne(s, allures, reglages) {
+function ligne(s, allures) {
   const duree = s.sport === 'REPOS' ? '' : formaterDureeLongue(volumeSeance_s(s, allures));
   return `<li><a class="ligne-seance" href="#/seance-type/${encodeURIComponent(s.id)}?retour=seances">
     <span class="seance-type-titre">${echapperHtml(s.titre)}</span>
-    <span class="doux">${echapperHtml(duree)}</span>${ligneCible(s, reglages)}</a></li>`;
+    <span class="doux">${echapperHtml(duree)}</span></a></li>`;
 }
 
 // Une carte par sport, un groupe par type.
-function carteSport(g, allures, reglages) {
+function carteSport(g, allures) {
   const s = sport(g.sport);
   return `<section class="carte sport-${s.code}">
     <h2 class="sport-titre">${iconeSport(s.code, 18)}<span class="sport-titre-texte">${echapperHtml(s.libelle)}</span><span class="compte-type">${g.nb}</span></h2>
     ${g.groupes.map((t) => `<div class="groupe-type"><div class="etiquette-carte">${echapperHtml(t.type)} <span class="compte-type">${t.seances.length}</span></div>
-      <ul class="liste-seances">${t.seances.map((x) => ligne(x, allures, reglages)).join('')}</ul></div>`).join('')}
+      <ul class="liste-seances">${t.seances.map((x) => ligne(x, allures)).join('')}</ul></div>`).join('')}
   </section>`;
 }
 
@@ -39,9 +39,8 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
 
   let preparation;
   let allures;
-  let reglages; // F-176
   try {
-    [preparation, allures, reglages] = await Promise.all([lirePreparation(), lireAlluresSeuil(), lireReglagesSports()]);
+    [preparation, allures] = await Promise.all([lirePreparation(), lireAlluresSeuil()]);
   } catch (e) {
     if (!zone.isConnected) return;
     zone.innerHTML = `${messageErreurApi(e)}<div class="pile"><button type="button" class="bouton" id="reessayer">Réessayer</button></div>`;
@@ -62,7 +61,7 @@ export async function afficherSeances(conteneur, segments = [], params = {}) {
 
   zone.innerHTML = `<p class="doux">Tes séances types, rangées par sport et par type. Crée-les et modifie-les ici, puis place-les dans tes blocs depuis Objectif et plan.</p>
     ${filtres}
-    ${ranges.length ? ranges.map((g) => carteSport(g, allures, reglages)).join('') : '<div class="carte"><p class="doux">Aucune séance pour l\'instant.</p></div>'}
+    ${ranges.length ? ranges.map((g) => carteSport(g, allures)).join('') : '<div class="carte"><p class="doux">Aucune séance pour l\'instant.</p></div>'}
     <div class="pile"><a class="bouton principal" href="#/seance-type/nouvelle?retour=seances">${icone('plus', 18)} Nouvelle séance</a>
       <label class="bouton ecriture-label" for="fichier-seance">Importer des fichiers (.fit, .zwo, .erg, .mrc ou .zip)</label>
       <input type="file" id="fichier-seance" class="lecteur" accept=".zwo,.mrc,.erg,.fit,.zip" multiple></div>

@@ -3,7 +3,7 @@
 import {
   echapperHtml, formaterDuree, formaterDureeLongue, formaterDistance, formaterKmCourt, formaterVitesse, formaterDateCourte, formaterHorodatage, formaterEntier, decouperUnite, formaterJourMois,
 } from '../logique/format.js';
-import { formaterDureeSaisie, DUREE_CHAMP_VIDE, resumeEtapes, etapePrincipale } from '../logique/seance.js';
+import { formaterDureeSaisie, DUREE_CHAMP_VIDE, resumeEtapes } from '../logique/seance.js';
 import { MESSAGES, formaterMessage } from '../logique/messages.js';
 import { sport } from '../logique/sports.js';
 import { barresSeance, rectanglesGraphique } from '../logique/graphique-seance.js';
@@ -95,7 +95,7 @@ export function carteSeancePrevue(s, { href = null, mention = '', reglages = {} 
     <div class="carte-activite-tete"><span class="pastille pastille-contour sport-${sp.code}" role="img" aria-label="${echapperHtml(sp.libelle)}">${iconeSport(sp.code)}</span>
       <div class="carte-activite-titre"><strong>${echapperHtml(s.titre)}</strong>
         <span class="doux">${s.faite ? 'Fait' : 'Prévu'}${mention ? ` · ${echapperHtml(mention)}` : ''} · ${s.heure ? `${echapperHtml(s.heure)} · ` : ''}${echapperHtml(sp.libelle)}${details ? ' · ' + echapperHtml(details) : ''}</span></div></div>
-    ${ligneCible(s, reglages)}${noteCourte(s)}</a>${detailSeance(s, reglages)}`;
+    ${noteCourte(s)}</a>${detailSeance(s, reglages)}`;
 }
 
 // Carte de la course objectif dans l'agenda (F-80) : elle ouvre l'écran Objectif.
@@ -203,12 +203,8 @@ const estNoteCourte = (s) => !estSeanceExercices(s) && s.description?.length <= 
 export function noteCourte(s) {
   return estNoteCourte(s) ? `<p class="description-seance">${echapperHtml(s.description)}</p>` : '';
 }
-// F-176 : cible chiffrée d'une séance structurée. L'unité ne se sépare pas de son nombre en fin de ligne.
+// F-176 : étapes d'une séance structurée, chaque zone avec sa cible. L'unité ne se sépare pas de son nombre en fin de ligne.
 const texteCible = (t) => echapperHtml(t).replace(/ (?=\/km|\/100 m|W\b|bpm|tr\/min|km\/h)/g, '\u00a0');
-export function ligneCible(s, reglages = {}) {
-  const t = etapePrincipale(s, reglages[s.sport]);
-  return t ? `<span class="ligne-cible">${texteCible(t)}</span>` : '';
-}
 export function listeEtapes(s, reglages = {}) {
   return resumeEtapes(s.blocs, s.sport, reglages[s.sport]).map((l) => `<li><strong>${echapperHtml(l.nom)}</strong><span>${texteCible(l.detail)}</span></li>`).join('');
 }

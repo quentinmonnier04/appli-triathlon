@@ -22,7 +22,7 @@ import {
   echapperHtml, formaterDistance, formaterDuree, formaterDureeLongue, formaterEntier, formaterDate, formaterJourMois,
 } from '../logique/format.js';
 import {
-  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, detailSeance, noteCourte, ligneCible, boutonIcone, flecheLien,
+  bandeauHorsLigne, carteActivite, messageErreurApi, pastilleSport, squelette, graphiqueSeance, detailSeance, noteCourte, boutonIcone, flecheLien,
 } from './composants.js';
 import { icone, iconeSport } from './icones.js';
 import { afficherCarteParcours } from './carte.js';
@@ -55,7 +55,7 @@ function widgetSeanceDuJour(prevues, activites, jour, allures, reglages) {
     const s = activite ? { ...activite, blocs: null } : prevue;
     const sp = sport(s.sport);
     const details = [s.heure, formaterDistance(s.distance_m, s.sport)].filter(Boolean).join(' · ');
-    const detail = (s.blocs?.length && !estSeanceExercices(s) ? graphiqueSeance(s, allures, { compact: true }) : '') + ligneCible(s, reglages) + noteCourte(s);
+    const detail = (s.blocs?.length && !estSeanceExercices(s) ? graphiqueSeance(s, allures, { compact: true }) : '') + noteCourte(s);
     return `<a class="aujourdhui seance-du-jour sport-${sp.code}" href="#/${activite ? 'activite' : 'seance'}/${encodeURIComponent(s.id)}">
       <div class="aujourdhui-tete"><span>Aujourd'hui · ${echapperHtml(sp.libelle)}${activite ? ' · Fait' : ''}</span>${iconeSport(sp.code, 18)}</div>
       <div class="aujourdhui-ligne"><span class="aujourdhui-titre">${echapperHtml(s.titre)}</span>

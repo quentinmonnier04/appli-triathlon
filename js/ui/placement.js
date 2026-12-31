@@ -9,7 +9,7 @@ import { ajouterEmplacement, modifierEmplacement, retirerEmplacement, verifierPo
 import { volumeSeance_s } from '../logique/plan.js';
 import { echapperHtml, formaterDureeLongue } from '../logique/format.js';
 import {
-  message, messageErreurApi, squelette, pastilleSport, surveillerReseau, boutonIcone, graphiqueSeance, ligneCible, listeEtapes, resumeExercices, boutonCrayon, boutonAnnuler, brancherEdition,
+  message, messageErreurApi, squelette, pastilleSport, surveillerReseau, boutonIcone, graphiqueSeance, listeEtapes, resumeExercices, boutonCrayon, boutonAnnuler, brancherEdition,
 } from './composants.js';
 import { estSeanceExercices } from '../logique/renforcement.js';
 import { JOURS } from './blocs.js';
@@ -68,7 +68,7 @@ export async function afficherPlacer(conteneur, segments, params = {}) {
       <ul class="liste-seances">${choix.map((s) => `<li><button type="button" class="ligne-seance choix-seance ecriture" data-id="${echapperHtml(s.id)}">
         ${pastilleSport(s.sport)}<span class="seance-type-titre">${echapperHtml(s.titre)}</span>
         <span class="doux">${s.sport === 'REPOS' ? '' : echapperHtml(formaterDureeLongue(volumeSeance_s(s, allures)))}</span>
-        ${estSeanceExercices(s) ? `<span class="doux">${resumeExercices(s)}</span>` : graphiqueSeance(s, allures, { compact: true }) + ligneCible(s, reglages)}</button></li>`).join('')}</ul>` : ''}
+        ${estSeanceExercices(s) ? `<span class="doux">${resumeExercices(s)}</span>` : graphiqueSeance(s, allures, { compact: true })}</button></li>`).join('')}</ul>` : ''}
       <div id="resultat" aria-live="polite"></div></div>`;
   zone.querySelectorAll('.choix-seance').forEach((b) => b.addEventListener('click', () => {
     b.disabled = true;

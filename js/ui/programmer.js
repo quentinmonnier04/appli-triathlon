@@ -259,6 +259,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       <fieldset class="champs-formulaire">
       ${peutEtreFaite && !prevueId && !activiteId ? `<div class="bascule large" role="group" aria-label="Séance à faire ou déjà faite">
         <button type="button" data-faite="non">À faire</button><button type="button" data-faite="oui">Déjà faite</button></div>` : ''}
+      <div id="etapes-lecture" class="seulement-lecture"></div>
       <div class="carte">
         <div class="champ"><span class="etiquette-champ">Sport</span>
           <div class="choix-sport" role="group" aria-label="Sport">
@@ -456,13 +457,26 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
       return;
     }
     zone.innerHTML = `${bascule}
-      ${etat.blocs.map((b, i) => rendreBloc(b, i, etat.sport, reglagesSports[etat.sport])).join('')}
+      <div class="seulement-edition">${etat.blocs.map((b, i) => rendreBloc(b, i, etat.sport, reglagesSports[etat.sport])).join('')}</div>
       <div class="ajout-blocs seulement-edition">${TYPES_BLOC.map((t) => `<button type="button" class="bouton" data-ajouter="${t.code}">${icone('plus', 18)} ${echapperHtml(t.libelle)}</button>`).join('')}</div>
       ${champConsignes()}
-      <div class="carte"><div class="etiquette-carte">Aperçu envoyé à la montre</div>
+      <div class="carte seulement-edition"><div class="etiquette-carte">Aperçu envoyé à la montre</div>
         <div id="graphique"></div><ol class="etapes-lues" id="resume-etapes"></ol><div id="info-allure"></div>
         <pre class="apercu" id="apercu"></pre><p class="doux" id="duree-estimee"></p></div>`;
     majApercu();
+  }
+
+  // F-176 : séance ouverte en lecture, ses étapes et leurs cibles sont en haut de l'écran.
+  function majEtapesLecture() {
+    const blocs = structuree ? (estSeanceExercices(etat) ? null : blocsPropres(etat.blocs)) : etapesLues?.blocs;
+    $('#etapes-lecture').innerHTML = !id || !blocs?.length ? '' : `<div class="carte"><h2>${echapperHtml($('#titre').value)}</h2>
+      ${graphiqueSeance({ sport: etat.sport, blocs }, allures)}
+      <ol class="etapes-lues">${listeEtapes({ sport: etat.sport, blocs }, reglagesSports)}</ol>${messageSeuil()}</div>`;
+  }
+  // F-169, F-176 : sans seuil dans le profil, les zones ne peuvent pas être chiffrées.
+  function messageSeuil() {
+    const manque = !athleteId && reglagesLus ? seuilManquant(etat.sport, reglagesSports[etat.sport]) : null;
+    return manque ? message('info', `Ajoute ${manque} dans le Profil pour voir ${etat.sport === 'VELO' ? 'les watts' : 'les allures'} de chaque zone.`) : '';
   }
 
   // F-168 : étapes lues dans la description d'une séance simple, montrées pendant la saisie et enregistrées avec elle,
@@ -478,6 +492,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     etapesLues = !zone || !lecture || structuree || faite || dejaPassee ? null
       : lecture.blocsDepuisDescription(etat.description, { sport: etat.sport, titre: $('#titre').value, duree_s: etat.duree_s > 0 ? etat.duree_s : null, reglages: reglagesSports[etat.sport] });
     if ($('#enregistrer-etapes')) $('#enregistrer-etapes').hidden = !etapesLues;
+    majEtapesLecture();
     if (!zone) return;
     if (!etapesLues) { zone.innerHTML = ''; return; }
     if (texteSimple) {
@@ -485,9 +500,9 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
         <button type="button" class="lien-action" data-etapes="oui">Créer le plan structuré</button></div>`;
       return;
     }
-    zone.innerHTML = `<div class="carte"><div class="etiquette-carte">Plan structuré</div>
-      ${graphiqueSeance({ sport: etat.sport, blocs: etapesLues.blocs }, allures)}
-      <ol class="etapes-lues">${listeEtapes({ sport: etat.sport, blocs: etapesLues.blocs }, reglagesSports)}</ol>
+    zone.innerHTML = `<div class="carte${id && !etapesLues.suppositions.length ? ' seulement-edition' : ''}"><div class="etiquette-carte">Plan structuré</div>
+      ${id ? '<div class="seulement-edition">' : ''}${graphiqueSeance({ sport: etat.sport, blocs: etapesLues.blocs }, allures)}
+      <ol class="etapes-lues">${listeEtapes({ sport: etat.sport, blocs: etapesLues.blocs }, reglagesSports)}</ol>${id ? '</div>' : ''}
       ${etapesLues.suppositions.length ? `<p class="doux">À vérifier :</p><ul class="etapes-suppositions">${etapesLues.suppositions.map((t) => `<li>${echapperHtml(t)}</li>`).join('')}</ul>` : ''}
       <p class="doux seulement-edition">Ces étapes seront enregistrées avec la séance. Ta description reste dans les consignes.</p>
       <div class="pile seulement-edition"><button type="button" class="bouton" data-etapes="modifier">Modifier les étapes</button>
@@ -507,6 +522,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
 
   // F-42 : texte de séance exactement tel qu'il sera envoyé.
   function majApercu() {
+    majEtapesLecture();
     if ($('#apercu-exercices')) {
       const seance = { blocs: blocsPropres(etat.blocs).map((b) => ({ ...b, exercices: b.exercices.filter((e) => e.nom && e.series) })) };
       $('#apercu-exercices').innerHTML = listeExercices(seance);
@@ -520,10 +536,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
     $('#graphique').innerHTML = graphiqueSeance({ sport: etat.sport, blocs }, allures); // F-41 : mis à jour en direct
     const complets = blocs.length && !Object.keys(validerSeance({ titre: 'x', date: etat.date, sport: etat.sport, blocs })).length;
     $('#resume-etapes').innerHTML = complets ? listeEtapes({ sport: etat.sport, blocs }, reglagesSports) : '';
-    // F-169, F-176 : sans seuil dans le profil, les zones ne peuvent pas être chiffrées.
-    const manque = !athleteId && reglagesLus ? seuilManquant(etat.sport, reglagesSports[etat.sport]) : null;
-    $('#info-allure').innerHTML = manque
-      ? message('info', `Ajoute ${manque} dans le Profil pour voir ${etat.sport === 'VELO' ? 'les watts' : 'les allures'} de chaque zone.`) : '';
+    $('#info-allure').innerHTML = messageSeuil();
     const total = dureeTotaleBlocs(blocs);
     $('#duree-estimee').textContent = total ? `Durée estimée : ${formaterDureeLongue(total)}${distanceSansAllure([{ sport: etat.sport, blocs }]) ? ' (hors étapes en distance)' : ''}` : '';
   }
@@ -584,7 +597,7 @@ export async function afficherProgrammer(conteneur, segments, params = {}) {
   form.addEventListener('input', (ev) => {
     if (ev.target.id === 'type-seance') majChoixType();
     if (['commentaire', 'duree-reelle', 'description'].includes(ev.target.id)) lireChampsSimples(); // gardés quand l'écran se redessine
-    if (ev.target.id === 'description' && structuree) majApercu();
+    if (['description', 'titre'].includes(ev.target.id) && structuree) majApercu();
     if (['description', 'titre', 'duree'].includes(ev.target.id) && !structuree) { lireChampsSimples(); majEtapesLues(); } // F-168
     if (ev.target.dataset.champ) { lireChampBloc(ev.target); majApercu(); }
   });

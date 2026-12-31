@@ -6,7 +6,7 @@
 //   - cadence à vélo : après la cible, "- 10m 75% 90rpm" (guide officiel, sujet 123701 ; F-176) ;
 //   - répétition : une ligne de titre finissant par "Nx" suivie des étapes, avec une ligne vide avant et après.
 
-import { allureTexte, allureValide, zoneEtape } from './allures.js';
+import { allureTexte, allureValide } from './allures.js';
 import { cadenceValide, cibleZone } from './cibles.js';
 import { estBlocExercices, estSeanceExercices, blocExercicesVersTexte, texteVersBlocExercices, validerBlocExercices, dureeBlocExercices_s } from './renforcement.js';
 
@@ -185,16 +185,6 @@ export function resumeEtapes(blocs, sportCode, reglages = null) {
     const repos = b.type === 'CONTINU' && !b.etape.allure_s && (!b.etape.zone || b.etape.zone === 1);
     return { nom: NOMS_ETAPES[b.type] ?? (repos ? 'Récupération' : 'Effort continu'), detail: lisible(b.etape, b.cible) };
   });
-}
-
-// L'étape la plus dure (à zone égale, la plus longue), en une ligne : "5 x 4 min en Z4 (225 à 262 W)" ; '' sans étape chiffrable.
-export function etapePrincipale(seance, reglages = null) {
-  if (!seance.blocs?.length || estSeanceExercices(seance)) return '';
-  const poids = ({ e, n }) => (zoneEtape(e, reglages?.allure_seuil_ms) ?? (e.allure_s ? 5 : 0)) * 1e6 + n * (e.duree_s ?? e.distance_m / 3);
-  const etapes = seance.blocs.map((b) => ({ e: b.effort ?? b.etape, n: b.repetitions ?? 1, cible: b.cible }));
-  const { e, n, cible } = etapes.reduce((a, b) => (poids(b) > poids(a) ? b : a));
-  if (!e.zone && !e.allure_s) return '';
-  return `${n > 1 ? `${n} x ` : ''}${etapeLisible(e, cible, seance.sport, reglages)}`;
 }
 
 // --- Saisie et contrôles ---

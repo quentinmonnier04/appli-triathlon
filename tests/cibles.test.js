@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cibleZone, lireCadence, seuilManquant } from '../js/logique/cibles.js';
-import { blocsVersTexte, texteVersBlocs, contenuVersTexte, texteVersContenu, validerSeance, resumeEtapes, etapePrincipale } from '../js/logique/seance.js';
+import { blocsVersTexte, texteVersBlocs, contenuVersTexte, texteVersContenu, validerSeance, resumeEtapes } from '../js/logique/seance.js';
 import { blocsDepuisDescription } from '../js/logique/description-seance.js';
 import { ajusterGrille } from '../js/logique/progression.js';
 import { lirePlanClaude } from '../js/logique/import-plan.js';
@@ -55,16 +55,6 @@ test('F-176 cadence lue dans la description, vélo seulement', () => {
   assert.equal(lire('15 min échauffement, 5 x 3 min Z4 cadence 180, récup 1 min', 'CAP', CAP)[1].effort.cadence, undefined);
   const s = { sport: 'VELO', blocs: b, description: 'cadence 60 en force' };
   assert.deepEqual(texteVersContenu(contenuVersTexte(s)), { blocs: b, description: s.description });
-});
-
-test('F-176 étape principale en une ligne', () => {
-  const s = (sport, blocs) => ({ sport, blocs });
-  const b = blocsDepuisDescription("15' échauffement, 5 x 4 min Z4, récup 2 min", { sport: 'VELO', reglages: VELO }).blocs;
-  assert.equal(etapePrincipale(s('VELO', b.map((x) => ({ ...x, cible: 'POWER' }))), VELO), '5 x 4 min en Z4 (225 à 263 W)');
-  assert.equal(etapePrincipale(s('CAP', [{ type: 'ECHAUFFEMENT', cible: 'PACE', etape: { duree_s: 900, zone: 2 } }, { type: 'CONTINU', cible: 'PACE', etape: { distance_m: 5000, zone: null, allure_s: 245 } }]), null), '5 km à 4:05 /km');
-  assert.equal(etapePrincipale(s('VELO', [{ type: 'CONTINU', cible: 'HR', etape: { duree_s: 5400, zone: 2 } }])), '1 h 30 en Z2');
-  assert.equal(etapePrincipale({ sport: 'VELO', description: 'libre' }), '');
-  assert.equal(etapePrincipale(s('VELO', [{ type: 'CONTINU', cible: 'HR', etape: { duree_s: 5400, zone: null } }])), '');
 });
 
 test('F-176 la cadence suit la séance dans un plan', () => {

@@ -1575,6 +1575,7 @@ li .detail-seance { flex-basis: 100%; margin: 0; padding: 0; }
 .point-limite { fill: var(--texte); stroke: var(--carte); stroke-width: 1; }
 #remonter { margin-top: 12px; }
 
-/* F-176 : cible chiffrée de l'étape principale d'une séance */
-.ligne-cible { display: block; flex-basis: 100%; margin-top: 6px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* F-176 : étapes chiffrées en haut d'une séance ouverte */
+#etapes-lecture h2 { overflow-wrap: anywhere; }
+#etapes-lecture .etapes-lues { margin: 12px 0 0; font-variant-numeric: tabular-nums; }
 .detail-seance .etapes-lues { margin-bottom: 0; }
