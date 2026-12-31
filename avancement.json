@@ -25,6 +25,7 @@
     {"nom": "Seuils SV1 et SV2, zones et répartition polarisée", "etat": "en_cours"},
     {"nom": "Écrans allégés et évolution des zones", "etat": "faite"},
     {"nom": "Allure, watts et cadence à côté des zones", "etat": "faite"},
+    {"nom": "Graphiques en distance sans traits parasites", "etat": "faite"},
     {"nom": "Essai réel : disponibilités", "etat": "a_faire"},
     {"nom": "Essai réel : blocs et objectifs de course", "etat": "en_cours"},
     {"nom": "Essai réel : détail d'activité et records", "etat": "a_faire"},

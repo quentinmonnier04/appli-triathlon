@@ -166,3 +166,15 @@ test('pauses : le trait est coupé quand le temps saute', () => {
   assert.equal(couperAuxPauses(ys, []), ys);
   assert.equal(ys[3], 4); // série d'origine intacte
 });
+
+// D-88 : distance avec des trous (axe Distance des graphiques).
+import { completerDistance } from '../js/logique/analyse.js';
+
+test('distance : un point absent ou en recul est placé entre ses voisins selon le temps', () => {
+  assert.deepEqual(completerDistance([0, 3, null, 9], [0, 1, 2, 3]), [0, 3, 6, 9]);
+  assert.deepEqual(completerDistance([0, 10, null, 20], [0, 1, 2, 11]), [0, 10, 11, 20]);
+  assert.deepEqual(completerDistance([0, 10, 0, 20, 19, 22]), [0, 10, 15, 20, 21, 22]);
+  assert.deepEqual(completerDistance([null, 4, 6, null]), [4, 4, 6, 6]);
+  assert.equal(completerDistance([null, null]), null);
+  assert.equal(completerDistance(undefined), null);
+});

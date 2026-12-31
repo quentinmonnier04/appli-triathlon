@@ -5,7 +5,7 @@
 import {
   reduirePoints, indiceProche, graduations, etendue, cheminSerie, cheminAire, formaterIntensite, valeursFacultatives,
   FILTRES_INTERVALLES, filtrerIntervalles, moyenneIntervalles, zonesDetaillees, classeZone, libelleEffort,
-  indicesApresPause, couperAuxPauses,
+  indicesApresPause, couperAuxPauses, completerDistance,
 } from '../logique/analyse.js';
 import { echelleLog, reperesCourbe, formaterWkg } from '../logique/performances.js';
 import { zonesDuSport } from '../logique/profil.js';
@@ -263,7 +263,7 @@ function titreSerie(s, sportCode) { return typeof s.titre === 'function' ? s.tit
 
 // Prépare les données de la chronologie : axe x (temps ou distance) et séries disponibles.
 function preparer(flux, sportCode, axe) {
-  const n = Math.max(...Object.values(flux).map((d) => d.length), 0);
+  const n = Math.max(...Object.values(flux).map((d) => d?.length ?? 0), 0);
   const temps = flux.time ?? Array.from({ length: n }, (_, i) => i);
   const xs = axe === 'distance' && flux.distance ? flux.distance : temps;
   // Sur l'axe du temps, une pause coupe les traits (pas de diagonale entre l'avant et l'après).
@@ -327,7 +327,8 @@ const chronologiesActives = new WeakMap();
 // Affiche la chronologie dans "zone" et branche le curseur commun. Renvoie une fonction de nettoyage.
 // options : { sportCode, intervalles, segment ({ debut_i, fin_i } mis en évidence : intervalle ou meilleur effort),
 //   axe ('temps' | 'distance'), surAxe(axe) }
-export function afficherChronologie(zone, flux, options) {
+export function afficherChronologie(zone, fluxBrut, options) {
+  const flux = { ...fluxBrut, distance: completerDistance(fluxBrut.distance, fluxBrut.time) };
   const { sportCode, intervalles = [] } = options;
   const segment = Number.isInteger(options.segment?.debut_i) && Number.isInteger(options.segment?.fin_i) ? options.segment : null;
   let axe = options.axe === 'distance' && flux.distance ? 'distance' : 'temps';

@@ -91,6 +91,36 @@ export function cheminSerie(xs, ys, indices, versX, versY) {
   return d;
 }
 
+// Distance cumulée utilisable comme axe (F-101, D-88) : la montre ne donne pas de distance à chaque seconde. Un point
+// absent, ou plus petit que la distance déjà atteinte, est placé entre ses deux voisins selon le temps ; lu comme 0,
+// il renvoyait le trait au départ. Renvoie une série croissante sans trou, ou null sans aucune distance.
+export function completerDistance(distance, temps = null) {
+  if (!Array.isArray(distance)) return null;
+  const n = distance.length;
+  const xs = new Array(n);
+  const instant = (i) => (Number.isFinite(temps?.[i]) ? temps[i] : null);
+  let dernier = -1; // dernier point valable
+  for (let i = 0; i < n; i += 1) {
+    const v = distance[i];
+    if (!Number.isFinite(v) || (dernier >= 0 && v < xs[dernier])) continue;
+    xs[i] = v;
+    if (dernier < 0) xs.fill(v, 0, i);
+    else {
+      const t0 = instant(dernier);
+      const t1 = instant(i);
+      for (let k = dernier + 1; k < i; k += 1) {
+        const t = instant(k);
+        const auTemps = t0 !== null && t1 !== null && t !== null && t >= t0 && t <= t1 && t1 > t0;
+        const part = auTemps ? (t - t0) / (t1 - t0) : (k - dernier) / (i - dernier);
+        xs[k] = xs[dernier] + (v - xs[dernier]) * part;
+      }
+    }
+    dernier = i;
+  }
+  if (dernier < 0) return null;
+  return xs.fill(xs[dernier], dernier + 1);
+}
+
 // --- Résumé détaillé (F-100) ---
 
 // Intensité : Intervals.icu peut la donner en fraction (0,85) ou en pourcentage (85) ; affichée en %.

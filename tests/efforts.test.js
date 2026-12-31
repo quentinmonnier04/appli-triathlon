@@ -81,3 +81,12 @@ test('courbe d\'une période à partir des résumés des séances', () => {
   assert.deepEqual(courbePeriode(resumes, 'puissance'), [{ x: 1, y: 900 }, { x: 60, y: 420 }]);
   assert.deepEqual(courbePeriode(resumes, 'allure'), [{ x: 1000, y: 1000 / 230 }]);
 });
+
+test('meilleurs temps : un trou dans la distance ne cache pas les efforts qui suivent (D-88)', () => {
+  const temps = serie(2000, (i) => i);
+  const distance = serie(2000, (i) => (i < 1000 ? i * 3 : 3000 + (i - 1000) * 5));
+  distance[500] = null;
+  distance[1000] = null;
+  assert.deepEqual(meilleursTemps(distance, temps, [400, 1000]).map((x) => x.temps_s), [80, 200]);
+  assert.deepEqual(meilleursTemps([null, null], [0, 1], [400]), []);
+});

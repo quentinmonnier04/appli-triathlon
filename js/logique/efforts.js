@@ -2,8 +2,10 @@
 // Flux à 1 point par seconde (enregistrement des montres) ; un trou (null) compte comme 0 pour la puissance (arrêt) et
 // est ignoré pour la FC et la vitesse. Les pauses (saut de plus de 15 s dans le temps) ne comptent pas dans les zones.
 
+import { completerDistance } from './analyse.js';
+
 const PAUSE_S = 15;
-export const VERSION_EFFORTS = 1;
+export const VERSION_EFFORTS = 2; // 2 : distances manquantes complétées (D-88), résumés à refaire
 
 // Meilleure moyenne d'une série sur chaque durée (en nombre de points, 1 point = 1 s) : puissance (W) ou FC (bpm).
 // Renvoie [{ duree, valeur, debut_i, fin_i }] (durées plus longues que la séance ignorées). zeroSiVide : un trou vaut 0
@@ -36,7 +38,8 @@ export function meilleuresMoyennes(serie, durees, { zeroSiVide = true } = {}) {
 
 // Meilleur temps pour couvrir chaque distance (m) : distance et temps cumulés alignés (flux distance et time).
 // Renvoie [{ distance, temps_s, debut_i, fin_i }] ; distances plus longues que la séance ignorées.
-export function meilleursTemps(distance, temps, distances) {
+export function meilleursTemps(distanceBrute, temps, distances) {
+  const distance = completerDistance(distanceBrute, temps); // un trou bloquait la recherche pour la suite (D-88)
   const n = Math.min(distance?.length ?? 0, temps?.length ?? 0);
   const resultat = [];
   for (const cible of distances) {
